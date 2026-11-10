@@ -174,3 +174,4 @@ arquivados em `_arquivados/` e não devem ser retomados:
 
 ### v3.3 — tarefa avulsa
 - [x] v3.3 Árvores se ajustam ao limite da célula (arvores_multiplas, _arvore, org_chart); tag v3.3
+- [x] Guia de fórmulas (docs/GUIA_FORMULAS.md) com teste dos exemplos (test/guia_formulas.test.mjs)

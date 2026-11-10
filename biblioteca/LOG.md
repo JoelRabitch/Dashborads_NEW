@@ -3682,3 +3682,4 @@ RELATORIO_MELHORIAS), npm run opcoes, testar-sem-pacotes, tag v3.3, urls.
   d4ff048540cc946c8fba7cd576bc85c1b446e96d. v3.1 e v3.2 intocadas.
   `npm run urls -- v3.3` em commit separado.
 PRÓXIMA AÇÃO: nenhuma no agente; o usuário confere TESTE_NO_LOOKER.md (v3.3).
+- Guia de fórmulas: docs/GUIA_FORMULAS.md + test/guia_formulas.test.mjs (exemplos conferidos no interpretador). Possíveis defeitos, NÃO corrigidos: (1) o limite "profundidade 40" conta níveis da gramática (~8 por aninhamento), então só 4 níveis passam: IF(TRUE, IF(TRUE, IF(TRUE, IF(TRUE, IF(TRUE, 1, 0), 0), 0), 0), 0) dá "fórmula aninhada demais", e ((((( 1 ))))) também; (2) espaço de uso Colorir com erro de escrita é ignorado sem aviso (colunasCalculadas só avisa uso Coluna; regrasDeFormula filtra compilada.ok).
