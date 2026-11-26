@@ -3683,3 +3683,70 @@ RELATORIO_MELHORIAS), npm run opcoes, testar-sem-pacotes, tag v3.3, urls.
   `npm run urls -- v3.3` em commit separado.
 PRÓXIMA AÇÃO: nenhuma no agente; o usuário confere TESTE_NO_LOOKER.md (v3.3).
 - Guia de fórmulas: docs/GUIA_FORMULAS.md + test/guia_formulas.test.mjs (exemplos conferidos no interpretador). Possíveis defeitos, NÃO corrigidos: (1) o limite "profundidade 40" conta níveis da gramática (~8 por aninhamento), então só 4 níveis passam: IF(TRUE, IF(TRUE, IF(TRUE, IF(TRUE, IF(TRUE, 1, 0), 0), 0), 0), 0) dá "fórmula aninhada demais", e ((((( 1 ))))) também; (2) espaço de uso Colorir com erro de escrita é ignorado sem aviso (colunasCalculadas só avisa uso Coluna; regrasDeFormula filtra compilada.ok).
+
+## v3.4 — correções tabela_completa (grupos) e cartao_multivalor (texto/HTML) (início 2026-11-26)
+
+### Início
+- Estava no branch local `correcoes-cartao-tabela` (= main, sem commits
+  próprios) com alterações NÃO commitadas de uma tentativa anterior desta
+  mesma tarefa (src da tabela e do cartão, `src/core/html-seguro.js`, um
+  teste). Nada foi descartado: `git checkout agente/novas-viz` levou as
+  alterações junto (sem conflito) e o código foi refeito em cima delas,
+  conforme a tarefa. `.vscode/` e um arquivo de nome estranho na raiz
+  ficaram intocados e fora dos commits.
+- E-mail do Git deste repositório: NÃO era o noreply; configurado só no
+  repositório (sem --global) para o noreply do GitHub.
+- Build limpo (cópia da HEAD em pasta temporária): não altera nada versionado.
+
+### Item A — tabela_completa: grupos não expandiam com "começam abertos" desligado
+- `estado.gruposFechados` → `estado.gruposAlternados` (alternâncias em
+  relação ao padrão) + `estado.padraoDosGrupos` (se a opção muda, as
+  alternâncias são limpas). `montarItens` usa um Set defensivo (estado sem
+  o Set não lança). Vale para o layout financeiro (mesmo `montarItens`).
+  Nenhum outro uso de `gruposFechados` em src/ ou test/.
+
+### Item B — cartao_multivalor: medida de texto aparecia "—"
+- `medidaDeTexto(c, valorCru)`: valor nulo/vazio → caminho antigo ("—").
+  Regra 1 (tipo): `type` do campo ORIGINAL do Looker (`campo.bruto`, antes
+  dos padrões do data-model) em {string, list, yesno, date, time} → texto,
+  preservando o valor (`00123`). O Looker manda nas medidas
+  `type` = tipo do LookML (`sum`, `count`, `string`…) e `is_numeric`; para
+  `type: string` o `is_numeric` vem false/ausente — por isso o critério é
+  o `type`, não o `is_numeric` (ausente viraria false para qualquer campo).
+  Regra 2 (valor): valor não nulo com `numeroOuNulo(valor) === null` → texto.
+  A célula usa uma CÓPIA `{...c, ehMedida:false}`; medidas numéricas não mudam.
+  Decisão: string vazia continua "—" (nunca célula vazia).
+
+### Item C — cartao_multivalor: HTML do LookML (desligado)
+- Opções novas: `usarHtmlDoLookerMV` (Cartão, "HTML do LookML (todos)";
+  o painel encurta para "Cartão · HTML do LookML" pelo limite de 30) e
+  `mv_<campo>_usarHtml` ("Usar HTML do LookML"), ambas false.
+- `src/core/html-seguro.js`: reconstrói nó a nó via DOMParser; devolve
+  true/false e nunca lança; sem nada visível (ou sem DOMParser, ou erro)
+  devolve false e o cartão usa o texto. Melhoria sobre a referência: `img`
+  só conta como visível se ficou com `src`.
+- Com HTML: classe `mv-com-html`, sem contador/destaque. Tooltip e duplo
+  clique continuam com o texto puro.
+- B e C estão no mesmo commit: mexem no mesmo bloco do `render`.
+
+### Garantias (test/garantias_cartao_tabela.test.mjs, nos bundles de dist/)
+- Fumaça: normal, opções ligadas/desligadas, config antiga, zero linhas,
+  nulos, HTML malformado/50 KB/só proibidas/javascript:, DOMParser
+  indefinido, sanitizador lançando, htmlForCell lançando: sem exceção,
+  done() a cada update, texto não vazio.
+- Config antiga com chaves novas ausentes/undefined/null/false: innerHTML idêntico.
+- Não regressão contra `git show v3.3:biblioteca/dist/*.js` (animação
+  desligada na comparação): texto igual em medidas numéricas, dimensões,
+  tabela sem agrupamento e agrupada (aberta; fechada antes do clique). Só
+  a medida de texto muda ("—" → "Ativo").
+- Integridade: `node --check`, começa com `/*!`, mesmo id/label da v3.3,
+  todas as opções antigas presentes com o mesmo padrão.
+- Testes que falham antes: rodados contra a cópia da v3.3, 36 de 45 dos
+  testes A/B/C falharam (os que passaram são guardas de regressão).
+
+### Verificação
+- `npm test`: 1044 testes, 1043 ok, 1 pulado, 0 falhas. `npm run
+  seguranca`: sem violação. `npm run opcoes`: só ids novos (`*usarHtml*`),
+  nenhum removido. Build 2x: a 2ª não altera nada.
+- Tamanhos (bytes, LF): cartao_multivalor 223452 → 228517 (+5065);
+  tabela_completa 330986 → 331437 (+451).

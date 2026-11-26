@@ -175,3 +175,6 @@ arquivados em `_arquivados/` e não devem ser retomados:
 ### v3.3 — tarefa avulsa
 - [x] v3.3 Árvores se ajustam ao limite da célula (arvores_multiplas, _arvore, org_chart); tag v3.3
 - [x] Guia de fórmulas (docs/GUIA_FORMULAS.md) com teste dos exemplos (test/guia_formulas.test.mjs)
+
+### v3.4 — tarefa avulsa
+- [ ] v3.4 Correções: tabela_completa (grupos expandem com "começam abertos" desligado), cartao_multivalor (medida de texto; HTML do LookML opcional); garantias contra tela em branco; tag v3.4
