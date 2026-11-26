@@ -3750,3 +3750,12 @@ PRÓXIMA AÇÃO: nenhuma no agente; o usuário confere TESTE_NO_LOOKER.md (v3.3)
   nenhum removido. Build 2x: a 2ª não altera nada.
 - Tamanhos (bytes, LF): cartao_multivalor 223452 → 228517 (+5065);
   tabela_completa 330986 → 331437 (+451).
+
+### Publicação v3.4
+- Commits (branch `agente/novas-viz`, enviado): e68745c (A), fbbfb9e (B e
+  C, bundles), d4a4ed5 (testes A–C), f43cc7d (garantias + LOG).
+- Tag NOVA `v3.4` (anotada) em fbbfb9e (último commit que alterou
+  biblioteca/dist), enviada. v3.1–v3.3 intocadas. `git ls-tree v3.4`: 23
+  bundles; cartao_multivalor.js e tabela_completa.js começam com `/*!`.
+- `npm run urls -- v3.4` em commit separado.
+PRÓXIMA AÇÃO: nenhuma no agente; conferir no Looker real (ver resumo final).

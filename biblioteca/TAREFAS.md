@@ -177,4 +177,4 @@ arquivados em `_arquivados/` e não devem ser retomados:
 - [x] Guia de fórmulas (docs/GUIA_FORMULAS.md) com teste dos exemplos (test/guia_formulas.test.mjs)
 
 ### v3.4 — tarefa avulsa
-- [ ] v3.4 Correções: tabela_completa (grupos expandem com "começam abertos" desligado), cartao_multivalor (medida de texto; HTML do LookML opcional); garantias contra tela em branco; tag v3.4
+- [x] v3.4 Correções: tabela_completa (grupos expandem com "começam abertos" desligado), cartao_multivalor (medida de texto; HTML do LookML opcional); garantias contra tela em branco; tag v3.4
