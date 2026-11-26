@@ -45,7 +45,8 @@
 
 import { defineViz } from '../../core/define-viz.js';
 import { criarEl, criarSvgEl, definirTexto, injetarEstilo } from '../../core/dom.js';
-import { criarFormatadorNumerico } from '../../core/format.js';
+import { criarFormatadorNumerico, numeroOuNulo } from '../../core/format.js';
+import { inserirHtmlSeguro } from '../../core/html-seguro.js';
 import { opcoesDeAnimacao, animarContador } from '../../core/animate.js';
 import { compilarFormula, avaliarArvore, criarResolvedor } from '../../core/formulas.js';
 import { desenharIcone as desenharIconeBase, listarIcones } from '../../core/icones.js';
@@ -81,6 +82,7 @@ const CSS = `
 .mv-item:hover.mv-com-destaque{background:rgba(127,127,127,.12);}
 .mv-rotulo{font-size:.78em;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .mv-valor{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.mv-valor.mv-com-html{white-space:normal;overflow:visible;text-overflow:clip;}
 .mv-link{text-decoration:underline;cursor:pointer;}
 .mv-selo{display:inline-block;padding:2px 10px;border-radius:999px;font-weight:700;font-size:.85em;}
 .mv-barra{height:8px;border-radius:4px;overflow:hidden;}
@@ -154,6 +156,7 @@ function opcoesGerais() {
     colunasDosItens: s('Cartão', 'number', 'Colunas dos itens (grade)', 2),
     divisoriasMV: s('Cartão', 'boolean', 'Divisórias entre blocos', true),
     secoesRecolhiveisMV: s('Cartão', 'boolean', 'Seções recolhíveis', false),
+    usarHtmlDoLookerMV: s('Cartão', 'boolean', 'HTML do LookML (todos)', false),
     // Cabeçalho calculado
     valorDoCabecalho: s('Cabeçalho', 'string', 'Valor do topo', 'soma', {
       display: 'select',
@@ -239,6 +242,7 @@ function opcoesPorCampo(campo, ordem, ehMedida) {
       values: listaDeValores([{ rotulo: 'Nenhum', valor: 'nenhum' }].concat(listarIcones().map((i) => ({ rotulo: i.rotulo, valor: i.id })))),
     }),
     [`${k}meta`]: o('number', 'Meta (barra/anel; 0 = 100%)', 0),
+    [`${k}usarHtml`]: o('boolean', 'Usar HTML do LookML', false),
   };
 }
 
@@ -266,6 +270,7 @@ function configDoCampo(config, campo, indice, ehMedida) {
     corValor: String(v('corValor', '')),
     icone: v('icone', 'nenhum'),
     meta: Number(v('meta', 0)) || 0,
+    usarHtml: v('usarHtml', false) === true,
   };
 }
 
@@ -449,16 +454,28 @@ export default defineViz({
         if (c.tamanhoRotulo) rot.style.fontSize = `${c.tamanhoRotulo}px`;
         if (c.corRotulo) rot.style.color = c.corRotulo;
         const celula = modelo.celula(linha, c.campo.nome);
-        const bruto = c.ehMedida ? modelo.valorNumerico(linha, c.campo.nome) : celula ? celula.value : null;
-        const texto = textoDoCampo(c, modelo, linha, bruto);
+        // Medida de texto (`type: string` no LookML, ou valor que não é
+        // número): nesta célula ela é tratada como texto, igual a uma
+        // dimensão, numa CÓPIA do config. Medidas numéricas não mudam.
+        const valorCru = celula ? celula.value : null;
+        const cc = medidaDeTexto(c, valorCru) ? { ...c, ehMedida: false } : c;
+        const bruto = cc.ehMedida ? modelo.valorNumerico(linha, c.campo.nome) : valorCru;
+        const texto = textoDoCampo(cc, modelo, linha, bruto);
         const chave = `${indiceDaLinha}|${c.campo.nome}`;
-        if (c.ehMedida) novos.set(chave, bruto);
+        if (cc.ehMedida) novos.set(chave, bruto);
         const valorEl = criarEl('div', { classe: 'mv-valor', pai: item });
         const tamanhoValor = c.tamanhoValor || (layout === 'destaque' && i === 0 ? base * 2 : base * 1.25);
         valorEl.style.fontSize = `${tamanhoValor}px`;
         if (c.corValor) valorEl.style.color = c.corValor;
-        desenharValor({ el: valorEl, c, texto, bruto, celula, tema, paleta, faixas, anim, config, modelo, linha, ctx, anteriores, chave });
-        destacarMudanca(valorEl, anteriores.get(chave), bruto, config, anim);
+        // HTML do LookML (parâmetro `html:`), se ligado e se a célula tiver.
+        // Se nada visível sobrar (ou algo falhar), segue o texto normal.
+        const html = c.usarHtml || config.usarHtmlDoLookerMV === true ? htmlDoCampo(ctx, celula) : '';
+        if (html && inserirHtmlSeguro(valorEl, html)) {
+          valorEl.classList.add('mv-com-html');
+        } else {
+          desenharValor({ el: valorEl, c: cc, texto, bruto, celula, tema, paleta, faixas, anim, config, modelo, linha, ctx, anteriores, chave });
+          destacarMudanca(valorEl, anteriores.get(chave), bruto, config, anim);
+        }
         // Link do Looker: sublinhado, e o clique abre o drill.
         const temLink = celula && Array.isArray(celula.links) && celula.links.length > 0;
         if (temLink) valorEl.classList.add('mv-link');
@@ -500,6 +517,47 @@ export default defineViz({
 });
 
 /* ------------------------------------------------------------------ */
+
+/**
+ * HTML do LookML de uma célula, ou '' se o campo não tem `html:`.
+ * `htmlForCell` devolve o texto escapado quando não há HTML; por isso só
+ * consideramos HTML quando a própria célula traz `html`. Nunca lança.
+ */
+function htmlDoCampo(ctx, celula) {
+  try {
+    if (!celula || typeof celula.html !== 'string' || !celula.html.trim()) return '';
+    const doLooker = ctx && ctx.ponte ? ctx.ponte.htmlDaCelula(celula, { permitido: true }) : null;
+    return typeof doLooker === 'string' && doLooker.trim() ? doLooker : celula.html;
+  } catch (e) {
+    return '';
+  }
+}
+
+/** Tipos de medida do LookML cujo valor é texto (nunca número). */
+const TIPOS_DE_MEDIDA_TEXTO = new Set(['string', 'list', 'yesno', 'date', 'time']);
+
+/**
+ * A medida deve ser mostrada como texto nesta célula?
+ *  1. tipo: o campo ORIGINAL do Looker (`campo.bruto`, antes dos padrões do
+ *     data-model) tem `type` de texto (`string`, `list`, `yesno`, `date`,
+ *     `time`); o valor sai exatamente como veio (`00123` fica `00123`);
+ *  2. valor: o valor existe e não é número (`numeroOuNulo` dá null).
+ * Valor nulo ou vazio continua no caminho antigo (texto de nulo). Nunca
+ * lança: em erro, devolve false (comportamento anterior).
+ */
+export function medidaDeTexto(c, valorCru) {
+  try {
+    if (!c || !c.ehMedida) return false;
+    if (valorCru === null || valorCru === undefined) return false;
+    if (typeof valorCru === 'string' && !valorCru.trim()) return false;
+    const original = c.campo && c.campo.bruto ? c.campo.bruto : null;
+    const tipo = original && typeof original.type === 'string' ? original.type.trim().toLowerCase() : '';
+    if (TIPOS_DE_MEDIDA_TEXTO.has(tipo)) return true;
+    return numeroOuNulo(valorCru) === null;
+  } catch (e) {
+    return false;
+  }
+}
 
 function valorDoCampoPorNome(modelo, linha, campos, nome) {
   const alvo = String(nome).trim().toLowerCase();

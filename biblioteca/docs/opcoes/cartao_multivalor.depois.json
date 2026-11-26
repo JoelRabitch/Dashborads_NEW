@@ -306,6 +306,15 @@
     "dinamica": false
   },
   {
+    "id": "usarHtmlDoLookerMV",
+    "label": "Cartão · HTML do LookML",
+    "rotuloCompleto": "Cartão · HTML do LookML (todos)",
+    "section": "Estilo",
+    "type": "boolean",
+    "default": false,
+    "dinamica": false
+  },
+  {
     "id": "mapaDeIconesPorValor",
     "label": "Cartão · Mapa (valor=ícone; …)",
     "rotuloCompleto": "Cartão · Mapa (valor=ícone; …)",
@@ -1107,6 +1116,15 @@
     "dinamica": true
   },
   {
+    "id": "mv_cliente_usarHtml",
+    "label": "Campo C… · Usar HTML do LookML",
+    "rotuloCompleto": "Campo Cliente · Usar HTML do LookML",
+    "section": "Estilo",
+    "type": "boolean",
+    "default": false,
+    "dinamica": true
+  },
+  {
     "id": "mv_nivel_visivel",
     "label": "Campo Nível · Mostrar",
     "rotuloCompleto": "Campo Nível · Mostrar",
@@ -1257,6 +1275,15 @@
     "section": "Estilo",
     "type": "number",
     "default": 0,
+    "dinamica": true
+  },
+  {
+    "id": "mv_nivel_usarHtml",
+    "label": "Campo N… · Usar HTML do LookML",
+    "rotuloCompleto": "Campo Nível · Usar HTML do LookML",
+    "section": "Estilo",
+    "type": "boolean",
+    "default": false,
     "dinamica": true
   },
   {
@@ -1413,6 +1440,15 @@
     "dinamica": true
   },
   {
+    "id": "mv_visitas_usarHtml",
+    "label": "Campo V… · Usar HTML do LookML",
+    "rotuloCompleto": "Campo Visitas · Usar HTML do LookML",
+    "section": "Estilo",
+    "type": "boolean",
+    "default": false,
+    "dinamica": true
+  },
+  {
     "id": "mv_compras_visivel",
     "label": "Campo Compras · Mostrar",
     "rotuloCompleto": "Campo Compras · Mostrar",
@@ -1563,6 +1599,15 @@
     "section": "Estilo",
     "type": "number",
     "default": 0,
+    "dinamica": true
+  },
+  {
+    "id": "mv_compras_usarHtml",
+    "label": "Campo C… · Usar HTML do LookML",
+    "rotuloCompleto": "Campo Compras · Usar HTML do LookML",
+    "section": "Estilo",
+    "type": "boolean",
+    "default": false,
     "dinamica": true
   },
   {
@@ -1719,6 +1764,15 @@
     "dinamica": true
   },
   {
+    "id": "mv_trocas_usarHtml",
+    "label": "Campo T… · Usar HTML do LookML",
+    "rotuloCompleto": "Campo Trocas · Usar HTML do LookML",
+    "section": "Estilo",
+    "type": "boolean",
+    "default": false,
+    "dinamica": true
+  },
+  {
     "id": "mv_nota_visivel",
     "label": "Campo Nota · Mostrar",
     "rotuloCompleto": "Campo Nota · Mostrar",
@@ -1869,6 +1923,15 @@
     "section": "Estilo",
     "type": "number",
     "default": 0,
+    "dinamica": true
+  },
+  {
+    "id": "mv_nota_usarHtml",
+    "label": "Campo N… · Usar HTML do LookML",
+    "rotuloCompleto": "Campo Nota · Usar HTML do LookML",
+    "section": "Estilo",
+    "type": "boolean",
+    "default": false,
     "dinamica": true
   },
   {
@@ -2025,6 +2088,15 @@
     "dinamica": true
   },
   {
+    "id": "mv_estornos_usarHtml",
+    "label": "Campo E… · Usar HTML do LookML",
+    "rotuloCompleto": "Campo Estornos · Usar HTML do LookML",
+    "section": "Estilo",
+    "type": "boolean",
+    "default": false,
+    "dinamica": true
+  },
+  {
     "id": "mv_pendentes_visivel",
     "label": "Campo Pendentes · Mostrar",
     "rotuloCompleto": "Campo Pendentes · Mostrar",
@@ -2175,6 +2247,15 @@
     "section": "Estilo",
     "type": "number",
     "default": 0,
+    "dinamica": true
+  },
+  {
+    "id": "mv_pendentes_usarHtml",
+    "label": "Campo P… · Usar HTML do LookML",
+    "rotuloCompleto": "Campo Pendentes · Usar HTML do LookML",
+    "section": "Estilo",
+    "type": "boolean",
+    "default": false,
     "dinamica": true
   }
 ]

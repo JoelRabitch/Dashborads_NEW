@@ -4102,6 +4102,79 @@
     });
   }
 
+  // src/core/html-seguro.js
+  var TAGS_PERMITIDAS = /* @__PURE__ */ new Set(["span", "div", "b", "strong", "i", "em", "u", "small", "br", "p", "sup", "sub", "img", "a"]);
+  var TAGS_PROIBIDAS = /* @__PURE__ */ new Set(["script", "iframe", "object", "embed", "style", "link", "form", "input"]);
+  var ATRIBUTOS_GERAIS = /* @__PURE__ */ new Set(["style", "title", "class"]);
+  var ATRIBUTOS_POR_TAG = { img: /* @__PURE__ */ new Set(["src", "alt"]), a: /* @__PURE__ */ new Set(["href"]) };
+  var CSS_PERIGOSO = /url\s*\(|expression\s*\(|javascript\s*:|\\|behavior\s*:|-moz-binding|image-set\s*\(|-webkit-image-set\s*\(|\bsrc\s*\(|position\s*:\s*(fixed|absolute)|z-index/i;
+  function urlSegura(valor) {
+    const v = String(valor || "").trim();
+    return /^https?:\/\/[^\s]+$/i.test(v) ? v : null;
+  }
+  function estiloSeguro(estilo) {
+    return String(estilo || "").split(";").map((d) => d.trim()).filter((d) => d && !CSS_PERIGOSO.test(d)).join("; ");
+  }
+  function inserirHtmlSeguro(pai, html) {
+    try {
+      if (!pai || typeof html !== "string" || !html.trim()) return false;
+      if (typeof DOMParser === "undefined") return false;
+      const doc = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
+      if (!doc || !doc.body) return false;
+      const destinoDoc = pai.ownerDocument || document;
+      const frag = destinoDoc.createDocumentFragment();
+      const copiar2 = (origem, destino) => {
+        for (const no of Array.from(origem.childNodes)) {
+          if (no.nodeType === 3) {
+            destino.appendChild(destinoDoc.createTextNode(no.nodeValue));
+            continue;
+          }
+          if (no.nodeType !== 1) continue;
+          const nome = String(no.tagName || "").toLowerCase();
+          if (TAGS_PROIBIDAS.has(nome)) continue;
+          if (!TAGS_PERMITIDAS.has(nome)) {
+            copiar2(no, destino);
+            continue;
+          }
+          const novo = destinoDoc.createElement(nome);
+          const extras = ATRIBUTOS_POR_TAG[nome];
+          for (const attr of Array.from(no.attributes)) {
+            const a = attr.name.toLowerCase();
+            if (a.startsWith("on")) continue;
+            if (!ATRIBUTOS_GERAIS.has(a) && !(extras && extras.has(a))) continue;
+            let valor = attr.value;
+            if (a === "style") {
+              valor = estiloSeguro(valor);
+              if (!valor) continue;
+            } else if (a === "href" || a === "src") {
+              valor = urlSegura(valor);
+              if (!valor) continue;
+            } else if (/javascript\s*:/i.test(valor)) continue;
+            novo.setAttribute(a, valor);
+          }
+          if (nome === "a") {
+            novo.setAttribute("target", "_blank");
+            novo.setAttribute("rel", "noopener noreferrer");
+          }
+          if (nome === "img") {
+            novo.setAttribute("referrerpolicy", "no-referrer");
+            novo.setAttribute("loading", "lazy");
+          }
+          destino.appendChild(novo);
+          copiar2(no, novo);
+        }
+      };
+      copiar2(doc.body, frag);
+      const temTexto = String(frag.textContent || "").trim() !== "";
+      const temImagem = Array.from(frag.querySelectorAll("img")).some((img) => img.hasAttribute("src"));
+      if (!temTexto && !temImagem) return false;
+      pai.appendChild(frag);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   // src/core/formulas.js
   var LIMITES = { tamanho: 2e3, profundidade: 40, nos: 500 };
   var ErroDeFormula = class extends Error {
@@ -4645,6 +4718,7 @@
 .mv-item:hover.mv-com-destaque{background:rgba(127,127,127,.12);}
 .mv-rotulo{font-size:.78em;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .mv-valor{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.mv-valor.mv-com-html{white-space:normal;overflow:visible;text-overflow:clip;}
 .mv-link{text-decoration:underline;cursor:pointer;}
 .mv-selo{display:inline-block;padding:2px 10px;border-radius:999px;font-weight:700;font-size:.85em;}
 .mv-barra{height:8px;border-radius:4px;overflow:hidden;}
@@ -4716,6 +4790,7 @@
       colunasDosItens: s("Cart\xE3o", "number", "Colunas dos itens (grade)", 2),
       divisoriasMV: s("Cart\xE3o", "boolean", "Divis\xF3rias entre blocos", true),
       secoesRecolhiveisMV: s("Cart\xE3o", "boolean", "Se\xE7\xF5es recolh\xEDveis", false),
+      usarHtmlDoLookerMV: s("Cart\xE3o", "boolean", "HTML do LookML (todos)", false),
       // Cabeçalho calculado
       valorDoCabecalho: s("Cabe\xE7alho", "string", "Valor do topo", "soma", {
         display: "select",
@@ -4798,7 +4873,8 @@
         display: "select",
         values: listaDeValores([{ rotulo: "Nenhum", valor: "nenhum" }].concat(listarIcones().map((i) => ({ rotulo: i.rotulo, valor: i.id }))))
       }),
-      [`${k}meta`]: o("number", "Meta (barra/anel; 0 = 100%)", 0)
+      [`${k}meta`]: o("number", "Meta (barra/anel; 0 = 100%)", 0),
+      [`${k}usarHtml`]: o("boolean", "Usar HTML do LookML", false)
     };
   }
   function configDoCampo(config, campo, indice, ehMedida) {
@@ -4823,7 +4899,8 @@
       corRotulo: String(v("corRotulo", "")),
       corValor: String(v("corValor", "")),
       icone: v("icone", "nenhum"),
-      meta: Number(v("meta", 0)) || 0
+      meta: Number(v("meta", 0)) || 0,
+      usarHtml: v("usarHtml", false) === true
     };
   }
   function lerFaixas(texto) {
@@ -4971,16 +5048,23 @@
           if (c.tamanhoRotulo) rot.style.fontSize = `${c.tamanhoRotulo}px`;
           if (c.corRotulo) rot.style.color = c.corRotulo;
           const celula = modelo.celula(linha, c.campo.nome);
-          const bruto = c.ehMedida ? modelo.valorNumerico(linha, c.campo.nome) : celula ? celula.value : null;
-          const texto = textoDoCampo(c, modelo, linha, bruto);
+          const valorCru = celula ? celula.value : null;
+          const cc = medidaDeTexto(c, valorCru) ? { ...c, ehMedida: false } : c;
+          const bruto = cc.ehMedida ? modelo.valorNumerico(linha, c.campo.nome) : valorCru;
+          const texto = textoDoCampo(cc, modelo, linha, bruto);
           const chave = `${indiceDaLinha}|${c.campo.nome}`;
-          if (c.ehMedida) novos.set(chave, bruto);
+          if (cc.ehMedida) novos.set(chave, bruto);
           const valorEl = criarEl("div", { classe: "mv-valor", pai: item });
           const tamanhoValor = c.tamanhoValor || (layout === "destaque" && i === 0 ? base * 2 : base * 1.25);
           valorEl.style.fontSize = `${tamanhoValor}px`;
           if (c.corValor) valorEl.style.color = c.corValor;
-          desenharValor({ el: valorEl, c, texto, bruto, celula, tema, paleta, faixas, anim, config, modelo, linha, ctx, anteriores, chave });
-          destacarMudanca(valorEl, anteriores.get(chave), bruto, config, anim);
+          const html = c.usarHtml || config.usarHtmlDoLookerMV === true ? htmlDoCampo(ctx, celula) : "";
+          if (html && inserirHtmlSeguro(valorEl, html)) {
+            valorEl.classList.add("mv-com-html");
+          } else {
+            desenharValor({ el: valorEl, c: cc, texto, bruto, celula, tema, paleta, faixas, anim, config, modelo, linha, ctx, anteriores, chave });
+            destacarMudanca(valorEl, anteriores.get(chave), bruto, config, anim);
+          }
           const temLink = celula && Array.isArray(celula.links) && celula.links.length > 0;
           if (temLink) valorEl.classList.add("mv-link");
           const conteudo = () => ({ titulo: c.rotulo, linhas: [{ rotulo: c.rotulo, valor: texto }] });
@@ -5014,6 +5098,29 @@
       );
     }
   });
+  function htmlDoCampo(ctx, celula) {
+    try {
+      if (!celula || typeof celula.html !== "string" || !celula.html.trim()) return "";
+      const doLooker = ctx && ctx.ponte ? ctx.ponte.htmlDaCelula(celula, { permitido: true }) : null;
+      return typeof doLooker === "string" && doLooker.trim() ? doLooker : celula.html;
+    } catch (e) {
+      return "";
+    }
+  }
+  var TIPOS_DE_MEDIDA_TEXTO = /* @__PURE__ */ new Set(["string", "list", "yesno", "date", "time"]);
+  function medidaDeTexto(c, valorCru) {
+    try {
+      if (!c || !c.ehMedida) return false;
+      if (valorCru === null || valorCru === void 0) return false;
+      if (typeof valorCru === "string" && !valorCru.trim()) return false;
+      const original = c.campo && c.campo.bruto ? c.campo.bruto : null;
+      const tipo = original && typeof original.type === "string" ? original.type.trim().toLowerCase() : "";
+      if (TIPOS_DE_MEDIDA_TEXTO.has(tipo)) return true;
+      return numeroOuNulo(valorCru) === null;
+    } catch (e) {
+      return false;
+    }
+  }
   function valorDoCampoPorNome(modelo, linha, campos, nome) {
     var _a;
     const alvo = String(nome).trim().toLowerCase();
