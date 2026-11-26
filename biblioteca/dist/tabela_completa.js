@@ -5942,6 +5942,8 @@
     const niveis = Number.isFinite(quantosNiveis) ? Math.min(quantosNiveis, dimensoes.length) : 0;
     if (niveis <= 0) return indices.map((indice) => ({ tipo: "dado", indice }));
     const colunasDeGrupo = dimensoes.slice(0, niveis);
+    const padrao = config.gruposComecamAbertos !== false;
+    const alternados = estado && estado.gruposAlternados instanceof Set ? estado.gruposAlternados : /* @__PURE__ */ new Set();
     const itens = [];
     construirNivel(indices, 0);
     function construirNivel(indicesDoNivel, nivel) {
@@ -5958,7 +5960,7 @@
       }
       for (const [rotulo, indicesDoGrupo] of grupos) {
         const chave = `${nivel}:${rotulo}`;
-        const aberto = estado.gruposFechados.has(chave) ? false : config.gruposComecamAbertos !== false;
+        const aberto = padrao !== alternados.has(chave);
         itens.push({
           tipo: "grupo",
           chave,
@@ -7553,7 +7555,11 @@
   function prepararEstado(estado, config, colunas) {
     if (!estado.larguras) estado.larguras = {};
     if (!estado.selecionadas) estado.selecionadas = /* @__PURE__ */ new Set();
-    if (!estado.gruposFechados) estado.gruposFechados = /* @__PURE__ */ new Set();
+    const padraoDosGrupos = config.gruposComecamAbertos !== false;
+    if (!(estado.gruposAlternados instanceof Set) || estado.padraoDosGrupos !== padraoDosGrupos) {
+      estado.gruposAlternados = /* @__PURE__ */ new Set();
+      estado.padraoDosGrupos = padraoDosGrupos;
+    }
     if (!estado.filtros) estado.filtros = {};
     if (estado.busca === void 0) estado.busca = "";
     if (estado.pagina === void 0) estado.pagina = 0;
@@ -7870,8 +7876,9 @@
             mostrarPainelDeCsv({ ctx, conteudo: csv, visual, tentouBaixar });
           },
           aoAlternarGrupo(chave) {
-            if (estado.gruposFechados.has(chave)) estado.gruposFechados.delete(chave);
-            else estado.gruposFechados.add(chave);
+            if (!(estado.gruposAlternados instanceof Set)) estado.gruposAlternados = /* @__PURE__ */ new Set();
+            if (estado.gruposAlternados.has(chave)) estado.gruposAlternados.delete(chave);
+            else estado.gruposAlternados.add(chave);
             redesenhar();
           },
           aoFiltrarColuna(colunaId, termo) {

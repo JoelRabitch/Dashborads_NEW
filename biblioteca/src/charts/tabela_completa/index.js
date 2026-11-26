@@ -51,7 +51,13 @@ function ordenacaoInicial(config, colunas) {
 function prepararEstado(estado, config, colunas) {
   if (!estado.larguras) estado.larguras = {};
   if (!estado.selecionadas) estado.selecionadas = new Set();
-  if (!estado.gruposFechados) estado.gruposFechados = new Set();
+  // Grupos alternados em relação ao padrão ("Grupos começam abertos"). Se
+  // o padrão mudar, as alternâncias antigas inverteriam grupos sem querer.
+  const padraoDosGrupos = config.gruposComecamAbertos !== false;
+  if (!(estado.gruposAlternados instanceof Set) || estado.padraoDosGrupos !== padraoDosGrupos) {
+    estado.gruposAlternados = new Set();
+    estado.padraoDosGrupos = padraoDosGrupos;
+  }
   if (!estado.filtros) estado.filtros = {};
   if (estado.busca === undefined) estado.busca = '';
   if (estado.pagina === undefined) estado.pagina = 0;
@@ -488,8 +494,9 @@ export default defineViz({
         },
 
         aoAlternarGrupo(chave) {
-          if (estado.gruposFechados.has(chave)) estado.gruposFechados.delete(chave);
-          else estado.gruposFechados.add(chave);
+          if (!(estado.gruposAlternados instanceof Set)) estado.gruposAlternados = new Set();
+          if (estado.gruposAlternados.has(chave)) estado.gruposAlternados.delete(chave);
+          else estado.gruposAlternados.add(chave);
           redesenhar();
         },
 
