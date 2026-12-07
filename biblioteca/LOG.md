@@ -3902,3 +3902,13 @@ próxima livre: v3.7. Tamanho antes: tabela_completa 359273 bytes.
   continua vindo do core quando `config.hidden_fields` existe (não mexemos
   no core). Modo debug: `[tabela_completa] debug — ocultos do Looker` com as
   chaves "hidden" de config/queryResponse/fields (só nomes e chaves de pivô).
+- 3.2 feito: no simulador, o HTML JÁ aparecia nos 4 layouts de tabela
+  (tabela, planilha, financeiro, ranking: mesmo render.js) e sumia nos 5
+  alternativos (cartões, lista, transposta, mestre, seções), porque o
+  index.js só preparava o HTML para LAYOUTS_DE_TABELA. Agora todos usam o
+  mesmo `prepararHtmlDaTabela` (cache e janela da v3.6; nada duplicado).
+  Cartões/lista/mestre/seções: HTML sem max-height; o campo com HTML ganha
+  a altura medida 1x (ou a da opção) e o item cresce — ainda UMA altura por
+  layout (virtualização intacta). Transposta: grade de altura fixa da v3.6
+  (`alturaDaLinhaComHtml`, `corteDoHtml`). Sem realce na célula HTML;
+  `<a>` não seleciona; diagnóstico já aparecia em todos.

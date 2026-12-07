@@ -202,3 +202,122 @@ test('3.1 — Modo debug: lista as chaves com "hidden" (só nomes) e as usadas',
   assert.ok(Array.isArray(dados.camposOcultos) && dados.camposOcultos.includes('vendas'));
   assert.equal(dados.respeitar, true);
 });
+
+/* ---------------------------------- 3.2 ---------------------------------- */
+
+/** scrollHeight falso para a medição do HTML fora da tela (ver tabela_html_v36). */
+function simularMedida(window, altura) {
+  Object.defineProperty(window.HTMLElement.prototype, 'scrollHeight', {
+    get() {
+      return this.classList && this.classList.contains('tc-html') ? altura : 0;
+    },
+    configurable: true,
+  });
+}
+
+const LIGAR_HTML = { usarHtmlDoLookerTab: true };
+
+for (const layout of LAYOUTS) {
+  test(`3.2 — layout "${layout}": HTML ligado mostra o card; desligado, texto cru`, async () => {
+    const r = await rodar(consultaDeCards(), Object.assign({ layoutDaTabela: layout }, LIGAR_HTML));
+    assert.equal(r.erros.length, 0);
+    assert.equal(r.dones, 1);
+    const html = r.palco.querySelector('.tc-html');
+    assert.ok(html, `${layout}: tem .tc-html`);
+    assert.ok(html.querySelector('span[style]'), `${layout}: contadores coloridos`);
+    assert.match(html.textContent, /Média: 7\./);
+    assert.ok(!r.palco.textContent.includes('12|8|7.8'), `${layout}: sem texto cru`);
+    // Desligado: nenhuma célula HTML, texto cru como na v3.6.
+    const d = await rodar(consultaDeCards(), { layoutDaTabela: layout });
+    assert.equal(d.palco.querySelector('.tc-html, .tc-com-html'), null);
+    assert.ok(d.palco.textContent.includes(TEXTO_CRU), `${layout}: texto cru`);
+  });
+}
+
+test('3.2 — cartões e lista: HTML sem max-height e o item cresce para caber', async () => {
+  for (const layout of ['cartoes', 'lista', 'secoes', 'mestre']) {
+    const r = await rodar(consultaDeCards(), Object.assign({ layoutDaTabela: layout }, LIGAR_HTML), {
+      antes: (w) => simularMedida(w, 104),
+    });
+    const div = r.palco.querySelector('.tl-item .tc-html');
+    assert.ok(div, layout);
+    assert.equal(div.style.maxHeight, '', `${layout}: sem max-height`);
+    const item = div.closest('.tl-item');
+    assert.ok(parseFloat(item.style.height) >= 104, `${layout}: item ${item.style.height}`);
+    const semHtml = await rodar(consultaDeCards(), { layoutDaTabela: layout });
+    const itemSem = semHtml.palco.querySelector('.tl-item');
+    assert.ok(parseFloat(item.style.height) > parseFloat(itemSem.style.height), `${layout}: cresceu`);
+  }
+});
+
+test('3.2 — alinhamento do HTML respeitado nos layouts alternativos', async () => {
+  const r = await rodar(consultaDeCards(), Object.assign({ layoutDaTabela: 'cartoes', alinhamentoDoHtmlTab: 'centro' }, LIGAR_HTML));
+  const el = r.palco.querySelector('.tc-com-html');
+  assert.ok(el);
+  assert.equal(el.style.textAlign, 'center');
+});
+
+test('3.2 — transposta: linha de altura fixa (alturaDaLinhaComHtml) e corte da v3.6', async () => {
+  const r = await rodar(consultaDeCards(), Object.assign({ layoutDaTabela: 'transposta', alturaDaLinhaComHtml: 120, corteDoHtml: 'rolar' }, LIGAR_HTML));
+  const div = r.palco.querySelector('.tc-html');
+  assert.ok(div);
+  const cel = div.closest('.tl-celula-transp');
+  assert.equal(cel.style.height, '120px');
+  assert.equal(div.style.overflow, 'auto');
+  assert.ok(parseFloat(div.style.maxHeight) <= 120);
+  // Todas as células da grade com a mesma altura (virtualização horizontal intacta).
+  const alturas = new Set(Array.from(r.palco.querySelectorAll('.tl-celula-transp')).map((e) => e.style.height));
+  assert.deepEqual(Array.from(alturas), ['120px']);
+});
+
+test('3.2 — busca, ordenação e seleção no texto puro nos layouts alternativos', async () => {
+  for (const layout of ['cartoes', 'lista']) {
+    const buscar = (termo) =>
+      rodar(consultaDeCards({ linhas: 5 }), Object.assign({ layoutDaTabela: layout }, LIGAR_HTML), {
+        agir: async (palco, amb) => {
+          const input = palco.querySelector('.tc-barra input[type=search]');
+          input.value = termo;
+          input.dispatchEvent(new amb.window.Event('input', { bubbles: true }));
+          await new Promise((ok) => setTimeout(ok, 300));
+          return palco.querySelectorAll('.tl-item').length;
+        },
+      });
+    assert.equal((await buscar('"Grupo 3"')).extra, 1, `${layout}: acha pelo texto`);
+    assert.equal((await buscar('Média')).extra, 0, `${layout}: não acha pelo que só existe no HTML`);
+    // Clique num <a> do HTML não seleciona o item.
+    const s = await rodar(consultaDeCards(), Object.assign({ layoutDaTabela: layout }, LIGAR_HTML), {
+      agir: async (palco, amb) => {
+        const a = palco.querySelector('.tc-html a');
+        a.dispatchEvent(new amb.window.MouseEvent('click', { bubbles: true, cancelable: true }));
+        await new Promise((ok) => setTimeout(ok, 20));
+        return palco.querySelectorAll('.tl-selecionado').length;
+      },
+    });
+    assert.equal(s.extra, 0, `${layout}: <a> não seleciona`);
+  }
+});
+
+test('3.2 — regra de ouro em todos os layouts (texto e html maliciosos)', async () => {
+  for (const layout of LAYOUTS) {
+    const f = consultaDeCards({ linhas: 2 });
+    const mau = '<img src=x onerror=alert(1)><script>alert(2)</script><a href="javascript:alert(3)">x</a>';
+    for (const l of f.data) {
+      l.grupo.value = mau;
+      l.grupo.rendered = mau;
+      l.card1.html = mau + '<b>ok</b>';
+    }
+    for (const ajustes of [{}, LIGAR_HTML]) {
+      const r = await rodar(f, Object.assign({ layoutDaTabela: layout }, ajustes));
+      assert.equal(r.erros.length, 0, layout);
+      assert.equal(r.palco.querySelector('script, [onerror], a[href^="javascript"]'), null, `${layout}: nada executável`);
+      assert.ok(r.palco.textContent.includes('<img src=x onerror=alert(1)>'), `${layout}: o dado aparece como TEXTO`);
+    }
+  }
+});
+
+test('3.2 — diagnóstico do HTML aparece em todos os layouts', async () => {
+  for (const layout of LAYOUTS) {
+    const r = await rodar(consultaDeCards(), Object.assign({ layoutDaTabela: layout, diagnosticoDoHtmlTab: true }, LIGAR_HTML));
+    assert.ok(r.palco.querySelector('.tc-diagnostico'), layout);
+  }
+});

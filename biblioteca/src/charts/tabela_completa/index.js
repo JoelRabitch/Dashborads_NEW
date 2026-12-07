@@ -374,11 +374,9 @@ export default defineViz({
 
     prepararEstado(estado, config, colunas);
 
-    // HTML do LookML (v3.6): só nos layouts de tabela. Sem coluna com HTML
-    // ativo, `ativo` é false e nada muda.
-    const htmlDaTabela = LAYOUTS_DE_TABELA.has(layoutEscolhido(config))
-      ? prepararHtmlDaTabela({ ctx, config, modelo, colunasVisiveis })
-      : { ativo: false, colunas: new Set(), pintar: () => false, ajustarVisual: () => {} };
+    // HTML do LookML (v3.6; em todos os layouts desde a v3.7). Sem coluna
+    // com HTML ativo, `ativo` é false e nada muda.
+    const htmlDaTabela = prepararHtmlDaTabela({ ctx, config, modelo, colunasVisiveis, layout: layoutEscolhido(config) });
 
     const visual = resolverVisual(config, tema);
     ctx.visualDaTabela = visual;
@@ -468,6 +466,8 @@ export default defineViz({
         indicesDeDados: indicesVisiveis,
         estado,
         pintarCelula,
+        // Layouts alternativos (v3.7): quais colunas desenham HTML.
+        colunasComHtml: htmlDaTabela.ativo ? htmlDaTabela.colunas : null,
 
         aoOrdenar(colunaId, acumular) {
           const atual = estado.ordenacao.find((o) => o.colunaId === colunaId);

@@ -201,6 +201,6 @@ arquivados em `_arquivados/` e não devem ser retomados:
 
 ### v3.7 — tarefa avulsa (tabela_completa: ocultos do Looker, HTML em todos os layouts, contagem de linhas)
 - [x] 3.1 Colunas ocultas pelo Looker (com e sem pivô); `respeitarOcultosDoLooker`; debug dos ocultos
-- [ ] 3.2 HTML do LookML em TODOS os layouts
+- [x] 3.2 HTML do LookML em TODOS os layouts
 - [ ] 3.3 `mostrarResumoDeLinhas` e `mostrarAvisoDeTotais`
 - [ ] Garantias, build, tag, URLs, docs

@@ -4799,7 +4799,7 @@
     return grupos.filter((g) => g.colunas.length);
   }
   function desenharLayoutAlternativo(params) {
-    const { ctx, colunas, visual, estado, aoOrdenar, aoBuscar, aoSelecionarLinha, aoExportar } = params;
+    const { ctx, colunas, visual, estado, aoOrdenar, aoBuscar, aoSelecionarLinha, aoExportar, colunasComHtml } = params;
     let { itens, indicesDeDados, pintarCelula } = params;
     const { modelo, config, raiz } = ctx;
     const layout = layoutEscolhido(config);
@@ -4861,7 +4861,7 @@
       const el = criarEl("div", { classe: "tl-valor", pai });
       pintarCelula({ td: el, coluna, linha, indiceDaLinha, visual, posicaoNaJanela: 0 });
       if (!el.childNodes.length) definirTexto(el, coluna.texto(linha, nulo));
-      if (r && r.colunas.has(coluna.id)) realcarTrechos(el, r.trechos);
+      if (r && r.colunas.has(coluna.id) && !el.classList.contains("tc-com-html")) realcarTrechos(el, r.trechos);
       return el;
     }
     function selecionavel(el, indice) {
@@ -4888,23 +4888,44 @@
     const largura = () => Math.max(200, (rolagem.clientWidth || ctx.largura || 600) - 4);
     const altura = () => rolagem.clientHeight || 400;
     const gap = 10;
+    const alturaDoHtml = colunasComHtml && Number(visual.alturaDoHtml) > 0 ? Number(visual.alturaDoHtml) : 0;
+    const temHtml = (c) => !!(alturaDoHtml && c && colunasComHtml.has(c.id));
     function geometria() {
       const linhas = linhasDeDados();
       if (layout === "cartoes") {
-        const campos = camposEscolhidos(colunasVisiveis, config.camposDoCartao).slice(1);
+        const todos = camposEscolhidos(colunasVisiveis, config.camposDoCartao);
+        const campos = todos.slice(1);
         const porFaixa = Number(config.colunasDosCartoes) > 0 ? Math.floor(Number(config.colunasDosCartoes)) : Math.max(1, Math.floor(largura() / 260));
         const colunasDeCampos = Math.max(1, Math.min(3, Number(config.colunasDeCamposDoCartao) || 2));
-        const h2 = 22 + 8 + Math.ceil(campos.length / colunasDeCampos) * 34 + 16;
+        let h2 = 22 + 8 + Math.ceil(campos.length / colunasDeCampos) * 34 + 16;
+        if (alturaDoHtml && todos.some(temHtml)) {
+          let grade = 0;
+          for (let i = 0; i < campos.length; i += colunasDeCampos) {
+            grade += Math.max(...campos.slice(i, i + colunasDeCampos).map((c) => temHtml(c) ? alturaDoHtml + 16 : 34));
+          }
+          h2 = (temHtml(todos[0]) ? alturaDoHtml : 22) + 8 + grade + 16;
+        }
         return { porFaixa, alturaFaixa: h2 + gap, alturaItem: h2, colunasDeCampos, linhas };
       }
       if (layout === "secoes") {
         const secoes = lerSecoes(colunasVisiveis, config.secoesDoLayout);
         const maior = Math.max(1, ...secoes.map((s) => s.colunas.length));
-        const h2 = 26 + 22 + maior * 20 + 14;
+        let h2 = 26 + 22 + maior * 20 + 14;
+        if (alturaDoHtml && colunasVisiveis.some(temHtml)) {
+          const maiorAltura = Math.max(20, ...secoes.map((s) => s.colunas.reduce((t, c) => t + (temHtml(c) ? alturaDoHtml + 6 : 20), 0)));
+          h2 = 26 + 22 + maiorAltura + 14;
+        }
         return { porFaixa: 1, alturaFaixa: h2 + gap, alturaItem: h2, secoes, linhas };
       }
-      const h = layout === "lista" ? Math.max(48, visual.alturaLinha + 18) : Math.max(40, visual.alturaLinha + 8);
+      let h = layout === "lista" ? Math.max(48, visual.alturaLinha + 18) : Math.max(40, visual.alturaLinha + 8);
+      if (alturaDoHtml && camposDaLista().some(temHtml)) h = Math.max(h, alturaDoHtml + 12);
       return { porFaixa: 1, alturaFaixa: h, alturaItem: h, linhas };
+    }
+    function camposDaLista() {
+      const campos = camposEscolhidos(colunasVisiveis, config.camposDoCartao);
+      const textos = campos.filter((c) => !c.ehMedida);
+      const numeros2 = campos.filter((c) => c.ehMedida);
+      return [textos[0], textos[1], ...numeros2.slice(0, layout === "mestre" ? 1 : 3)].filter(Boolean);
     }
     let janela = null;
     const MARGEM = 4;
@@ -5020,7 +5041,7 @@
       const linhas = linhasDeDados();
       const larguraRotulo = 160;
       const larguraRegistro = 140;
-      const h = visual.alturaLinha;
+      const h = alturaDoHtml && colunasVisiveis.some(temHtml) ? alturaDoHtml : visual.alturaLinha;
       conteudo.style.height = `${(colunasVisiveis.length + 1) * h}px`;
       conteudo.style.width = `${larguraRotulo + linhas.length * larguraRegistro}px`;
       const esquerda = Math.max(0, rolagem.scrollLeft || 0, estado.rolagemEsquerdaDesejada || 0);
@@ -8031,7 +8052,7 @@
   function textoDe(el) {
     return String(el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 300);
   }
-  function prepararHtmlDaTabela({ ctx, config, modelo, colunasVisiveis }) {
+  function prepararHtmlDaTabela({ ctx, config, modelo, colunasVisiveis, layout = "tabela" }) {
     const inativo = { ativo: false, colunas: /* @__PURE__ */ new Set(), pintar: () => false, ajustarVisual: () => {
     } };
     try {
@@ -8100,6 +8121,11 @@
         try {
           const fixa = Number(config.alturaDaLinhaComHtml);
           const altura = Number.isFinite(fixa) && fixa > 0 ? Math.round(Math.min(2e3, Math.max(16, fixa))) : medir2(visual, itens, larguras);
+          if (!deTabela) {
+            visual.alturaDoHtml = altura;
+            if (!livre) alturaDoConteudo = altura;
+            return;
+          }
           visual.alturaDoRodape = visual.alturaLinha;
           visual.alturaLinha = altura;
           visual.margemDeLinhas = Math.max(1, Math.ceil(120 / altura));
@@ -8146,6 +8172,8 @@
         linkRelativo: !!(ctx.recursosDoLooker && ctx.recursosDoLooker.openDrillMenu)
       };
       const alinhamento = ALINHAMENTO[config.alinhamentoDoHtmlTab] || "left";
+      const deTabela = LAYOUTS_DE_TABELA.has(layout);
+      const livre = !deTabela && layout !== "transposta";
       const rolar = config.corteDoHtml === "rolar";
       let alturaDoConteudo = null;
       const cache = /* @__PURE__ */ new Map();
@@ -8616,8 +8644,7 @@
         ctx.avisar("O Looker n\xE3o enviou os totais; a linha de totais \xE9 calculada pela visualiza\xE7\xE3o.");
       }
       prepararEstado(estado, config, colunas);
-      const htmlDaTabela = LAYOUTS_DE_TABELA.has(layoutEscolhido(config)) ? prepararHtmlDaTabela({ ctx, config, modelo, colunasVisiveis }) : { ativo: false, colunas: /* @__PURE__ */ new Set(), pintar: () => false, ajustarVisual: () => {
-      } };
+      const htmlDaTabela = prepararHtmlDaTabela({ ctx, config, modelo, colunasVisiveis, layout: layoutEscolhido(config) });
       const visual = resolverVisual(config, tema);
       ctx.visualDaTabela = visual;
       const nulo = textoParaNulo(config);
@@ -8672,6 +8699,8 @@
           indicesDeDados: indicesVisiveis,
           estado,
           pintarCelula,
+          // Layouts alternativos (v3.7): quais colunas desenham HTML.
+          colunasComHtml: htmlDaTabela.ativo ? htmlDaTabela.colunas : null,
           aoOrdenar(colunaId, acumular) {
             const atual = estado.ordenacao.find((o) => o.colunaId === colunaId);
             if (!acumular) {

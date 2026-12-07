@@ -17,11 +17,13 @@
 
 import { inserirHtmlSeguro } from '../../core/html-seguro.js';
 import { montarPainelDeDiagnostico } from '../../core/diagnostico-html.js';
+import { LAYOUTS_DE_TABELA } from './layouts.js';
 
 /** Colunas listadas no diagnóstico (as mesmas que ganham opções próprias). */
 const COLUNAS_NO_DIAGNOSTICO = 20;
 
 const ALINHAMENTO = { esquerda: 'left', centro: 'center', direita: 'right' };
+
 
 /** Teto da altura AUTOMÁTICA da linha com HTML (px). */
 export const TETO_DA_ALTURA = 240;
@@ -59,7 +61,7 @@ function textoDe(el) {
  *   (para o `title`) se desenhou o HTML, ou `false` (a célula segue o
  *   caminho normal). Nunca lança.
  */
-export function prepararHtmlDaTabela({ ctx, config, modelo, colunasVisiveis }) {
+export function prepararHtmlDaTabela({ ctx, config, modelo, colunasVisiveis, layout = 'tabela' }) {
   const inativo = { ativo: false, colunas: new Set(), pintar: () => false, ajustarVisual: () => {} };
   try {
     const candidatas = (colunasVisiveis || []).filter((c) => c && c.usarHtml === true && typeof c.celula === 'function');
@@ -84,6 +86,11 @@ export function prepararHtmlDaTabela({ ctx, config, modelo, colunasVisiveis }) {
       linkRelativo: !!(ctx.recursosDoLooker && ctx.recursosDoLooker.openDrillMenu),
     };
     const alinhamento = ALINHAMENTO[config.alinhamentoDoHtmlTab] || 'left';
+    // v3.7: nos layouts de item (cartões, lista, mestre, seções) o HTML ocupa
+    // o espaço do item, sem max-height; o item cresce (layouts.js). Na
+    // transposta (grade de altura fixa), vale a altura fixa da v3.6.
+    const deTabela = LAYOUTS_DE_TABELA.has(layout);
+    const livre = !deTabela && layout !== 'transposta';
     const rolar = config.corteDoHtml === 'rolar';
     // Altura do conteúdo (definida em ajustarVisual; null = sem limite).
     let alturaDoConteudo = null;
@@ -180,6 +187,13 @@ export function prepararHtmlDaTabela({ ctx, config, modelo, colunasVisiveis }) {
         const fixa = Number(config.alturaDaLinhaComHtml);
         const altura =
           Number.isFinite(fixa) && fixa > 0 ? Math.round(Math.min(2000, Math.max(16, fixa))) : medir(visual, itens, larguras);
+        if (!deTabela) {
+          // Layouts alternativos (v3.7): a linha da tabela não muda; o
+          // layout usa `alturaDoHtml` para o espaço do campo com HTML.
+          visual.alturaDoHtml = altura;
+          if (!livre) alturaDoConteudo = altura;
+          return;
+        }
         visual.alturaDoRodape = visual.alturaLinha;
         visual.alturaLinha = altura;
         // Margem da janela da virtualização em px (~120), não em linhas: com
