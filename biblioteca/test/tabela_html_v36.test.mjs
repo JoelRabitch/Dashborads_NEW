@@ -416,3 +416,45 @@ test('B3 — geometria: rolar rápido mantém scrollTop, índice e linhas coeren
   }
 });
 
+/* ---------------------------------- B4 ---------------------------------- */
+
+function consultaComPivo({ html = true } = {}) {
+  const dimensoes = [campoDimensao('grupo', 'Grupo')];
+  const camposPivo = [campoDimensao('lado', 'Lado')];
+  const card = campoMedida('card', 'Card', { tipo: 'string' });
+  delete card.is_numeric;
+  const medidas = [card];
+  const LADOS = ['A', 'B'];
+  const pivotsDeDados = LADOS.map((k) => ({ key: k, is_total: false, data: { lado: k }, metadata: { lado: { value: k, rendered: k } } }));
+  pivotsDeDados.push({ key: '$$$_row_total_$$$', is_total: true, data: { lado: null }, metadata: { lado: { value: null, rendered: 'Total' } } });
+  const data = [1, 2, 3].map((i) => {
+    const porPivo = {};
+    for (const k of LADOS) {
+      const c = celula(TEXTO_CRU);
+      if (html && k === 'A') c.html = htmlDoCard(i);
+      porPivo[k] = c;
+    }
+    porPivo['$$$_row_total_$$$'] = celula(TEXTO_CRU);
+    return { grupo: celula(`Grupo ${i}`), card: porPivo };
+  });
+  return { data, queryResponse: montarQueryResponse({ dimensoes, medidas, pivots: camposPivo, pivotsDeDados }) };
+}
+
+test('B4 — pivô: lê o html de cada célula pivotada; sem html, texto', async () => {
+  const r = await rodar(consultaComPivo(), (c) => Object.assign(LIGAR(c), { alturaDaLinhaComHtml: 110 }));
+  assert.equal(r.erros.length, 0);
+  const tds = linhasDeDados(r.palco)[0].querySelectorAll('td');
+  // Grupo | A | B | (total de linha)
+  assert.ok(tds[1].querySelector('.tc-html'), 'pivô A com HTML');
+  assert.match(tds[1].textContent, /Média/);
+  assert.equal(tds[2].querySelector('.tc-html'), null, 'pivô B sem html: texto');
+  assert.equal(tds[2].textContent, TEXTO_CRU);
+  for (const tr of linhasDeDados(r.palco)) assert.equal(alturaDe(tr), 110);
+});
+
+test('B4 — pivô com a opção da coluna (id com a chave do pivô)', async () => {
+  const r = await rodar(consultaComPivo(), (c) => Object.assign(c, { col_med_card_A_usarHtml: true }));
+  const tds = linhasDeDados(r.palco)[0].querySelectorAll('td');
+  assert.ok(tds[1].querySelector('.tc-html'));
+});
+
