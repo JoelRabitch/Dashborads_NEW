@@ -5349,7 +5349,10 @@
 .tc-centro{text-align:center;}
 .tc-selecionavel{cursor:pointer;}
 .tc-vazio{padding:20px;text-align:center;opacity:.7;}
-.tc-alca{position:absolute;top:0;right:0;width:6px;height:100%;cursor:col-resize;user-select:none;}
+.tc-alca{position:absolute;top:0;right:0;width:12px;height:100%;cursor:col-resize;user-select:none;touch-action:none;z-index:2;}
+.tc-alca::after{content:'';position:absolute;top:15%;bottom:15%;right:1px;width:10px;border-radius:3px;}
+.tc-alca:hover::after{background:rgba(66,118,190,.28);}
+.tc-alca.tc-alca-ativa::after{background:rgba(66,118,190,.5);}
 .tc-th-conteudo{position:relative;display:block;overflow:hidden;text-overflow:ellipsis;}
 .tc-vertical .tc-th-conteudo{writing-mode:vertical-rl;transform:rotate(180deg);text-align:left;}
 .tc-numero-linha{opacity:.5;font-variant-numeric:tabular-nums;}
@@ -5527,6 +5530,7 @@
       aoBuscar,
       aoSelecionarLinha,
       aoRedimensionar,
+      aoRedefinirLargura,
       aoExportar,
       aoAlternarGrupo,
       aoFiltrarColuna,
@@ -5600,10 +5604,13 @@
       const col = criarEl("col", { pai: colgroup });
       col.style.width = `${LARGURA_DO_NUMERO_DA_LINHA}px`;
     }
+    const colPorId = /* @__PURE__ */ new Map();
     colunasVisiveis.forEach((coluna, i) => {
       const col = criarEl("col", { pai: colgroup });
       col.style.width = `${larguras[i]}px`;
+      colPorId.set(coluna.id, col);
     });
+    const arraste = criarControleDoArraste({ tabela, colunasVisiveis, larguras, colPorId, deslocamentos, fixas, config });
     const thead = criarEl("thead", { pai: tabela });
     construirCabecalho({
       thead,
@@ -5618,8 +5625,9 @@
       ctx,
       aoOrdenar,
       aoRedimensionar,
+      aoRedefinirLargura,
       aoFiltrarColuna,
-      larguraPorId: new Map(colunasVisiveis.map((c, i) => [c.id, larguras[i]]))
+      arraste
     });
     const tbody = criarEl("tbody", { pai: tabela });
     const tfoot = config.mostrarTotais !== false ? criarEl("tfoot", { pai: tabela }) : null;
@@ -5766,8 +5774,9 @@
     ctx,
     aoOrdenar,
     aoRedimensionar,
+    aoRedefinirLargura,
     aoFiltrarColuna,
-    larguraPorId
+    arraste
   }) {
     const planilha = layoutEscolhido(config) === "planilha";
     const dt = planilha ? visual.alturaCabecalho : 0;
@@ -5797,7 +5806,7 @@
       }
       colunasVisiveis.forEach((coluna, i) => {
         if (coluna.tipo !== "dimensao" && !coluna.soltaNoCabecalho) return;
-        const th = criarThDeColuna({ coluna, indice: i, topo: dt, visual, config, estado, deslocamentos, fixas, ctx, aoOrdenar, aoRedimensionar, larguraPorId });
+        const th = criarThDeColuna({ coluna, indice: i, topo: dt, visual, config, estado, deslocamentos, fixas, ctx, aoOrdenar, aoRedimensionar, aoRedefinirLargura, arraste });
         th.rowSpan = 2;
         trGrupo.appendChild(th);
       });
@@ -5821,7 +5830,7 @@
       const coluna = colunasVisiveis[i];
       if (temPivo && (coluna.tipo === "dimensao" || coluna.soltaNoCabecalho)) continue;
       tr.appendChild(
-        criarThDeColuna({ coluna, indice: i, topo, visual, config, estado, deslocamentos, fixas, ctx, aoOrdenar, aoRedimensionar, larguraPorId })
+        criarThDeColuna({ coluna, indice: i, topo, visual, config, estado, deslocamentos, fixas, ctx, aoOrdenar, aoRedimensionar, aoRedefinirLargura, arraste })
       );
     }
     if (!config.mostrarFiltrosPorColuna) return;
@@ -5851,7 +5860,7 @@
       ctx.eventos.on(campo, "click", (ev) => ev.stopPropagation());
     });
   }
-  function criarThDeColuna({ coluna, indice, topo, visual, config, estado, deslocamentos, fixas, ctx, aoOrdenar, aoRedimensionar, larguraPorId }) {
+  function criarThDeColuna({ coluna, indice, topo, visual, config, estado, deslocamentos, fixas, ctx, aoOrdenar, aoRedimensionar, aoRedefinirLargura, arraste }) {
     const th = criarEl("th");
     aplicarEstiloDeCabecalho(th, visual, config, topo);
     th.style.textAlign = coluna.alinhamento;
@@ -5871,36 +5880,133 @@
     }
     if (config.permitirOrdenar !== false) {
       th.classList.add("tc-ordenavel");
-      ctx.eventos.on(th, "click", (ev) => aoOrdenar(coluna.id, ev.shiftKey));
+      ctx.eventos.on(th, "click", (ev) => {
+        if (estado.fimDoArraste && Date.now() - estado.fimDoArraste < 400) return;
+        aoOrdenar(coluna.id, ev.shiftKey);
+      });
     }
+    if (arraste) arraste.registrarTh(coluna.id, th);
     if (config.permitirRedimensionarColunas !== false) {
       const alca = criarEl("div", { classe: "tc-alca", pai: th });
-      let larguraInicial = 0;
-      let xInicial = 0;
-      ctx.eventos.on(alca, "pointerdown", (ev) => {
-        ev.stopPropagation();
-        ev.preventDefault();
-        larguraInicial = larguraPorId && larguraPorId.get(coluna.id) || coluna.largura;
-        xInicial = ev.clientX;
-        try {
-          alca.setPointerCapture(ev.pointerId);
-        } catch (_) {
-        }
-      });
-      ctx.eventos.on(alca, "pointermove", (ev) => {
-        if (!larguraInicial) return;
-        const { baixo, alto } = faixaDoArraste(coluna, config);
-        aoRedimensionar(coluna.id, Math.min(alto, Math.max(baixo, larguraInicial + (ev.clientX - xInicial))));
-      });
-      ctx.eventos.on(alca, "pointerup", (ev) => {
-        larguraInicial = 0;
-        try {
-          alca.releasePointerCapture(ev.pointerId);
-        } catch (_) {
-        }
-      });
+      ligarAlca({ alca, coluna, ctx, estado, arraste, aoRedimensionar, aoRedefinirLargura });
     }
     return th;
+  }
+  function ligarAlca({ alca, coluna, ctx, estado, arraste, aoRedimensionar, aoRedefinirLargura }) {
+    let sessao = null;
+    const parar = (ev) => {
+      if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
+    };
+    const terminar = (ev, gravar) => {
+      if (!sessao) return;
+      const atual = sessao;
+      sessao = null;
+      alca.classList.remove("tc-alca-ativa");
+      estado.fimDoArraste = Date.now();
+      try {
+        if (ev && ev.pointerId !== void 0) alca.releasePointerCapture(ev.pointerId);
+      } catch (_) {
+      }
+      if (gravar && atual.mudou()) aoRedimensionar(coluna.id, atual.largura());
+      else atual.desfazer();
+    };
+    ctx.eventos.on(alca, "pointerdown", (ev) => {
+      if (ev.button !== void 0 && ev.button !== 0) return;
+      parar(ev);
+      ev.preventDefault();
+      try {
+        sessao = arraste ? arraste.iniciar(coluna, Number(ev.clientX) || 0) : null;
+      } catch (_) {
+        sessao = null;
+      }
+      if (!sessao) return;
+      alca.classList.add("tc-alca-ativa");
+      try {
+        if (ev.pointerId !== void 0) alca.setPointerCapture(ev.pointerId);
+      } catch (_) {
+      }
+    });
+    ctx.eventos.on(alca, "pointermove", (ev) => {
+      if (!sessao) return;
+      parar(ev);
+      try {
+        sessao.mover(Number(ev.clientX) || 0);
+      } catch (_) {
+      }
+    });
+    ctx.eventos.on(alca, "pointerup", (ev) => {
+      parar(ev);
+      terminar(ev, true);
+    });
+    ctx.eventos.on(alca, "lostpointercapture", (ev) => terminar(ev, true));
+    ctx.eventos.on(alca, "pointercancel", (ev) => terminar(ev, false));
+    ctx.eventos.on(alca, "click", parar);
+    ctx.eventos.on(alca, "dblclick", (ev) => {
+      parar(ev);
+      ev.preventDefault();
+      estado.fimDoArraste = Date.now();
+      if (typeof aoRedefinirLargura === "function") aoRedefinirLargura(coluna.id);
+    });
+  }
+  var pxDe = (v) => Number(String(v || "").replace("px", "")) || 0;
+  function criarControleDoArraste({ tabela, colunasVisiveis, larguras, colPorId, deslocamentos, fixas, config }) {
+    const thPorId = /* @__PURE__ */ new Map();
+    return {
+      registrarTh(id, th) {
+        thPorId.set(id, th);
+      },
+      iniciar(coluna, x0) {
+        const col = colPorId.get(coluna.id);
+        if (!col) return null;
+        if (!tabela.style.width) {
+          const medidas = colunasVisiveis.map((c, i) => {
+            const th = thPorId.get(c.id);
+            const medida = th && typeof th.getBoundingClientRect === "function" ? th.getBoundingClientRect().width : 0;
+            return Math.round(medida > 0 ? medida : larguras[i]);
+          });
+          let soma = config.mostrarNumeroDaLinha ? LARGURA_DO_NUMERO_DA_LINHA : 0;
+          colunasVisiveis.forEach((c, i) => {
+            const alvo = colPorId.get(c.id);
+            if (alvo) alvo.style.width = `${medidas[i]}px`;
+            soma += medidas[i];
+          });
+          tabela.style.width = `${soma}px`;
+        }
+        const minimoAntes = tabela.style.minWidth;
+        tabela.style.minWidth = "0px";
+        const indice = colunasVisiveis.indexOf(coluna);
+        const inicio = pxDe(col.style.width) || larguras[indice] || coluna.largura;
+        const tabelaInicio = pxDe(tabela.style.width);
+        const { baixo, alto } = faixaDoArraste(coluna, config);
+        const fixasDepois = [];
+        if (indice >= 0 && indice < fixas) {
+          const meu = deslocamentos.get(coluna.id) || 0;
+          for (const el of Array.from(tabela.querySelectorAll(".tc-fixa"))) {
+            const left = pxDe(el.style.left);
+            if (left > meu) fixasDepois.push([el, left]);
+          }
+        }
+        let atual = inicio;
+        const aplicar = (largura) => {
+          atual = Math.round(largura);
+          const delta = atual - inicio;
+          col.style.width = `${atual}px`;
+          if (tabelaInicio) tabela.style.width = `${tabelaInicio + delta}px`;
+          for (const [el, left] of fixasDepois) el.style.left = `${left + delta}px`;
+        };
+        return {
+          mover(x) {
+            aplicar(Math.min(alto, Math.max(baixo, inicio + (x - x0))));
+          },
+          largura: () => atual,
+          mudou: () => atual !== inicio,
+          desfazer() {
+            aplicar(inicio);
+            tabela.style.minWidth = minimoAntes;
+          }
+        };
+      }
+    };
   }
   function construirRodape({ tfoot, colunasVisiveis, indicesVisiveis, visual, config, estado, deslocamentos, fixas, modelo }) {
     const tr = criarEl("tr", { pai: tfoot });
@@ -9136,6 +9242,12 @@
             const coluna = colunas.find((c) => c.id === colunaId);
             if (coluna) guardarArraste(estado, coluna, largura);
             desenhar();
+          },
+          aoRedefinirLargura(colunaId) {
+            if (estado.larguras && estado.larguras[colunaId] !== void 0) {
+              delete estado.larguras[colunaId];
+              desenhar();
+            }
           },
           aoExportar() {
             const csv = montarCsv(colunasVisiveis, indicesVisiveis, modelo, nulo);

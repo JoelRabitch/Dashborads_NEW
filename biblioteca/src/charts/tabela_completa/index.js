@@ -557,6 +557,14 @@ export default defineViz({
           desenhar();
         },
 
+        aoRedefinirLargura(colunaId) {
+          // Duplo clique na alça (v3.8): volta à opção ou ao padrão.
+          if (estado.larguras && estado.larguras[colunaId] !== undefined) {
+            delete estado.larguras[colunaId];
+            desenhar();
+          }
+        },
+
         aoExportar() {
           const csv = montarCsv(colunasVisiveis, indicesVisiveis, modelo, nulo);
           const tentouBaixar = baixarCsv(csv, 'tabela_completa.csv');

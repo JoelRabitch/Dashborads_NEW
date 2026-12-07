@@ -55,7 +55,10 @@ const CSS = `
 .tc-centro{text-align:center;}
 .tc-selecionavel{cursor:pointer;}
 .tc-vazio{padding:20px;text-align:center;opacity:.7;}
-.tc-alca{position:absolute;top:0;right:0;width:6px;height:100%;cursor:col-resize;user-select:none;}
+.tc-alca{position:absolute;top:0;right:0;width:12px;height:100%;cursor:col-resize;user-select:none;touch-action:none;z-index:2;}
+.tc-alca::after{content:'';position:absolute;top:15%;bottom:15%;right:1px;width:10px;border-radius:3px;}
+.tc-alca:hover::after{background:rgba(66,118,190,.28);}
+.tc-alca.tc-alca-ativa::after{background:rgba(66,118,190,.5);}
 .tc-th-conteudo{position:relative;display:block;overflow:hidden;text-overflow:ellipsis;}
 .tc-vertical .tc-th-conteudo{writing-mode:vertical-rl;transform:rotate(180deg);text-align:left;}
 .tc-numero-linha{opacity:.5;font-variant-numeric:tabular-nums;}
@@ -279,6 +282,7 @@ export function desenharTabela(params) {
     aoBuscar,
     aoSelecionarLinha,
     aoRedimensionar,
+    aoRedefinirLargura,
     aoExportar,
     aoAlternarGrupo,
     aoFiltrarColuna,
@@ -379,10 +383,15 @@ export function desenharTabela(params) {
     const col = criarEl('col', { pai: colgroup });
     col.style.width = `${LARGURA_DO_NUMERO_DA_LINHA}px`;
   }
+  const colPorId = new Map();
   colunasVisiveis.forEach((coluna, i) => {
     const col = criarEl('col', { pai: colgroup });
     col.style.width = `${larguras[i]}px`;
+    colPorId.set(coluna.id, col);
   });
+
+  // Arraste da alça (3.3, v3.8): mexe só no <col> durante o movimento.
+  const arraste = criarControleDoArraste({ tabela, colunasVisiveis, larguras, colPorId, deslocamentos, fixas, config });
 
   // ---------------- Cabeçalho ----------------
   const thead = criarEl('thead', { pai: tabela });
@@ -399,8 +408,9 @@ export function desenharTabela(params) {
     ctx,
     aoOrdenar,
     aoRedimensionar,
+    aoRedefinirLargura,
     aoFiltrarColuna,
-    larguraPorId: new Map(colunasVisiveis.map((c, i) => [c.id, larguras[i]])),
+    arraste,
   });
 
   // ---------------- Corpo (virtualizado) ----------------
@@ -579,8 +589,9 @@ function construirCabecalho({
   ctx,
   aoOrdenar,
   aoRedimensionar,
+  aoRedefinirLargura,
   aoFiltrarColuna,
-  larguraPorId,
+  arraste,
 }) {
   // --- Layout "Planilha" (5.5, v3): linha de letras de coluna no topo ---
   const planilha = layoutEscolhido(config) === 'planilha';
@@ -617,7 +628,7 @@ function construirCabecalho({
     // senão o nome da coluna sumiria quando há pivô.
     colunasVisiveis.forEach((coluna, i) => {
       if (coluna.tipo !== 'dimensao' && !coluna.soltaNoCabecalho) return;
-      const th = criarThDeColuna({ coluna, indice: i, topo: dt, visual, config, estado, deslocamentos, fixas, ctx, aoOrdenar, aoRedimensionar, larguraPorId });
+      const th = criarThDeColuna({ coluna, indice: i, topo: dt, visual, config, estado, deslocamentos, fixas, ctx, aoOrdenar, aoRedimensionar, aoRedefinirLargura, arraste });
       th.rowSpan = 2;
       trGrupo.appendChild(th);
     });
@@ -647,7 +658,7 @@ function construirCabecalho({
     // Com pivô, as dimensões já saíram no nível de cima com rowSpan=2.
     if (temPivo && (coluna.tipo === 'dimensao' || coluna.soltaNoCabecalho)) continue;
     tr.appendChild(
-      criarThDeColuna({ coluna, indice: i, topo, visual, config, estado, deslocamentos, fixas, ctx, aoOrdenar, aoRedimensionar, larguraPorId })
+      criarThDeColuna({ coluna, indice: i, topo, visual, config, estado, deslocamentos, fixas, ctx, aoOrdenar, aoRedimensionar, aoRedefinirLargura, arraste })
     );
   }
 
@@ -686,7 +697,7 @@ function construirCabecalho({
 }
 
 /** Monta o `<th>` de uma coluna (rótulo, seta de ordenação e alça de largura). */
-function criarThDeColuna({ coluna, indice, topo, visual, config, estado, deslocamentos, fixas, ctx, aoOrdenar, aoRedimensionar, larguraPorId }) {
+function criarThDeColuna({ coluna, indice, topo, visual, config, estado, deslocamentos, fixas, ctx, aoOrdenar, aoRedimensionar, aoRedefinirLargura, arraste }) {
   const th = criarEl('th');
   aplicarEstiloDeCabecalho(th, visual, config, topo);
   th.style.textAlign = coluna.alinhamento;
@@ -710,40 +721,159 @@ function criarThDeColuna({ coluna, indice, topo, visual, config, estado, desloca
 
   if (config.permitirOrdenar !== false) {
     th.classList.add('tc-ordenavel');
-    ctx.eventos.on(th, 'click', (ev) => aoOrdenar(coluna.id, ev.shiftKey));
+    ctx.eventos.on(th, 'click', (ev) => {
+      // O clique que encerra um arraste da alça não ordena (3.3, v3.8).
+      if (estado.fimDoArraste && Date.now() - estado.fimDoArraste < 400) return;
+      aoOrdenar(coluna.id, ev.shiftKey);
+    });
   }
+  if (arraste) arraste.registrarTh(coluna.id, th);
 
   if (config.permitirRedimensionarColunas !== false) {
     const alca = criarEl('div', { classe: 'tc-alca', pai: th });
-    let larguraInicial = 0;
-    let xInicial = 0;
-    ctx.eventos.on(alca, 'pointerdown', (ev) => {
-      ev.stopPropagation();
-      ev.preventDefault();
-      larguraInicial = (larguraPorId && larguraPorId.get(coluna.id)) || coluna.largura;
-      xInicial = ev.clientX;
-      try {
-        alca.setPointerCapture(ev.pointerId);
-      } catch (_) {
-        /* ignora */
-      }
-    });
-    ctx.eventos.on(alca, 'pointermove', (ev) => {
-      if (!larguraInicial) return;
-      const { baixo, alto } = faixaDoArraste(coluna, config);
-      aoRedimensionar(coluna.id, Math.min(alto, Math.max(baixo, larguraInicial + (ev.clientX - xInicial))));
-    });
-    ctx.eventos.on(alca, 'pointerup', (ev) => {
-      larguraInicial = 0;
-      try {
-        alca.releasePointerCapture(ev.pointerId);
-      } catch (_) {
-        /* ignora */
-      }
-    });
+    ligarAlca({ alca, coluna, ctx, estado, arraste, aoRedimensionar, aoRedefinirLargura });
   }
 
   return th;
+}
+
+/**
+ * Alça de largura (3.3, v3.8). Até a v3.7 cada `pointermove` chamava
+ * `aoRedimensionar` → `desenhar()`, que recriava a tabela e destruía a alça
+ * no 1º movimento (a captura do ponteiro se perdia). Agora: durante o
+ * arraste só o <col> (e a largura da tabela) mudam; ao soltar, o arraste é
+ * guardado e há UM redesenho. Duplo clique: volta à opção ou ao padrão.
+ */
+function ligarAlca({ alca, coluna, ctx, estado, arraste, aoRedimensionar, aoRedefinirLargura }) {
+  let sessao = null;
+  const parar = (ev) => {
+    if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+  };
+  const terminar = (ev, gravar) => {
+    if (!sessao) return;
+    const atual = sessao;
+    sessao = null;
+    alca.classList.remove('tc-alca-ativa');
+    estado.fimDoArraste = Date.now();
+    try {
+      if (ev && ev.pointerId !== undefined) alca.releasePointerCapture(ev.pointerId);
+    } catch (_) {
+      /* ignora */
+    }
+    if (gravar && atual.mudou()) aoRedimensionar(coluna.id, atual.largura());
+    else atual.desfazer();
+  };
+  ctx.eventos.on(alca, 'pointerdown', (ev) => {
+    if (ev.button !== undefined && ev.button !== 0) return;
+    parar(ev);
+    ev.preventDefault();
+    try {
+      sessao = arraste ? arraste.iniciar(coluna, Number(ev.clientX) || 0) : null;
+    } catch (_) {
+      sessao = null;
+    }
+    if (!sessao) return;
+    alca.classList.add('tc-alca-ativa');
+    try {
+      if (ev.pointerId !== undefined) alca.setPointerCapture(ev.pointerId);
+    } catch (_) {
+      /* sem captura: os eventos seguem na alça enquanto o ponteiro estiver nela */
+    }
+  });
+  ctx.eventos.on(alca, 'pointermove', (ev) => {
+    if (!sessao) return;
+    parar(ev);
+    try {
+      sessao.mover(Number(ev.clientX) || 0);
+    } catch (_) {
+      /* ignora */
+    }
+  });
+  ctx.eventos.on(alca, 'pointerup', (ev) => {
+    parar(ev);
+    terminar(ev, true);
+  });
+  ctx.eventos.on(alca, 'lostpointercapture', (ev) => terminar(ev, true));
+  ctx.eventos.on(alca, 'pointercancel', (ev) => terminar(ev, false));
+  ctx.eventos.on(alca, 'click', parar);
+  ctx.eventos.on(alca, 'dblclick', (ev) => {
+    parar(ev);
+    ev.preventDefault();
+    estado.fimDoArraste = Date.now();
+    if (typeof aoRedefinirLargura === 'function') aoRedefinirLargura(coluna.id);
+  });
+}
+
+const pxDe = (v) => Number(String(v || '').replace('px', '')) || 0;
+
+/**
+ * Controle do arraste de UM desenho: conhece os <col>, a tabela, os <th>
+ * e as células congeladas. `iniciar` devolve a sessão do arraste.
+ */
+function criarControleDoArraste({ tabela, colunasVisiveis, larguras, colPorId, deslocamentos, fixas, config }) {
+  const thPorId = new Map();
+  return {
+    registrarTh(id, th) {
+      thPorId.set(id, th);
+    },
+    iniciar(coluna, x0) {
+      const col = colPorId.get(coluna.id);
+      if (!col) return null;
+      // Tabela ainda em layout automático (nada configurado): congela a
+      // geometria atual em larguras fixas, senão a mudança não apareceria.
+      if (!tabela.style.width) {
+        // Mede TUDO antes de escrever: cada escrita refaz o layout.
+        const medidas = colunasVisiveis.map((c, i) => {
+          const th = thPorId.get(c.id);
+          const medida = th && typeof th.getBoundingClientRect === 'function' ? th.getBoundingClientRect().width : 0;
+          return Math.round(medida > 0 ? medida : larguras[i]);
+        });
+        let soma = config.mostrarNumeroDaLinha ? LARGURA_DO_NUMERO_DA_LINHA : 0;
+        colunasVisiveis.forEach((c, i) => {
+          const alvo = colPorId.get(c.id);
+          if (alvo) alvo.style.width = `${medidas[i]}px`;
+          soma += medidas[i];
+        });
+        tabela.style.width = `${soma}px`;
+      }
+      // Sem o min-width:100% durante o arraste: a coluna encolhe de verdade
+      // (a folga volta a ser repartida no redesenho ao soltar).
+      const minimoAntes = tabela.style.minWidth;
+      tabela.style.minWidth = '0px';
+      const indice = colunasVisiveis.indexOf(coluna);
+      const inicio = pxDe(col.style.width) || larguras[indice] || coluna.largura;
+      const tabelaInicio = pxDe(tabela.style.width);
+      const { baixo, alto } = faixaDoArraste(coluna, config);
+      // Congeladas à direita da coluna arrastada acompanham.
+      const fixasDepois = [];
+      if (indice >= 0 && indice < fixas) {
+        const meu = deslocamentos.get(coluna.id) || 0;
+        for (const el of Array.from(tabela.querySelectorAll('.tc-fixa'))) {
+          const left = pxDe(el.style.left);
+          if (left > meu) fixasDepois.push([el, left]);
+        }
+      }
+      let atual = inicio;
+      const aplicar = (largura) => {
+        atual = Math.round(largura);
+        const delta = atual - inicio;
+        col.style.width = `${atual}px`;
+        if (tabelaInicio) tabela.style.width = `${tabelaInicio + delta}px`;
+        for (const [el, left] of fixasDepois) el.style.left = `${left + delta}px`;
+      };
+      return {
+        mover(x) {
+          aplicar(Math.min(alto, Math.max(baixo, inicio + (x - x0))));
+        },
+        largura: () => atual,
+        mudou: () => atual !== inicio,
+        desfazer() {
+          aplicar(inicio);
+          tabela.style.minWidth = minimoAntes;
+        },
+      };
+    },
+  };
 }
 
 function construirRodape({ tfoot, colunasVisiveis, indicesVisiveis, visual, config, estado, deslocamentos, fixas, modelo }) {

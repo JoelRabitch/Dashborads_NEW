@@ -4005,3 +4005,23 @@ só por fim de linha (diff vazio): deixados como estão, sem versionar.
   overflow:hidden; com a tabela em layout fixo, a largura passa a valer).
 - Conferido no Chrome: global de texto 120 px real, número inteiro cabe,
   K/M/B cabe em 50 px, célula HTML com 150 px.
+
+### 3.3 feito — redimensionar com o mouse
+- Reprodução no Chrome com o bundle v3.7: (i) CONFIRMADA (alça fora do DOM no
+  1º `pointermove`; +60 px vira +10); (ii) CONFIRMADA (tile largo: +10 px vira
+  +14 pela folga); (iii) CONFIRMADA (é a hipótese a do 3.1); (iv) METADE: a
+  alça NÃO está coberta (`elementFromPoint` = alça), mas o clique ao soltar
+  ORDENAVA a coluna (a alça já tinha sumido, o clique caía no <th>); (v)
+  refutada: planilha/financeiro/ranking usam `desenharTabela`.
+- Correção: `ligarAlca` + `criarControleDoArraste` (render.js). Durante o
+  arraste só o <col>, a largura da tabela (sem min-width) e o `left` das
+  congeladas à direita mudam; ao soltar, `guardarArraste` e UM redesenho.
+  Tabela ainda em layout automático: no pointerdown a geometria atual é
+  congelada (medindo TODOS os <th> antes de escrever). Faixa: mínimo/máximo
+  da coluna (piso 50). `pointercancel` desfaz; `lostpointercapture` encerra.
+  Clique da alça com stopPropagation e o clique do <th> ignorado até 400 ms
+  depois de um arraste. Duplo clique: volta à opção ou ao padrão. Alça com
+  12 px de área de acerto, faixa de 10 px com destaque ao passar o mouse,
+  `touch-action:none`, z-index 2.
+- Conferido no Chrome: tile largo, estreito, exata, encolher, pivô,
+  congeladas, planilha e duplo clique; nenhum ordena.

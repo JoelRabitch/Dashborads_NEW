@@ -103,3 +103,34 @@ test('3.2 navegador — máximo/mínimo reais, número inteiro sem reticências,
   assert.ok(R.html.temHtml, 'célula com HTML');
   assert.ok(perto(R.html.td, 150), `HTML cortado na largura: ${R.html.td}`);
 });
+
+test('3.3 navegador — arrastar a alça com o mouse muda a coluna (sem ordenar), em vários cenários', { skip: pular }, () => {
+  const R = rodarNoNavegador(
+    `
+    function cenario(nome,F,cfg,larg,i,dx){var A=preparar(F,cfg,larg);var antes=A.ths()[i];var log=A.arrastar(i,dx);var depois=A.ths()[i];
+      R[nome]={antes:antes,depois:depois,alvoEhAlca:log.alvoEhAlca,conectada:log.conectada,durante:log.durante,ordenou:log.ordenou,seta:!!A.palco.querySelector('.tc-seta')};return A;}
+    cenario('largo',D.SEM,{},900,1,60);
+    cenario('estreito',D.SEM,{},300,0,60);
+    cenario('exata',D.SEM,{larguraExataDasColunas:true},900,1,60);
+    cenario('encolher',D.SEM,{col_med_vendas_largura:200},900,1,-60);
+    cenario('pivo',D.COM,{},700,1,40);
+    var Fz=cenario('congeladas',D.SEM,{colunasFixasAEsquerda:2},300,0,40);
+    var td=Fz.palco.querySelector('tbody tr:not(.tc-espacador)').children[1];R.congeladas.left=td.style.left;
+    cenario('planilha',D.SEM,{layoutDaTabela:'planilha'},900,2,50);
+    var Z=cenario('duplo',D.SEM,{},900,1,60);Z.duploClique(1);R.duplo.depoisDoDuplo=Z.ths()[1];
+    `,
+    DADOS
+  );
+  assert.equal(R.erro, undefined, R.erro);
+  for (const [nome, dx] of [['largo', 60], ['estreito', 60], ['exata', 60], ['encolher', -60], ['pivo', 40], ['congeladas', 40], ['planilha', 50]]) {
+    const c = R[nome];
+    assert.ok(c.alvoEhAlca, `${nome}: o ponto da alça é a alça (não está coberta)`);
+    assert.ok(c.conectada.every(Boolean), `${nome}: alça viva durante o arraste`);
+    assert.ok(perto(c.depois, c.antes + dx, 2), `${nome}: ${c.antes} → ${c.depois} (dx ${dx})`);
+    assert.ok(perto(c.durante[c.durante.length - 1], c.antes + dx, 2), `${nome}: muda já durante o arraste: ${c.durante}`);
+    assert.equal(c.ordenou, false, `${nome}: soltar não ordena`);
+    assert.equal(c.seta, false, `${nome}: sem seta de ordenação`);
+  }
+  assert.equal(R.congeladas.left, `${180 + 40}px`, 'a congelada da direita acompanha');
+  assert.ok(perto(R.duplo.depoisDoDuplo, R.duplo.antes, 2), `duplo clique volta: ${R.duplo.antes} / ${R.duplo.depoisDoDuplo}`);
+});

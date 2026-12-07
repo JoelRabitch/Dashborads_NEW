@@ -50,7 +50,7 @@ var api={palco:palco,cfg:cfg,inst:inst,
  cols:function(){return Array.prototype.map.call(palco.querySelectorAll('col'),function(c){return c.style.width;});},
  tab:function(){return arred(palco.querySelector('.tc-tabela').getBoundingClientRect().width);},
  rolagem:function(){var r=palco.querySelector('.tc-rolagem');return {clientWidth:r.clientWidth,scrollWidth:r.scrollWidth,offsetWidth:r.offsetWidth};},
- arrastar:function(i,dx,opc){opc=opc||{};var trs=palco.querySelectorAll('thead tr');var th=opc.th||trs[trs.length-1].querySelectorAll('th')[i];var a=th.querySelector('.tc-alca');var r=a.getBoundingClientRect();var x=r.left+r.width/2,y=r.top+r.height/2;
+ arrastar:function(i,dx,opc){opc=opc||{};window.scrollTo(0,palco.offsetTop);var trs=palco.querySelectorAll('thead tr');var th=opc.th||trs[trs.length-1].querySelectorAll('th')[i];var a=th.querySelector('.tc-alca');var r=a.getBoundingClientRect();var x=r.left+r.width/2,y=r.top+r.height/2;
    var alvo=document.elementFromPoint(x,y);var log={alvoEhAlca:alvo===a||a.contains(alvo),ordenou:false};
    var ordemAntes=JSON.stringify(inst._bl&&inst._bl.estado&&inst._bl.estado.ordenacao);
    function ev(t,el,cx){el.dispatchEvent(new PointerEvent(t,{bubbles:true,cancelable:true,pointerId:7,clientX:cx,clientY:y,button:0,buttons:t==='pointerup'?0:1,isPrimary:true,pointerType:'mouse'}));}

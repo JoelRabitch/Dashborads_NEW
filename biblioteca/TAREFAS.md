@@ -208,7 +208,7 @@ arquivados em `_arquivados/` e não devem ser retomados:
 ### v3.8 — tarefa avulsa (tabela_completa: larguras, máximo/mínimo, arraste, "se não couber", super compacto)
 - [x] 3.1 Larguras por coluna (bug): função única de largura efetiva; arraste × opção; `redefinirLarguras`; `larguraExataDasColunas`; chaves únicas; debug
 - [x] 3.2 Largura máxima e mínima por coluna e global de texto
-- [ ] 3.3 Redimensionar com o mouse (bug)
+- [x] 3.3 Redimensionar com o mouse (bug)
 - [ ] 3.4 "Se não couber" por coluna; `linhasMaximasAoQuebrar`
 - [ ] 3.5 Layout "Super compacto"
 - [ ] Garantias, build, tag, URLs, docs

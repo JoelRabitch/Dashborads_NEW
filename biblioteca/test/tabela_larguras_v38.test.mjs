@@ -371,3 +371,111 @@ test('3.2 — máximo também nos layouts planilha, financeiro e ranking', async
     assert.ok(c.includes('90px'), `${layout}: ${c}`);
   }
 });
+
+/* ================================== 3.3 ================================== */
+
+test('3.3 — a alça sobrevive ao arraste: o <col> muda a cada movimento, sem redesenhar; UM redesenho no fim', async () => {
+  const r = await rodar(semPivo({ linhas: 5, comNulos: false }), {}, {
+    largura: 300,
+    agir: async (palco, amb) => {
+      const tabelaAntes = palco.querySelector('.tc-tabela');
+      const th = ths(palco)[0];
+      const w = amb.window;
+      const alca = th.querySelector('.tc-alca');
+      const ev = (tipo, x) => alca.dispatchEvent(new w.MouseEvent(tipo, { bubbles: true, cancelable: true, clientX: x, button: 0 }));
+      ev('pointerdown', 100);
+      const durante = [];
+      for (const x of [120, 140, 160, 180]) {
+        ev('pointermove', x);
+        durante.push({ col: cols(palco)[0], conectada: alca.isConnected, mesmaTabela: palco.querySelector('.tc-tabela') === tabelaAntes });
+      }
+      ev('pointerup', 180);
+      return { durante, depois: cols(palco)[0], redesenhou: palco.querySelector('.tc-tabela') !== tabelaAntes };
+    },
+  });
+  assert.deepEqual(r.extra.durante.map((d) => d.col), ['200px', '220px', '240px', '260px']);
+  assert.ok(r.extra.durante.every((d) => d.conectada && d.mesmaTabela), JSON.stringify(r.extra.durante));
+  assert.equal(r.extra.depois, '260px');
+  assert.ok(r.extra.redesenhou, 'um redesenho ao soltar');
+});
+
+test('3.3 — soltar não ordena; duplo clique redefine a largura (volta à opção ou ao padrão)', async () => {
+  const r = await rodar(semPivo({ linhas: 5, comNulos: false }), { col_med_vendas_largura: 150 }, {
+    largura: 300,
+    agir: async (palco, amb, { inst }) => {
+      arrastar(amb, ths(palco)[1], 60);
+      const ordenacao = JSON.stringify(inst._bl.estado.ordenacao);
+      const seta = !!palco.querySelector('.tc-seta');
+      const arrastada = cols(palco)[1];
+      ths(palco)[1].querySelector('.tc-alca').dispatchEvent(new amb.window.MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+      const depoisDoDuplo = cols(palco)[1];
+      arrastar(amb, ths(palco)[2], 40);
+      ths(palco)[2].querySelector('.tc-alca').dispatchEvent(new amb.window.MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+      return { ordenacao, seta, arrastada, depoisDoDuplo, padrao: cols(palco)[2], ordemFinal: JSON.stringify(inst._bl.estado.ordenacao) };
+    },
+  });
+  assert.equal(r.extra.ordenacao, '[]', 'soltar a alça não ordena');
+  assert.equal(r.extra.seta, false);
+  assert.equal(r.extra.arrastada, '210px');
+  assert.equal(r.extra.depoisDoDuplo, '150px', 'volta à opção');
+  assert.equal(r.extra.padrao, '130px', 'volta ao padrão');
+  assert.equal(r.extra.ordemFinal, '[]');
+});
+
+test('3.3 — alça com touch-action:none e área de acerto maior (CSS)', async () => {
+  const r = await rodar(semPivo({ linhas: 3 }));
+  const css = Array.from(r.palco.querySelectorAll('style')).map((s) => s.textContent).join('\n');
+  assert.match(css, /\.tc-alca\{[^}]*width:12px/);
+  assert.match(css, /\.tc-alca\{[^}]*touch-action:none/);
+  assert.match(css, /\.tc-alca:hover/);
+});
+
+test('3.3 — arraste em planilha, financeiro e ranking; com exata ligada e desligada; com pivô', async () => {
+  for (const ajustes of [{ layoutDaTabela: 'planilha' }, { layoutDaTabela: 'financeiro' }, { layoutDaTabela: 'ranking' }, { larguraExataDasColunas: true }, {}]) {
+    for (const largura of [300, 2000]) {
+      const r = await rodar(semPivo({ linhas: 5, comNulos: false }), ajustes, {
+        largura,
+        agir: async (palco, amb) => {
+          const deslocamento = ajustes.layoutDaTabela === 'planilha' ? 1 : 0; // planilha: coluna "#"
+          const antes = px(cols(palco)[1 + deslocamento]);
+          const tabelaAntes = px(larguraDaTabela(palco));
+          const { conectada } = arrastar(amb, ths(palco)[1 + deslocamento], 50, { soltar: false });
+          const durante = px(cols(palco)[1 + deslocamento]);
+          const tabelaDurante = px(larguraDaTabela(palco));
+          return { antes, durante, conectada, tabelaAntes, tabelaDurante };
+        },
+      });
+      const nome = `${JSON.stringify(ajustes)} @${largura}`;
+      assert.equal(r.extra.durante, r.extra.antes + 50, nome);
+      assert.ok(r.extra.conectada.every(Boolean), nome);
+      assert.ok(r.extra.tabelaDurante > 0, `${nome}: a tabela ganha largura durante o arraste`);
+    }
+  }
+  const p = await rodar(comPivo({ linhas: 4 }), {}, {
+    largura: 3000,
+    agir: async (palco, amb) => {
+      const indice = 2; // 2ª medida pivotada (a dimensão sai na linha de cima)
+      const antes = px(cols(palco)[indice + 1]);
+      arrastar(amb, ths(palco)[indice], 30);
+      return { antes, depois: px(cols(palco)[indice + 1]) };
+    },
+  });
+  assert.equal(p.extra.depois, p.extra.antes + 30);
+});
+
+test('3.3 — com colunas congeladas, as da direita acompanham durante o arraste', async () => {
+  const r = await rodar(semPivo({ linhas: 5, comNulos: false }), { colunasFixasAEsquerda: 2 }, {
+    largura: 300,
+    agir: async (palco, amb) => {
+      arrastar(amb, ths(palco)[0], 40, { soltar: false });
+      const tr = palco.querySelector('.tc-tabela tbody tr:not(.tc-espacador)');
+      const durante = tr.children[1].style.left;
+      const alca = ths(palco)[0].querySelector('.tc-alca');
+      alca.dispatchEvent(new amb.window.MouseEvent('pointerup', { bubbles: true, clientX: 140 }));
+      const tr2 = palco.querySelector('.tc-tabela tbody tr:not(.tc-espacador)');
+      return { durante, depois: tr2.children[1].style.left };
+    },
+  });
+  assert.equal(r.extra.durante, '220px');
+  assert.equal(r.extra.depois, '220px');
+});
