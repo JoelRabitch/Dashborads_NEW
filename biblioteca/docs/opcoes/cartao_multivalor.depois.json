@@ -954,6 +954,24 @@
     "dinamica": false
   },
   {
+    "id": "imagensExternas",
+    "label": "Imagens externas",
+    "rotuloCompleto": "Imagens externas",
+    "section": "Mais",
+    "type": "boolean",
+    "default": false,
+    "dinamica": false
+  },
+  {
+    "id": "diagnosticoDoHtmlMV",
+    "label": "Diagnóstico do HTML",
+    "rotuloCompleto": "Diagnóstico do HTML",
+    "section": "Mais",
+    "type": "boolean",
+    "default": false,
+    "dinamica": false
+  },
+  {
     "id": "destacarAoPassarMouse",
     "label": "Clique · Destacar sob o mouse",
     "rotuloCompleto": "Clique · Destacar ao passar o mouse",

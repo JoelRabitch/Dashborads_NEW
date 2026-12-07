@@ -625,9 +625,9 @@
       queryResponse && queryResponse.fields && queryResponse.fields.hidden_fields,
       config && config.query_fields_hidden
     ];
-    for (const lista of candidatos) {
-      if (Array.isArray(lista)) {
-        for (const n of lista) if (typeof n === "string") nomes.add(n);
+    for (const lista2 of candidatos) {
+      if (Array.isArray(lista2)) {
+        for (const n of lista2) if (typeof n === "string") nomes.add(n);
       }
     }
     return nomes;
@@ -2808,7 +2808,7 @@
     return saida;
   }
   function opcaoDePacoteTematico() {
-    const lista = [{ "Nenhum": "nenhum" }].concat(listarPacotes().map((p) => ({ [p.nome]: p.id })));
+    const lista2 = [{ "Nenhum": "nenhum" }].concat(listarPacotes().map((p) => ({ [p.nome]: p.id })));
     return {
       pacoteTematico: {
         type: "string",
@@ -2816,7 +2816,7 @@
         section: "Tema",
         display: "select",
         default: pacotes.has(PACOTE_PADRAO) ? PACOTE_PADRAO : "nenhum",
-        values: lista
+        values: lista2
       }
     };
   }
@@ -3116,7 +3116,7 @@
       };
       const topo = noFluxo.filter((i) => i.estilo.posicao === "acima").map(medir2);
       const base = noFluxo.filter((i) => i.estilo.posicao === "abaixo").map(medir2);
-      const somar = (lista) => lista.reduce((s, i) => s + i.altura, 0) + Math.max(0, lista.length - 1) * FOLGA.entreItens;
+      const somar = (lista2) => lista2.reduce((s, i) => s + i.altura, 0) + Math.max(0, lista2.length - 1) * FOLGA.entreItens;
       let alturaTopo = topo.length ? FOLGA.topo + somar(topo) : 0;
       if (icone) alturaTopo = Math.max(alturaTopo, FOLGA.topo + FOLGA.icone);
       const alturaBase = base.length ? somar(base) + FOLGA.base : 0;
@@ -4411,6 +4411,95 @@
     }
   }
 
+  // src/charts/cartao_multivalor/diagnostico.js
+  var EMAIL = /[^\s@<>"'=]+@[^\s@<>"'=]+\.[^\s@<>"'=]+/g;
+  function mascarar(texto) {
+    return String(texto == null ? "" : texto).replace(EMAIL, "[e-mail]").replace(/\d/g, "#");
+  }
+  var lista = (xs) => Array.isArray(xs) && xs.length ? xs.join(", ") : "\u2014";
+  function textoDoDiagnostico({ geral, campos }) {
+    const sn = (b) => b ? "sim" : "n\xE3o";
+    const linhas = [
+      `Looker: htmlForCell ${geral.htmlForCell ? "dispon\xEDvel" : "ausente"}; openDrillMenu ${geral.openDrillMenu ? "dispon\xEDvel" : "ausente"}`,
+      `HTML do LookML (todos): ${geral.htmlTodos ? "ligado" : "desligado"}; Imagens externas: ${geral.imagensExternas ? "ligada" : "desligada"}`
+    ];
+    for (const c of campos) {
+      const r = c.relatorio || {};
+      linhas.push("");
+      linhas.push(`\u2014 campo: ${c.campo}${c.rotulo && c.rotulo !== c.campo ? ` (${c.rotulo})` : ""}`);
+      linhas.push(`  HTML ligado para o campo: ${c.ligado ? "sim" : "n\xE3o (HTML desligado)"}`);
+      linhas.push(`  celula.html presente: ${sn(c.temHtmlNaCelula)}${c.temHtmlNaCelula ? ` (${c.tamanhoDoHtml} caracteres)` : ""}`);
+      if (!c.ligado) continue;
+      linhas.push(`  origem usada: ${c.origem}`);
+      if (c.html) {
+        linhas.push(`  tags encontradas: ${lista(r.tags)}`);
+        linhas.push(`  tags descartadas: ${lista(r.tagsDescartadas)}`);
+        linhas.push(`  atributos descartados: ${lista(r.atributosDescartados)}`);
+        linhas.push(`  CSS descartado: ${lista(r.cssDescartado)}`);
+        linhas.push(`  seletores de <style> ignorados: ${lista((r.seletoresIgnorados || []).map(mascarar))}`);
+        linhas.push(`  in\xEDcio do HTML: ${mascarar(c.html).slice(0, 200).replace(/\s+/g, " ")}`);
+      }
+      linhas.push(`  inserirHtmlSeguro: ${c.html ? r.motivo || (c.inseriu ? "inseriu" : "false") : "n\xE3o chamado (sem HTML)"}`);
+    }
+    return linhas.join("\n");
+  }
+  function montarPainelDeDiagnostico({ container, antesDe, dados, tema, copiar: copiar2 }) {
+    try {
+      const doc = container.ownerDocument || document;
+      const texto = textoDoDiagnostico(dados);
+      const painel = doc.createElement("div");
+      painel.className = "mv-diagnostico";
+      const st = painel.style;
+      st.position = "relative";
+      st.boxSizing = "border-box";
+      st.margin = "0 0 8px";
+      st.padding = "6px 8px";
+      st.maxHeight = "180px";
+      st.overflow = "auto";
+      st.font = "11px/1.35 ui-monospace, Menlo, Consolas, monospace";
+      st.background = "rgba(127,127,127,.08)";
+      st.border = `1px dashed ${tema && tema.borda || "rgba(127,127,127,.4)"}`;
+      st.borderRadius = "6px";
+      st.color = tema && tema.texto || "inherit";
+      st.textAlign = "left";
+      const topo = doc.createElement("div");
+      topo.style.display = "flex";
+      topo.style.justifyContent = "space-between";
+      topo.style.alignItems = "center";
+      topo.style.gap = "8px";
+      const titulo = doc.createElement("strong");
+      titulo.textContent = "Diagn\xF3stico do HTML (linha 1)";
+      const botao = doc.createElement("button");
+      botao.type = "button";
+      botao.textContent = "copiar";
+      botao.style.font = "inherit";
+      botao.style.cursor = "pointer";
+      botao.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        try {
+          copiar2(texto, painel);
+        } catch (_) {
+        }
+      });
+      topo.appendChild(titulo);
+      topo.appendChild(botao);
+      const pre = doc.createElement("pre");
+      pre.className = "mv-diagnostico-texto";
+      pre.style.margin = "4px 0 0";
+      pre.style.whiteSpace = "pre-wrap";
+      pre.style.wordBreak = "break-word";
+      pre.style.font = "inherit";
+      pre.textContent = texto;
+      painel.appendChild(topo);
+      painel.appendChild(pre);
+      if (antesDe && antesDe.parentNode === container) container.insertBefore(painel, antesDe);
+      else container.appendChild(painel);
+      return texto;
+    } catch (_) {
+      return "";
+    }
+  }
+
   // src/core/formulas.js
   var LIMITES = { tamanho: 2e3, profundidade: 40, nos: 500 };
   var ErroDeFormula = class extends Error {
@@ -5033,6 +5122,8 @@
       // v3.5: url(https)/data:image em background(-image) e data:image em
       // <img> no HTML do LookML. Desligada: essas declarações são removidas.
       imagensExternas: s("Avan\xE7ado", "boolean", "Imagens externas", false),
+      // v3.5: painel na tela com o caminho do HTML de cada campo.
+      diagnosticoDoHtmlMV: s("Avan\xE7ado", "boolean", "Diagn\xF3stico do HTML", false),
       // Cabeçalho calculado
       valorDoCabecalho: s("Cabe\xE7alho", "string", "Valor do topo", "soma", {
         display: "select",
@@ -5207,6 +5298,7 @@
         imagensExternas: config.imagensExternas === true,
         linkRelativo: !!(ctx.recursosDoLooker && ctx.recursosDoLooker.openDrillMenu)
       };
+      const diagnostico = config.diagnosticoDoHtmlMV === true ? [] : null;
       const container = criarEl("div", { classe: "mv-raiz", pai: raiz });
       container.style.fontFamily = fonte;
       container.style.color = tema.texto;
@@ -5279,12 +5371,12 @@
           divisoria(cartao, config, tema);
         }
         const layout = config.layoutDosItens || "pilha";
-        const lista = criarEl("div", { classe: "mv-itens", pai: cartao });
+        const lista2 = criarEl("div", { classe: "mv-itens", pai: cartao });
         const nCol = layout === "grade" ? Math.max(1, Math.floor(Number(config.colunasDosItens) || 2)) : layout === "linha" ? Math.max(1, campos.length) : 1;
-        lista.style.gridTemplateColumns = `repeat(${nCol}, minmax(0, 1fr))`;
+        lista2.style.gridTemplateColumns = `repeat(${nCol}, minmax(0, 1fr))`;
         campos.forEach((c, i) => {
-          if (layout === "destaque" && i === 1) divisoria(cartao, config, tema, lista);
-          const item = criarEl("div", { classe: `mv-item${layout === "rotuloValor" ? " mv-rotulo-valor" : ""}`, pai: lista });
+          if (layout === "destaque" && i === 1) divisoria(cartao, config, tema, lista2);
+          const item = criarEl("div", { classe: `mv-item${layout === "rotuloValor" ? " mv-rotulo-valor" : ""}`, pai: lista2 });
           if (config.destacarItemMV !== false) item.classList.add("mv-com-destaque");
           item.style.textAlign = c.alinhamento === "esquerda" ? "left" : c.alinhamento === "direita" ? "right" : "center";
           item.style.alignItems = layout === "rotuloValor" ? "" : c.alinhamento === "esquerda" ? "flex-start" : c.alinhamento === "direita" ? "flex-end" : "center";
@@ -5304,8 +5396,12 @@
           const tamanhoValor = c.tamanhoValor || (layout === "destaque" && i === 0 ? base * 2 : base * 1.25);
           valorEl.style.fontSize = `${tamanhoValor}px`;
           if (c.corValor) valorEl.style.color = c.corValor;
-          const html = c.usarHtml || config.usarHtmlDoLookerMV === true ? htmlDoCampo(ctx, celula).html : "";
-          const comHtml = !!html && inserirHtmlSeguro(valorEl, html, opcoesDoHtml);
+          const ligadoHtml = c.usarHtml || config.usarHtmlDoLookerMV === true;
+          const obtido = ligadoHtml ? htmlDoCampo(ctx, celula) : null;
+          const html = obtido ? obtido.html : "";
+          const relatorio = diagnostico && indiceDaLinha === 0 ? {} : null;
+          const comHtml = !!html && inserirHtmlSeguro(valorEl, html, relatorio ? { ...opcoesDoHtml, relatorio } : opcoesDoHtml);
+          if (relatorio) anotarDiagnostico(diagnostico, { c, celula, ligadoHtml, obtido, html, relatorio, comHtml });
           if (comHtml) {
             valorEl.classList.add("mv-com-html");
             if (opcoesDoHtml.linkRelativo) ligarLinksDoLooker(ctx, valorEl);
@@ -5340,6 +5436,24 @@
         }
       });
       estado.valoresAnteriores = novos;
+      if (diagnostico) {
+        const texto = montarPainelDeDiagnostico({
+          container,
+          antesDe: grade,
+          tema,
+          copiar: (t, alvo) => copiar(t, alvo, ctx, tema),
+          dados: {
+            geral: {
+              htmlForCell: !!(ctx.recursosDoLooker && ctx.recursosDoLooker.htmlForCell),
+              openDrillMenu: opcoesDoHtml.linkRelativo,
+              htmlTodos: config.usarHtmlDoLookerMV === true,
+              imagensExternas: opcoesDoHtml.imagensExternas
+            },
+            campos: diagnostico
+          }
+        });
+        if (config.modoDebug === true && texto && typeof console !== "undefined") console.log("[cartao_multivalor] diagn\xF3stico do HTML", texto);
+      }
       definirTexto(
         ctx.nota,
         `${linhas.length === 1 ? "1 cart\xE3o" : `${linhas.length} cart\xF5es`} \xB7 ${campos.length} campo(s)` + (config.modoDoCartao !== "grade" && modelo.linhas.length > 1 ? " \xB7 mostrando a primeira linha da consulta" : "")
@@ -5358,6 +5472,23 @@
       return { html: "", origem: "nenhuma (sem html na c\xE9lula)" };
     } catch (e) {
       return { html: "", origem: "nenhuma (erro)" };
+    }
+  }
+  function anotarDiagnostico(lista2, { c, celula, ligadoHtml, obtido, html, relatorio, comHtml }) {
+    try {
+      const bruto = celula && typeof celula.html === "string" ? celula.html : "";
+      lista2.push({
+        campo: c.campo.nome,
+        rotulo: c.rotulo,
+        ligado: !!ligadoHtml,
+        temHtmlNaCelula: bruto.trim() !== "",
+        tamanhoDoHtml: bruto.length,
+        origem: obtido ? obtido.origem : "nenhuma (HTML desligado)",
+        html,
+        relatorio,
+        inseriu: comHtml
+      });
+    } catch (_) {
     }
   }
   function ligarLinksDoLooker(ctx, valorEl) {

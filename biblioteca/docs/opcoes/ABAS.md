@@ -3145,6 +3145,8 @@ Ids marcados com ★ são novos (não existiam antes).
 | `modoDebug` | Mais | Mais | Modo debug | Modo debug (escreve no console a estrutura dos dados) |
 | `configuracaoJson` | Mais | Mais | Configuração em JSON | Configuração em JSON (cole aqui para importar) |
 | `aplicarConfiguracaoJson` | Mais | Mais | Aplicar o JSON acima | Aplicar o JSON acima por cima das opções |
+| `imagensExternas` ★ | — | Mais | Imagens externas |  |
+| `diagnosticoDoHtmlMV` ★ | — | Mais | Diagnóstico do HTML |  |
 | `destacarAoPassarMouse` | Mais | Mais | Clique · Destacar sob o mouse | Clique · Destacar ao passar o mouse |
 | `mv_cliente_visivel` | Estilo | Estilo | Campo Cliente · Mostrar |  |
 | `mv_cliente_ordem` | Estilo | Estilo | Campo Cliente · Ordem |  |

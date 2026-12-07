@@ -47,6 +47,7 @@ import { defineViz } from '../../core/define-viz.js';
 import { criarEl, criarSvgEl, definirTexto, injetarEstilo } from '../../core/dom.js';
 import { criarFormatadorNumerico, numeroOuNulo } from '../../core/format.js';
 import { inserirHtmlSeguro } from '../../core/html-seguro.js';
+import { montarPainelDeDiagnostico } from './diagnostico.js';
 import { opcoesDeAnimacao, animarContador } from '../../core/animate.js';
 import { compilarFormula, avaliarArvore, criarResolvedor } from '../../core/formulas.js';
 import { desenharIcone as desenharIconeBase, listarIcones } from '../../core/icones.js';
@@ -163,6 +164,8 @@ function opcoesGerais() {
     // v3.5: url(https)/data:image em background(-image) e data:image em
     // <img> no HTML do LookML. Desligada: essas declarações são removidas.
     imagensExternas: s('Avançado', 'boolean', 'Imagens externas', false),
+    // v3.5: painel na tela com o caminho do HTML de cada campo.
+    diagnosticoDoHtmlMV: s('Avançado', 'boolean', 'Diagnóstico do HTML', false),
     // Cabeçalho calculado
     valorDoCabecalho: s('Cabeçalho', 'string', 'Valor do topo', 'soma', {
       display: 'select',
@@ -357,6 +360,8 @@ export default defineViz({
       imagensExternas: config.imagensExternas === true,
       linkRelativo: !!(ctx.recursosDoLooker && ctx.recursosDoLooker.openDrillMenu),
     };
+    // "Diagnóstico do HTML" (v3.5): só com a opção ligada; primeira linha.
+    const diagnostico = config.diagnosticoDoHtmlMV === true ? [] : null;
 
     const container = criarEl('div', { classe: 'mv-raiz', pai: raiz });
     container.style.fontFamily = fonte;
@@ -481,8 +486,12 @@ export default defineViz({
         if (c.corValor) valorEl.style.color = c.corValor;
         // HTML do LookML (parâmetro `html:`), se ligado e se a célula tiver.
         // Se nada visível sobrar (ou algo falhar), segue o texto normal.
-        const html = c.usarHtml || config.usarHtmlDoLookerMV === true ? htmlDoCampo(ctx, celula).html : '';
-        const comHtml = !!html && inserirHtmlSeguro(valorEl, html, opcoesDoHtml);
+        const ligadoHtml = c.usarHtml || config.usarHtmlDoLookerMV === true;
+        const obtido = ligadoHtml ? htmlDoCampo(ctx, celula) : null;
+        const html = obtido ? obtido.html : '';
+        const relatorio = diagnostico && indiceDaLinha === 0 ? {} : null;
+        const comHtml = !!html && inserirHtmlSeguro(valorEl, html, relatorio ? { ...opcoesDoHtml, relatorio } : opcoesDoHtml);
+        if (relatorio) anotarDiagnostico(diagnostico, { c, celula, ligadoHtml, obtido, html, relatorio, comHtml });
         if (comHtml) {
           valorEl.classList.add('mv-com-html');
           if (opcoesDoHtml.linkRelativo) ligarLinksDoLooker(ctx, valorEl);
@@ -522,6 +531,26 @@ export default defineViz({
     });
     estado.valoresAnteriores = novos;
 
+    if (diagnostico) {
+      const texto = montarPainelDeDiagnostico({
+        container,
+        antesDe: grade,
+        tema,
+        copiar: (t, alvo) => copiar(t, alvo, ctx, tema),
+        dados: {
+          geral: {
+            htmlForCell: !!(ctx.recursosDoLooker && ctx.recursosDoLooker.htmlForCell),
+            openDrillMenu: opcoesDoHtml.linkRelativo,
+            htmlTodos: config.usarHtmlDoLookerMV === true,
+            imagensExternas: opcoesDoHtml.imagensExternas,
+          },
+          campos: diagnostico,
+        },
+      });
+      // Com o "Modo debug" também ligado, o mesmo texto vai para o console.
+      if (config.modoDebug === true && texto && typeof console !== 'undefined') console.log('[cartao_multivalor] diagnóstico do HTML', texto);
+    }
+
     // Nota automática (componente único do núcleo, 5.1c).
     definirTexto(
       ctx.nota,
@@ -556,6 +585,26 @@ function htmlDoCampo(ctx, celula) {
     return { html: '', origem: 'nenhuma (sem html na célula)' };
   } catch (e) {
     return { html: '', origem: 'nenhuma (erro)' };
+  }
+}
+
+/** Guarda o diagnóstico de um campo (nunca lança). */
+function anotarDiagnostico(lista, { c, celula, ligadoHtml, obtido, html, relatorio, comHtml }) {
+  try {
+    const bruto = celula && typeof celula.html === 'string' ? celula.html : '';
+    lista.push({
+      campo: c.campo.nome,
+      rotulo: c.rotulo,
+      ligado: !!ligadoHtml,
+      temHtmlNaCelula: bruto.trim() !== '',
+      tamanhoDoHtml: bruto.length,
+      origem: obtido ? obtido.origem : 'nenhuma (HTML desligado)',
+      html,
+      relatorio,
+      inseriu: comHtml,
+    });
+  } catch (_) {
+    /* diagnóstico é opcional */
   }
 }
 
