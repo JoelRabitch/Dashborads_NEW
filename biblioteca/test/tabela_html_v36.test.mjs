@@ -311,3 +311,108 @@ test('B2 — html com atributos perigosos: some o perigoso, fica o resto', async
   assert.doesNotMatch(td.querySelector('.tc-html span').getAttribute('style'), /fixed/);
 });
 
+/* ---------------------------------- B3 ---------------------------------- */
+
+const alturaDe = (el) => parseFloat(el.style.height);
+
+test('B3 — sem coluna com HTML: altura da linha IDÊNTICA à atual', async () => {
+  const desl = await rodar(consultaDeCards(), (c) => c);
+  const semHtml = await rodar(consultaDeCards({ html: false }), LIGAR);
+  for (const r of [desl, semHtml]) {
+    for (const tr of linhasDeDados(r.palco)) assert.equal(alturaDe(tr), 32);
+  }
+});
+
+test('B3 — altura fixa (alturaDaLinhaComHtml): a MESMA em todas as linhas, grupos incluídos', async () => {
+  const r = await rodar(consultaDeCards({ linhas: 6 }), (c) => Object.assign(LIGAR(c), { alturaDaLinhaComHtml: 110, agruparPor: '1' }));
+  const trs = Array.from(r.palco.querySelectorAll('.tc-tabela tbody tr:not(.tc-espacador)'));
+  assert.ok(trs.length > 6);
+  for (const tr of trs) assert.equal(alturaDe(tr), 110, tr.className);
+  for (const td of r.palco.querySelectorAll('.tc-tabela tbody td.tc-com-html')) {
+    const div = td.querySelector('.tc-html');
+    assert.equal(div.style.overflow, 'hidden');
+    assert.ok(parseFloat(div.style.maxHeight) <= 110, div.style.maxHeight);
+    assert.equal(div.style.whiteSpace, 'normal');
+    assert.equal(div.style.lineHeight, 'normal');
+  }
+  // Rodapé (totais) e cabeçalho não mudam.
+  const rodape = r.palco.querySelector('tfoot td');
+  assert.equal(alturaDe(rodape), 32);
+});
+
+test('B3 — corteDoHtml "rolar": overflow auto dentro da célula', async () => {
+  const r = await rodar(consultaDeCards(), (c) => Object.assign(LIGAR(c), { alturaDaLinhaComHtml: 60, corteDoHtml: 'rolar' }));
+  const div = r.palco.querySelector('.tc-html');
+  assert.equal(div.style.overflow, 'auto');
+  assert.ok(parseFloat(div.style.maxHeight) <= 60);
+});
+
+test('B3 — automática (0): mede UMA vez e usa o mesmo valor em todas as linhas', async () => {
+  const r = await rodar(consultaDeCards({ linhas: 12 }), LIGAR, { medida: 104 });
+  const alturas = new Set(linhasDeDados(r.palco).map(alturaDe));
+  assert.equal(alturas.size, 1, [...alturas].join());
+  const h = [...alturas][0];
+  assert.ok(h >= 104 && h <= 112, String(h));
+  assert.equal(r.palco.querySelector('.tc-html-medida'), null, 'medição removida');
+});
+
+test('B3 — automática: teto de 240 px', async () => {
+  const r = await rodar(consultaDeCards(), LIGAR, { medida: 900 });
+  for (const tr of linhasDeDados(r.palco)) assert.equal(alturaDe(tr), 240);
+});
+
+test('B3 — automática sem layout para medir (iframe oculto): 110 px', async () => {
+  const r = await rodar(consultaDeCards(), LIGAR);
+  for (const tr of linhasDeDados(r.palco)) assert.equal(alturaDe(tr), 110);
+});
+
+test('B3 — células sem HTML centralizam na vertical; com HTML alinham no topo', async () => {
+  const r = await rodar(consultaDeCards(), (c) => Object.assign(LIGAR(c), { alturaDaLinhaComHtml: 110 }));
+  const css = Array.from(r.palco.querySelectorAll('style')).map((s) => s.textContent).join('\n');
+  assert.match(css, /vertical-align:middle/);
+  assert.equal(celulaTd(r.palco, 0, COL.card1).style.verticalAlign, 'top');
+  assert.equal(celulaTd(r.palco, 0, COL.total).style.verticalAlign, '');
+});
+
+test('B3 — geometria: rolar rápido mantém scrollTop, índice e linhas coerentes', async () => {
+  const H = 110;
+  const N = 400;
+  const r = await rodar(consultaDeCards({ linhas: N }), (c) => Object.assign(LIGAR(c), { alturaDaLinhaComHtml: H }), {
+    agir: (palco, amb) => {
+      const rolagem = palco.querySelector('.tc-rolagem');
+      const cabecalho = Array.from(palco.querySelectorAll('thead tr')).reduce((s, tr) => s + (parseFloat(tr.querySelector('th').style.height) || 0), 0);
+      const resultados = [];
+      for (const y of [0, 5000, 5050, 12345, 30000, 777, 43000, 43890, 100]) {
+        rolagem.scrollTop = y;
+        rolagem.dispatchEvent(new amb.window.Event('scroll'));
+        const trs = Array.from(rolagem.querySelectorAll('tbody tr'));
+        const espacadorTopo = trs[0].classList.contains('tc-espacador') ? alturaDe(trs[0]) : 0;
+        const dados = trs.filter((tr) => !tr.classList.contains('tc-espacador'));
+        const primeiro = Number(dados[0].querySelector('td').textContent.replace(/\D/g, '')) - 1;
+        resultados.push({
+          y: rolagem.scrollTop,
+          espacadorTopo,
+          primeiro,
+          n: dados.length,
+          alturas: new Set(dados.map(alturaDe)),
+          nomes: dados.map((tr) => tr.querySelector('td').textContent),
+          cabecalho,
+          total: trs.reduce((s, tr) => s + alturaDe(tr), 0),
+        });
+      }
+      return resultados;
+    },
+  });
+  for (const g of r.extra) {
+    assert.ok(g.n > 0, `em branco em ${g.y}`);
+    assert.deepEqual([...g.alturas], [H]);
+    assert.equal(g.espacadorTopo, g.primeiro * H, `espaçador coerente com o índice em ${g.y}`);
+    // A primeira linha desenhada começa antes (ou no) topo visível; a última passa do fim.
+    const topoVisivel = Math.max(0, g.y - g.cabecalho);
+    assert.ok(g.primeiro * H <= topoVisivel, `linha ${g.primeiro} começa depois do topo em ${g.y}`);
+    assert.ok((g.primeiro + g.n) * H >= Math.min(N * H, topoVisivel + 400), `buraco no fim em ${g.y}`);
+    assert.equal(new Set(g.nomes).size, g.nomes.length, 'linhas repetidas');
+    assert.equal(g.total, N * H, `altura total ${g.total} em ${g.y}`);
+  }
+});
+

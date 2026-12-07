@@ -5674,7 +5674,7 @@
   function estiloDeRodape(td, visual, config) {
     td.style.background = visual.cabecalhoFundo;
     td.style.color = visual.cabecalhoTexto;
-    td.style.height = `${visual.alturaLinha}px`;
+    td.style.height = `${visual.alturaDoRodape || visual.alturaLinha}px`;
     td.style.borderTop = `2px solid ${visual.borda}`;
     if (visual.bordasVerticais) td.style.borderRight = `1px solid ${visual.borda}`;
     if (config.rodapeFixo === false) td.style.position = "static";
@@ -5699,7 +5699,7 @@
     const total = itens.length;
     const alturaUtil = rolagem.clientHeight || 400;
     const topoAtual = Math.max(rolagem.scrollTop || 0, estadoDeDesenho.topoDesejado || 0);
-    const margem = 10;
+    const margem = visual.margemDeLinhas || 10;
     const deslocamento = Math.max(0, topoAtual - alturaCabecalhoTotal);
     let inicio = Math.max(0, Math.floor(deslocamento / alturaLinha) - margem);
     let fim = Math.min(total, inicio + Math.ceil(alturaUtil / alturaLinha) + margem * 2);
@@ -7906,6 +7906,10 @@
 
   // src/charts/tabela_completa/html.js
   var ALINHAMENTO = { esquerda: "left", centro: "center", direita: "right" };
+  var TETO_DA_ALTURA = 240;
+  var ALTURA_SEM_MEDIDA = 110;
+  var LINHAS_MEDIDAS = 8;
+  var RESPIRO = 3;
   function htmlDaCelula(celula) {
     return celula && typeof celula.html === "string" && celula.html.trim() ? celula.html : "";
   }
@@ -7913,21 +7917,83 @@
     return String(el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 300);
   }
   function prepararHtmlDaTabela({ ctx, config, modelo, colunasVisiveis }) {
-    const inativo = { ativo: false, colunas: /* @__PURE__ */ new Set(), pintar: () => false };
+    const inativo = { ativo: false, colunas: /* @__PURE__ */ new Set(), pintar: () => false, ajustarVisual: () => {
+    } };
     try {
-      let pintar = function({ td, coluna, linha }) {
+      let estilizar = function(div, limite) {
+        const st = div.style;
+        st.boxSizing = "border-box";
+        st.whiteSpace = "normal";
+        st.lineHeight = "normal";
+        st.fontVariantNumeric = "normal";
+        st.textOverflow = "clip";
+        st.padding = `${RESPIRO}px 0`;
+        if (limite) {
+          st.maxHeight = `${limite}px`;
+          st.overflow = rolar ? "auto" : "hidden";
+        }
+      }, colar = function(div, html) {
+        return inserirHtmlSeguro(div, html, opcoesDoHtml);
+      }, medir2 = function(visual, itens, larguras) {
+        const doc = ctx.raiz.ownerDocument;
+        const caixa = doc.createElement("div");
+        caixa.className = "tc-html-medida";
+        caixa.style.cssText = "position:absolute;left:-10000px;top:0;visibility:hidden;pointer-events:none;";
+        caixa.style.fontSize = `${visual.tamanhoFonte}px`;
+        ctx.raiz.appendChild(caixa);
+        let maior = 0;
+        try {
+          let vistas = 0;
+          for (const item of itens) {
+            if (vistas >= LINHAS_MEDIDAS) break;
+            if (!item || item.tipo === "grupo") continue;
+            vistas += 1;
+            const linha = modelo.linhas[item.indice];
+            for (const coluna of candidatas) {
+              if (!colunas.has(coluna.id)) continue;
+              const html = htmlDaCelula(coluna.celula(linha));
+              if (!html) continue;
+              const div = doc.createElement("div");
+              div.className = "tc-html";
+              estilizar(div, null);
+              const largura = larguras && larguras[coluna.id] || coluna.largura || 130;
+              div.style.width = `${Math.max(20, largura - 16)}px`;
+              if (!colar(div, html)) continue;
+              caixa.appendChild(div);
+              const h = Number(div.scrollHeight) || 0;
+              if (h > maior) maior = h;
+            }
+          }
+        } finally {
+          if (caixa.parentNode) caixa.parentNode.removeChild(caixa);
+        }
+        const medida = maior > 0 ? Math.ceil(maior) + 2 : ALTURA_SEM_MEDIDA;
+        return Math.min(TETO_DA_ALTURA, Math.max(visual.alturaLinha, medida));
+      }, ajustarVisual = function(visual, itens, larguras) {
+        try {
+          const fixa = Number(config.alturaDaLinhaComHtml);
+          const altura = Number.isFinite(fixa) && fixa > 0 ? Math.round(Math.min(2e3, Math.max(16, fixa))) : medir2(visual, itens, larguras);
+          visual.alturaDoRodape = visual.alturaLinha;
+          visual.alturaLinha = altura;
+          visual.margemDeLinhas = Math.max(3, Math.ceil(320 / altura));
+          alturaDoConteudo = Math.max(8, altura - (visual.bordasHorizontais ? 1 : 0));
+        } catch (_) {
+        }
+      }, pintar = function({ td, coluna, linha }) {
         try {
           if (!colunas.has(coluna.id)) return false;
           const html = htmlDaCelula(coluna.celula(linha));
           if (!html) return false;
           const div = td.ownerDocument.createElement("div");
-          div.className = "tc-html";
-          if (!inserirHtmlSeguro(div, html, opcoesDoHtml)) return false;
+          div.className = `tc-html${rolar ? " tc-html-rolar" : ""}`;
+          estilizar(div, alturaDoConteudo);
+          if (!colar(div, html)) return false;
           while (td.firstChild) td.removeChild(td.firstChild);
           td.appendChild(div);
           td.classList.add("tc-com-html");
           td.classList.remove("tc-num");
           td.style.textAlign = alinhamento;
+          td.style.verticalAlign = "top";
           ligarLinks(ctx, div);
           return textoDe(div);
         } catch (_) {
@@ -7953,7 +8019,9 @@
         linkRelativo: !!(ctx.recursosDoLooker && ctx.recursosDoLooker.openDrillMenu)
       };
       const alinhamento = ALINHAMENTO[config.alinhamentoDoHtmlTab] || "left";
-      return { ativo: true, colunas, pintar };
+      const rolar = config.corteDoHtml === "rolar";
+      let alturaDoConteudo = null;
+      return { ativo: true, colunas, pintar, ajustarVisual };
     } catch (_) {
       return inativo;
     }
@@ -8220,7 +8288,8 @@
         ctx.avisar("O Looker n\xE3o enviou os totais; a linha de totais \xE9 calculada pela visualiza\xE7\xE3o.");
       }
       prepararEstado(estado, config, colunas);
-      const htmlDaTabela = LAYOUTS_DE_TABELA.has(layoutEscolhido(config)) ? prepararHtmlDaTabela({ ctx, config, modelo, colunasVisiveis }) : { ativo: false, colunas: /* @__PURE__ */ new Set(), pintar: () => false };
+      const htmlDaTabela = LAYOUTS_DE_TABELA.has(layoutEscolhido(config)) ? prepararHtmlDaTabela({ ctx, config, modelo, colunasVisiveis }) : { ativo: false, colunas: /* @__PURE__ */ new Set(), pintar: () => false, ajustarVisual: () => {
+      } };
       const visual = resolverVisual(config, tema);
       ctx.visualDaTabela = visual;
       const nulo = textoParaNulo(config);
@@ -8233,6 +8302,7 @@
       }
       let indicesVisiveis = calcularIndices();
       let itens = montarItens({ indices: indicesVisiveis, colunas, config, modelo, estado });
+      htmlDaTabela.ajustarVisual(visual, itens, estado.larguras);
       const estatisticas = () => prepararRegras(colunas, indicesVisiveis, modelo, TIPOS_QUE_PRECISAM_DA_COLUNA);
       const comparacao = config.animarMudancaDeValor !== false && !ctx.primeiraRenderizacao ? { anteriores: estado.valoresAnteriores || null, novos: /* @__PURE__ */ new Map() } : { anteriores: null, novos: /* @__PURE__ */ new Map() };
       let pintarCelula = criarPintorDeCelula(ctx, nulo, estatisticas(), porId, comparacao, htmlDaTabela);

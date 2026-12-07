@@ -373,7 +373,7 @@ export default defineViz({
     // ativo, `ativo` é false e nada muda.
     const htmlDaTabela = LAYOUTS_DE_TABELA.has(layoutEscolhido(config))
       ? prepararHtmlDaTabela({ ctx, config, modelo, colunasVisiveis })
-      : { ativo: false, colunas: new Set(), pintar: () => false };
+      : { ativo: false, colunas: new Set(), pintar: () => false, ajustarVisual: () => {} };
 
     const visual = resolverVisual(config, tema);
     ctx.visualDaTabela = visual;
@@ -391,6 +391,8 @@ export default defineViz({
 
     let indicesVisiveis = calcularIndices();
     let itens = montarItens({ indices: indicesVisiveis, colunas, config, modelo, estado });
+    // Altura FIXA da linha com HTML (v3.6): uma vez por atualização.
+    htmlDaTabela.ajustarVisual(visual, itens, estado.larguras);
 
     // Top N, percentil, média, escalas de cor e os tipos de célula que
     // comparam com a coluna inteira: calculado uma vez por renderização.

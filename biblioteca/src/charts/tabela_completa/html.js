@@ -19,6 +19,15 @@ import { inserirHtmlSeguro } from '../../core/html-seguro.js';
 
 const ALINHAMENTO = { esquerda: 'left', centro: 'center', direita: 'right' };
 
+/** Teto da altura AUTOMÁTICA da linha com HTML (px). */
+export const TETO_DA_ALTURA = 240;
+/** Altura quando não dá para medir (tile oculto, sem layout): px. */
+export const ALTURA_SEM_MEDIDA = 110;
+/** Quantas linhas de dados (do topo) entram na medição. */
+const LINHAS_MEDIDAS = 8;
+/** Padding vertical do conteúdo HTML na célula (px, cada lado). */
+const RESPIRO = 3;
+
 /** `celula.html` não vazio, ou ''. */
 export function htmlDaCelula(celula) {
   return celula && typeof celula.html === 'string' && celula.html.trim() ? celula.html : '';
@@ -32,13 +41,13 @@ function textoDe(el) {
 /**
  * Prepara o HTML da tabela para UMA atualização (`updateAsync`).
  *
- * @returns {{ativo:boolean, colunas:Set<string>, pintar:Function}}
+ * @returns {{ativo:boolean, colunas:Set<string>, pintar:Function, ajustarVisual:Function}}
  *   `pintar({td, coluna, linha, indiceDaLinha})` devolve o texto equivalente
  *   (para o `title`) se desenhou o HTML, ou `false` (a célula segue o
  *   caminho normal). Nunca lança.
  */
 export function prepararHtmlDaTabela({ ctx, config, modelo, colunasVisiveis }) {
-  const inativo = { ativo: false, colunas: new Set(), pintar: () => false };
+  const inativo = { ativo: false, colunas: new Set(), pintar: () => false, ajustarVisual: () => {} };
   try {
     const candidatas = (colunasVisiveis || []).filter((c) => c && c.usarHtml === true && typeof c.celula === 'function');
     if (!candidatas.length) return inativo;
@@ -62,19 +71,106 @@ export function prepararHtmlDaTabela({ ctx, config, modelo, colunasVisiveis }) {
       linkRelativo: !!(ctx.recursosDoLooker && ctx.recursosDoLooker.openDrillMenu),
     };
     const alinhamento = ALINHAMENTO[config.alinhamentoDoHtmlTab] || 'left';
+    const rolar = config.corteDoHtml === 'rolar';
+    // Altura do conteúdo (definida em ajustarVisual; null = sem limite).
+    let alturaDoConteudo = null;
+
+    /** Estilo do conteúdo HTML: nada de nowrap, line-height ou tabular-nums herdados. */
+    function estilizar(div, limite) {
+      const st = div.style;
+      st.boxSizing = 'border-box';
+      st.whiteSpace = 'normal';
+      st.lineHeight = 'normal';
+      st.fontVariantNumeric = 'normal';
+      st.textOverflow = 'clip';
+      st.padding = `${RESPIRO}px 0`;
+      if (limite) {
+        st.maxHeight = `${limite}px`;
+        st.overflow = rolar ? 'auto' : 'hidden';
+      }
+    }
+
+    /** Sanitiza o HTML da célula dentro de `div`; false se não sobrou nada. */
+    function colar(div, html) {
+      return inserirHtmlSeguro(div, html, opcoesDoHtml);
+    }
+
+    /**
+     * Mede, fora da tela, o HTML das primeiras linhas e devolve UMA altura
+     * para todas as linhas (com teto). Sem layout para medir: 110 px.
+     */
+    function medir(visual, itens, larguras) {
+      const doc = ctx.raiz.ownerDocument;
+      const caixa = doc.createElement('div');
+      caixa.className = 'tc-html-medida';
+      caixa.style.cssText = 'position:absolute;left:-10000px;top:0;visibility:hidden;pointer-events:none;';
+      caixa.style.fontSize = `${visual.tamanhoFonte}px`;
+      ctx.raiz.appendChild(caixa);
+      let maior = 0;
+      try {
+        let vistas = 0;
+        for (const item of itens) {
+          if (vistas >= LINHAS_MEDIDAS) break;
+          if (!item || item.tipo === 'grupo') continue;
+          vistas += 1;
+          const linha = modelo.linhas[item.indice];
+          for (const coluna of candidatas) {
+            if (!colunas.has(coluna.id)) continue;
+            const html = htmlDaCelula(coluna.celula(linha));
+            if (!html) continue;
+            const div = doc.createElement('div');
+            div.className = 'tc-html';
+            estilizar(div, null);
+            const largura = (larguras && larguras[coluna.id]) || coluna.largura || 130;
+            div.style.width = `${Math.max(20, largura - 16)}px`;
+            if (!colar(div, html)) continue;
+            caixa.appendChild(div);
+            const h = Number(div.scrollHeight) || 0;
+            if (h > maior) maior = h;
+          }
+        }
+      } finally {
+        if (caixa.parentNode) caixa.parentNode.removeChild(caixa);
+      }
+      const medida = maior > 0 ? Math.ceil(maior) + 2 : ALTURA_SEM_MEDIDA;
+      return Math.min(TETO_DA_ALTURA, Math.max(visual.alturaLinha, medida));
+    }
+
+    /**
+     * Altura FIXA da linha com HTML (a virtualização depende disso): a da
+     * opção, ou medida uma vez nesta atualização. Muda `visual` (linhas e
+     * grupos); rodapé e cabeçalho ficam como estavam. Nunca lança.
+     */
+    function ajustarVisual(visual, itens, larguras) {
+      try {
+        const fixa = Number(config.alturaDaLinhaComHtml);
+        const altura =
+          Number.isFinite(fixa) && fixa > 0 ? Math.round(Math.min(2000, Math.max(16, fixa))) : medir(visual, itens, larguras);
+        visual.alturaDoRodape = visual.alturaLinha;
+        visual.alturaLinha = altura;
+        // Janela da virtualização: ~10 linhas "normais" de margem, em px.
+        visual.margemDeLinhas = Math.max(3, Math.ceil(320 / altura));
+        alturaDoConteudo = Math.max(8, altura - (visual.bordasHorizontais ? 1 : 0));
+      } catch (_) {
+        /* fica a altura de sempre */
+      }
+    }
+
     function pintar({ td, coluna, linha }) {
       try {
         if (!colunas.has(coluna.id)) return false;
         const html = htmlDaCelula(coluna.celula(linha));
         if (!html) return false;
         const div = td.ownerDocument.createElement('div');
-        div.className = 'tc-html';
-        if (!inserirHtmlSeguro(div, html, opcoesDoHtml)) return false;
+        div.className = `tc-html${rolar ? ' tc-html-rolar' : ''}`;
+        estilizar(div, alturaDoConteudo);
+        if (!colar(div, html)) return false;
         while (td.firstChild) td.removeChild(td.firstChild);
         td.appendChild(div);
         td.classList.add('tc-com-html');
         td.classList.remove('tc-num');
         td.style.textAlign = alinhamento;
+        td.style.verticalAlign = 'top';
         ligarLinks(ctx, div);
         return textoDe(div);
       } catch (_) {
@@ -82,7 +178,7 @@ export function prepararHtmlDaTabela({ ctx, config, modelo, colunasVisiveis }) {
       }
     }
 
-    return { ativo: true, colunas, pintar };
+    return { ativo: true, colunas, pintar, ajustarVisual };
   } catch (_) {
     return inativo;
   }

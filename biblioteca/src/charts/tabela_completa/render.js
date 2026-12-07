@@ -717,7 +717,8 @@ function construirRodape({ tfoot, colunasVisiveis, indicesVisiveis, visual, conf
 function estiloDeRodape(td, visual, config) {
   td.style.background = visual.cabecalhoFundo;
   td.style.color = visual.cabecalhoTexto;
-  td.style.height = `${visual.alturaLinha}px`;
+  // Com HTML do LookML (v3.6) as linhas crescem; o rodapé fica como era.
+  td.style.height = `${visual.alturaDoRodape || visual.alturaLinha}px`;
   td.style.borderTop = `2px solid ${visual.borda}`;
   if (visual.bordasVerticais) td.style.borderRight = `1px solid ${visual.borda}`;
   if (config.rodapeFixo === false) td.style.position = 'static';
@@ -757,7 +758,8 @@ function desenharLinhasVisiveis({
   const alturaUtil = rolagem.clientHeight || 400;
   const topoAtual = Math.max(rolagem.scrollTop || 0, estadoDeDesenho.topoDesejado || 0);
 
-  const margem = 10;
+  // Margem da janela: 10 linhas, ou o equivalente em px com HTML (v3.6).
+  const margem = visual.margemDeLinhas || 10;
   const deslocamento = Math.max(0, topoAtual - alturaCabecalhoTotal);
   let inicio = Math.max(0, Math.floor(deslocamento / alturaLinha) - margem);
   let fim = Math.min(total, inicio + Math.ceil(alturaUtil / alturaLinha) + margem * 2);
