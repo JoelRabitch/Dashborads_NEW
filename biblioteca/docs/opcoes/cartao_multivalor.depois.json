@@ -315,6 +315,15 @@
     "dinamica": false
   },
   {
+    "id": "alinhamentoDoHtmlMV",
+    "label": "Cartão · Alinhar HTML",
+    "rotuloCompleto": "Cartão · Alinhar HTML",
+    "section": "Estilo",
+    "type": "string",
+    "default": "esquerda",
+    "dinamica": false
+  },
+  {
     "id": "mapaDeIconesPorValor",
     "label": "Cartão · Mapa (valor=ícone; …)",
     "rotuloCompleto": "Cartão · Mapa (valor=ícone; …)",
@@ -966,6 +975,15 @@
     "id": "diagnosticoDoHtmlMV",
     "label": "Diagnóstico do HTML",
     "rotuloCompleto": "Diagnóstico do HTML",
+    "section": "Mais",
+    "type": "boolean",
+    "default": false,
+    "dinamica": false
+  },
+  {
+    "id": "tooltipComHtmlMV",
+    "label": "Tooltip com HTML",
+    "rotuloCompleto": "Tooltip com HTML",
     "section": "Mais",
     "type": "boolean",
     "default": false,

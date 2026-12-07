@@ -447,6 +447,54 @@ export function opcoesEstaticas() {
       },
       corDeSubida: { type: 'string', label: 'Cor quando o valor sobe', section: 'Animação', display: 'color', default: '#16A34A' },
       corDeDescida: { type: 'string', label: 'Cor quando o valor desce', section: 'Animação', display: 'color', default: '#DC2626' },
+
+      // ---------- HTML do LookML (v3.6) ----------
+      // Tudo desligado / no padrão: sem elas, a tabela é a da v3.5.
+      usarHtmlDoLookerTab: {
+        type: 'boolean',
+        label: 'HTML do LookML (todas)',
+        section: 'Formato',
+        default: false,
+      },
+      alturaDaLinhaComHtml: {
+        type: 'number',
+        label: 'Altura da linha (HTML)',
+        section: 'Formato',
+        display: 'range',
+        min: 0,
+        max: 400,
+        step: 2,
+        default: 0,
+      },
+      corteDoHtml: {
+        type: 'string',
+        label: 'HTML maior que a linha',
+        section: 'Formato',
+        display: 'select',
+        default: 'cortar',
+        values: listaDeValores([
+          { rotulo: 'Cortar', valor: 'cortar' },
+          { rotulo: 'Rolar dentro da célula', valor: 'rolar' },
+        ]),
+      },
+      alinhamentoDoHtmlTab: {
+        type: 'string',
+        label: 'Alinhar HTML',
+        section: 'Formato',
+        display: 'select',
+        default: 'esquerda',
+        values: listaDeValores([
+          { rotulo: 'Esquerda', valor: 'esquerda' },
+          { rotulo: 'Centro', valor: 'centro' },
+          { rotulo: 'Direita', valor: 'direita' },
+        ]),
+      },
+      diagnosticoDoHtmlTab: {
+        type: 'boolean',
+        label: 'Diagnóstico do HTML',
+        section: 'Avançado',
+        default: false,
+      },
     }
   );
 }
@@ -669,6 +717,14 @@ export function opcoesPorColuna(colunas, colunasNumericas = []) {
         display_size: 'half',
       };
     }
+
+    // HTML do LookML só nesta coluna (v3.6); a global liga todas.
+    saida[`col_${chave}_usarHtml`] = {
+      type: 'boolean',
+      label: 'HTML do LookML',
+      section: secao,
+      default: false,
+    };
   }
 
   return saida;

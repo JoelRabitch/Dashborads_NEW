@@ -7134,7 +7134,54 @@
           default: true
         },
         corDeSubida: { type: "string", label: "Cor quando o valor sobe", section: "Anima\xE7\xE3o", display: "color", default: "#16A34A" },
-        corDeDescida: { type: "string", label: "Cor quando o valor desce", section: "Anima\xE7\xE3o", display: "color", default: "#DC2626" }
+        corDeDescida: { type: "string", label: "Cor quando o valor desce", section: "Anima\xE7\xE3o", display: "color", default: "#DC2626" },
+        // ---------- HTML do LookML (v3.6) ----------
+        // Tudo desligado / no padrão: sem elas, a tabela é a da v3.5.
+        usarHtmlDoLookerTab: {
+          type: "boolean",
+          label: "HTML do LookML (todas)",
+          section: "Formato",
+          default: false
+        },
+        alturaDaLinhaComHtml: {
+          type: "number",
+          label: "Altura da linha (HTML)",
+          section: "Formato",
+          display: "range",
+          min: 0,
+          max: 400,
+          step: 2,
+          default: 0
+        },
+        corteDoHtml: {
+          type: "string",
+          label: "HTML maior que a linha",
+          section: "Formato",
+          display: "select",
+          default: "cortar",
+          values: listaDeValores([
+            { rotulo: "Cortar", valor: "cortar" },
+            { rotulo: "Rolar dentro da c\xE9lula", valor: "rolar" }
+          ])
+        },
+        alinhamentoDoHtmlTab: {
+          type: "string",
+          label: "Alinhar HTML",
+          section: "Formato",
+          display: "select",
+          default: "esquerda",
+          values: listaDeValores([
+            { rotulo: "Esquerda", valor: "esquerda" },
+            { rotulo: "Centro", valor: "centro" },
+            { rotulo: "Direita", valor: "direita" }
+          ])
+        },
+        diagnosticoDoHtmlTab: {
+          type: "boolean",
+          label: "Diagn\xF3stico do HTML",
+          section: "Avan\xE7ado",
+          default: false
+        }
       }
     );
   }
@@ -7342,6 +7389,12 @@
           display_size: "half"
         };
       }
+      saida[`col_${chave}_usarHtml`] = {
+        type: "boolean",
+        label: "HTML do LookML",
+        section: secao,
+        default: false
+      };
     }
     return saida;
   }
@@ -7498,6 +7551,9 @@
       escalaCorMin: opcaoDaColuna(config, id, "escalaCorMin") || "#FFFFFF",
       escalaCorMax: opcaoDaColuna(config, id, "escalaCorMax") || "#60A5FA",
       regras: lerRegras(config, id),
+      // HTML do LookML (v3.6): da coluna OU global. Só liga de verdade se a
+      // célula trouxer `html` (ver html.js).
+      usarHtml: opcaoDaColuna(config, id, "usarHtml") === true || config.usarHtmlDoLookerTab === true,
       formatar: ehMedida ? criarFormatador(campo, config, id) : null,
       /** Lê o valor numérico desta coluna numa linha. */
       valorNumerico(linha) {

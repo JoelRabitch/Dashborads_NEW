@@ -137,6 +137,10 @@ Ids marcados com ★ são novos (não existiam antes).
 | `quebrarTexto` | Visual | Estilo | Texto que não cabe |  |
 | `cabecalhoVertical` | Visual | Estilo | Cabeçalho na vertical | Cabeçalho com texto na vertical |
 | `mostrarNumeroDaLinha` | Visual | Estilo | Mostrar número da linha |  |
+| `usarHtmlDoLookerTab` ★ | — | Estilo | HTML do LookML (todas) |  |
+| `alturaDaLinhaComHtml` ★ | — | Estilo | Altura da linha (HTML) |  |
+| `corteDoHtml` ★ | — | Estilo | HTML maior que a linha |  |
+| `alinhamentoDoHtmlTab` ★ | — | Estilo | Alinhar HTML |  |
 | `tema` | Visual | Estilo | Tema · Tema |  |
 | `corDeFundo` | Visual | Estilo | Cor · Cor de fundo (vazio = do tema) |  |
 | `corDoTexto` | Visual | Estilo | Cor · Cor do texto (tema personalizado) |  |
@@ -211,6 +215,7 @@ Ids marcados com ★ são novos (não existiam antes).
 | `modoDebug` | Avançado | Mais | Modo debug | Modo debug (escreve no console a estrutura dos dados) |
 | `configuracaoJson` | Avançado | Mais | Configuração em JSON | Configuração em JSON (cole aqui para importar) |
 | `aplicarConfiguracaoJson` | Avançado | Mais | Aplicar o JSON acima | Aplicar o JSON acima por cima das opções |
+| `diagnosticoDoHtmlTab` ★ | — | Mais | Diagnóstico do HTML |  |
 | `modoDaBusca` ★ | — | Mais | Busca · Várias palavras |  |
 | `colunasDaBusca` ★ | — | Mais | Busca · Colunas (vazio = visíveis) |  |
 | `buscarEm` ★ | — | Mais | Busca · Procurar no |  |
@@ -255,6 +260,7 @@ Ids marcados com ★ são novos (não existiam antes).
 | `col_dim_loja_regra3Icone` | Visual | Estilo | Coluna Loja · R3: ícone | Coluna Loja · Regra 3: ícone |
 | `col_dim_loja_regra3LinhaInteira` | Visual | Estilo | Coluna Loja · R3: linha toda | Coluna Loja · Regra 3: aplicar na linha inteira |
 | `col_dim_loja_regra3Coluna` | Visual | Estilo | Coluna Loja · R3: comparar com | Coluna Loja · Regra 3: comparar com a coluna |
+| `col_dim_loja_usarHtml` ★ | — | Estilo | Coluna Loja · HTML do LookML |  |
 | `col_med_vendas_visivel` | Visual | Estilo | Coluna Vendas · Mostrar | Coluna Vendas · Mostrar esta coluna |
 | `col_med_vendas_rotulo` | Visual | Estilo | Coluna Vendas · Renomear | Coluna Vendas · Renomear para |
 | `col_med_vendas_largura` | Visual | Estilo | Coluna Vendas · Largura (px) | Coluna Vendas · Largura (px, 0 = padrão) |
@@ -294,6 +300,7 @@ Ids marcados com ★ são novos (não existiam antes).
 | `col_med_vendas_escalaDeCor` | Visual | Estilo | Coluna Vendas · Escala de cor | Coluna Vendas · Escala de cor (mapa de calor) nesta coluna |
 | `col_med_vendas_escalaCorMin` | Visual | Estilo | Coluna Vendas · Cor do menor | Coluna Vendas · Escala: cor do menor valor |
 | `col_med_vendas_escalaCorMax` | Visual | Estilo | Coluna Vendas · Cor do maior | Coluna Vendas · Escala: cor do maior valor |
+| `col_med_vendas_usarHtml` ★ | — | Estilo | Coluna Vendas · HTML do LookML |  |
 | `col_med_pedidos_visivel` | Visual | Estilo | Coluna Pedidos · Mostrar | Coluna Pedidos · Mostrar esta coluna |
 | `col_med_pedidos_rotulo` | Visual | Estilo | Coluna Pedidos · Renomear | Coluna Pedidos · Renomear para |
 | `col_med_pedidos_largura` | Visual | Estilo | Coluna Pedidos · Largura (px) | Coluna Pedidos · Largura (px, 0 = padrão) |
@@ -333,6 +340,7 @@ Ids marcados com ★ são novos (não existiam antes).
 | `col_med_pedidos_escalaDeCor` | Visual | Estilo | Coluna Pedidos · Escala de cor | Coluna Pedidos · Escala de cor (mapa de calor) nesta coluna |
 | `col_med_pedidos_escalaCorMin` | Visual | Estilo | Coluna Pedidos · Cor do menor | Coluna Pedidos · Escala: cor do menor valor |
 | `col_med_pedidos_escalaCorMax` | Visual | Estilo | Coluna Pedidos · Cor do maior | Coluna Pedidos · Escala: cor do maior valor |
+| `col_med_pedidos_usarHtml` ★ | — | Estilo | Col. Pedidos · HTML do LookML | Coluna Pedidos · HTML do LookML |
 
 </details>
 
@@ -3074,6 +3082,7 @@ Ids marcados com ★ são novos (não existiam antes).
 | `secoesRecolhiveisMV` | Estilo | Estilo | Cartão · Seções recolhíveis |  |
 | `ajustarAoTileMV` | Estilo | Estilo | Ajustar ao tamanho do tile | Cartão · Ajustar ao tamanho do tile |
 | `usarHtmlDoLookerMV` ★ | — | Estilo | Cartão · HTML do LookML | Cartão · HTML do LookML (todos) |
+| `alinhamentoDoHtmlMV` ★ | — | Estilo | Cartão · Alinhar HTML |  |
 | `mapaDeIconesPorValor` ★ | — | Estilo | Cartão · Mapa (valor=ícone; …) |  |
 | `iconePadraoPorValor` ★ | — | Estilo | Cartão · Ícone padrão |  |
 | `coresPorValor` ★ | — | Estilo | Cartão · Cores (valor=#cor; …) |  |
@@ -3147,6 +3156,7 @@ Ids marcados com ★ são novos (não existiam antes).
 | `aplicarConfiguracaoJson` | Mais | Mais | Aplicar o JSON acima | Aplicar o JSON acima por cima das opções |
 | `imagensExternas` ★ | — | Mais | Imagens externas |  |
 | `diagnosticoDoHtmlMV` ★ | — | Mais | Diagnóstico do HTML |  |
+| `tooltipComHtmlMV` ★ | — | Mais | Tooltip com HTML |  |
 | `destacarAoPassarMouse` | Mais | Mais | Clique · Destacar sob o mouse | Clique · Destacar ao passar o mouse |
 | `mv_cliente_visivel` | Estilo | Estilo | Campo Cliente · Mostrar |  |
 | `mv_cliente_ordem` | Estilo | Estilo | Campo Cliente · Ordem |  |

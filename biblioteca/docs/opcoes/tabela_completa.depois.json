@@ -1071,6 +1071,42 @@
     "dinamica": false
   },
   {
+    "id": "usarHtmlDoLookerTab",
+    "label": "HTML do LookML (todas)",
+    "rotuloCompleto": "HTML do LookML (todas)",
+    "section": "Estilo",
+    "type": "boolean",
+    "default": false,
+    "dinamica": false
+  },
+  {
+    "id": "alturaDaLinhaComHtml",
+    "label": "Altura da linha (HTML)",
+    "rotuloCompleto": "Altura da linha (HTML)",
+    "section": "Estilo",
+    "type": "number",
+    "default": 0,
+    "dinamica": false
+  },
+  {
+    "id": "corteDoHtml",
+    "label": "HTML maior que a linha",
+    "rotuloCompleto": "HTML maior que a linha",
+    "section": "Estilo",
+    "type": "string",
+    "default": "cortar",
+    "dinamica": false
+  },
+  {
+    "id": "alinhamentoDoHtmlTab",
+    "label": "Alinhar HTML",
+    "rotuloCompleto": "Alinhar HTML",
+    "section": "Estilo",
+    "type": "string",
+    "default": "esquerda",
+    "dinamica": false
+  },
+  {
     "id": "tema",
     "label": "Tema · Tema",
     "rotuloCompleto": "Tema · Tema",
@@ -1737,6 +1773,15 @@
     "dinamica": false
   },
   {
+    "id": "diagnosticoDoHtmlTab",
+    "label": "Diagnóstico do HTML",
+    "rotuloCompleto": "Diagnóstico do HTML",
+    "section": "Mais",
+    "type": "boolean",
+    "default": false,
+    "dinamica": false
+  },
+  {
     "id": "modoDaBusca",
     "label": "Busca · Várias palavras",
     "rotuloCompleto": "Busca · Várias palavras",
@@ -2133,6 +2178,15 @@
     "dinamica": true
   },
   {
+    "id": "col_dim_loja_usarHtml",
+    "label": "Coluna Loja · HTML do LookML",
+    "rotuloCompleto": "Coluna Loja · HTML do LookML",
+    "section": "Estilo",
+    "type": "boolean",
+    "default": false,
+    "dinamica": true
+  },
+  {
     "id": "col_med_vendas_visivel",
     "label": "Coluna Vendas · Mostrar",
     "rotuloCompleto": "Coluna Vendas · Mostrar esta coluna",
@@ -2484,6 +2538,15 @@
     "dinamica": true
   },
   {
+    "id": "col_med_vendas_usarHtml",
+    "label": "Coluna Vendas · HTML do LookML",
+    "rotuloCompleto": "Coluna Vendas · HTML do LookML",
+    "section": "Estilo",
+    "type": "boolean",
+    "default": false,
+    "dinamica": true
+  },
+  {
     "id": "col_med_pedidos_visivel",
     "label": "Coluna Pedidos · Mostrar",
     "rotuloCompleto": "Coluna Pedidos · Mostrar esta coluna",
@@ -2832,6 +2895,15 @@
     "section": "Estilo",
     "type": "string",
     "default": "#60A5FA",
+    "dinamica": true
+  },
+  {
+    "id": "col_med_pedidos_usarHtml",
+    "label": "Col. Pedidos · HTML do LookML",
+    "rotuloCompleto": "Coluna Pedidos · HTML do LookML",
+    "section": "Estilo",
+    "type": "boolean",
+    "default": false,
     "dinamica": true
   }
 ]

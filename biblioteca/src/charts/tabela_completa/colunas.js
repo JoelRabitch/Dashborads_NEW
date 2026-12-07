@@ -197,6 +197,9 @@ function montarColuna({ id, tipo, campo, pivo, rotuloPadrao, larguraPadrao, alin
     escalaCorMin: opcaoDaColuna(config, id, 'escalaCorMin') || '#FFFFFF',
     escalaCorMax: opcaoDaColuna(config, id, 'escalaCorMax') || '#60A5FA',
     regras: lerRegras(config, id),
+    // HTML do LookML (v3.6): da coluna OU global. Só liga de verdade se a
+    // célula trouxer `html` (ver html.js).
+    usarHtml: opcaoDaColuna(config, id, 'usarHtml') === true || config.usarHtmlDoLookerTab === true,
     formatar: ehMedida ? criarFormatador(campo, config, id) : null,
 
     /** Lê o valor numérico desta coluna numa linha. */
