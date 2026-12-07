@@ -3822,3 +3822,9 @@ PRÓXIMA AÇÃO: nenhuma no agente; conferir no Looker real (ver resumo final).
 - `npm run urls -- v3.5` em commit separado.
 - Trocar no Looker só a URL do `cartao_multivalor` (os outros não mudaram).
 PRÓXIMA AÇÃO: nenhuma no agente; conferir no Looker real com "Diagnóstico do HTML".
+
+## v3.6 — HTML do LookML: ajustes do cartão e tabela_completa (2026-12-07)
+Início: branch `agente/novas-viz` em dia com origin (434e3d4); build limpo
+não altera nada versionado. Alterações locais pré-existentes mantidas sem
+mexer: `.vscode/`, arquivo solto na raiz e `docs/opcoes/*.depois.json` (só
+fim de linha). Próxima tag livre: v3.6.

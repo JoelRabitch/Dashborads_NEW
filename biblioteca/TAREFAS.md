@@ -186,3 +186,15 @@ arquivados em `_arquivados/` e não devem ser retomados:
 - [x] 3.4 Layout `mv-com-html` sem cortar nem forçar alinhamento
 - [x] 3.5 test/html_nativo_looker.test.mjs
 - [x] Garantias, build, tag, URLs, docs/GUIA_HTML_LOOKML.md
+
+### v3.6 — tarefa avulsa (HTML do LookML: ajustes do cartão e tabela_completa)
+- [ ] A1 Cartão: sem sublinhado forçado quando o valor é HTML
+- [ ] A2 Cartão: `alinhamentoDoHtmlMV` (Esquerda padrão, só HTML)
+- [ ] A3 Cartão: tooltip sem texto cru; `tooltipComHtmlMV`
+- [ ] B1 Tabela: opções (`usarHtmlDoLookerTab`, `col_<id>_usarHtml`, `alturaDaLinhaComHtml`, `corteDoHtml`, `alinhamentoDoHtmlTab`)
+- [ ] B2 Tabela: célula com HTML sanitizado (busca/ordem/cópia/CSV no texto puro)
+- [ ] B3 Tabela: altura FIXA da linha com HTML (medida uma vez por update)
+- [ ] B4 Tabela: pivô
+- [ ] B5 Tabela: cache e desempenho (5.000 linhas × 8 colunas HTML)
+- [ ] C Tabela: `diagnosticoDoHtmlTab`
+- [ ] Garantias, build, tag, URLs, docs
