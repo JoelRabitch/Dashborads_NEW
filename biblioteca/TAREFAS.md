@@ -211,4 +211,4 @@ arquivados em `_arquivados/` e não devem ser retomados:
 - [x] 3.3 Redimensionar com o mouse (bug)
 - [x] 3.4 "Se não couber" por coluna; `linhasMaximasAoQuebrar`
 - [x] 3.5 Layout "Super compacto"
-- [ ] Garantias, build, tag, URLs, docs
+- [x] Garantias, build, tag v3.8, URLs, docs (GUIA_LARGURAS_TABELA.md)

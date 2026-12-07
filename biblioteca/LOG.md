@@ -4066,3 +4066,33 @@ só por fim de linha (diff vazio): deixados como estão, sem versionar.
   sem barra, congeladas, pivô de dois níveis e tile redimensionado ocupam
   exatamente a largura útil; nenhum número cortado. (Achado: a flag
   `--hide-scrollbars=false` zerava as barras no headless; tirada do helper.)
+
+### Verificação (v3.8)
+- Garantias: test/garantias_v38.test.mjs (25 testes): fumaça nos 10 layouts
+  (com/sem pivô, zero linhas, uma coluna, só nulos, textos longos com
+  quebra, grupos + totais, HTML; opções novas no padrão e TODAS ligadas;
+  ResizeObserver indisponível; tile com largura 0); config antiga (chaves
+  novas ausentes/undefined/null/false/no padrão) com texto, DOM e geometria
+  (alturas e larguras de <tr> e <col>) IDÊNTICOS ao bundle v3.7 nos 9
+  layouts antigos (com pivô, grupos, global "quebrar", congeladas + número
+  da linha, HTML ligado). Busca, ordenação, seleção, cópia e CSV com o texto
+  completo no super compacto com K/M/B. Regra de ouro em todos os layouts.
+- Mudanças DE PROPÓSITO (fora da comparação): coluna com largura
+  configurada/arrastada/limitada (tabela em layout fixo, 3.1); colunas que
+  dividiam a mesma chave passam a ter a sua (3.1 c); CSS da alça (3.3).
+- Testes de navegador (Chrome headless, test/navegador.mjs): 5 testes,
+  geometria real de 3.1 a 3.5; pulados se não houver Chrome/Edge.
+- `npm test`: 1368 testes, 1367 ok, 1 pulado (o de sempre), 0 falhas.
+  `npm run seguranca`: sem violação. Build 2x: a 2ª não altera nada.
+  `npm run opcoes`: só ids novos (13 globais/por coluna: redefinirLarguras,
+  larguraExataDasColunas, larguraMaximaDasColunasDeTexto,
+  linhasMaximasAoQuebrar, larguraMinimaDaColuna,
+  ocultarCabecalhoNoSuperCompacto; col_<id>_larguraMaxima, _larguraMinima,
+  _aoExceder) e o valor "supercompacto" na lista de Layout.
+- Só tabela_completa mudou em dist/ (`git diff --stat v3.7 -- dist`: ela e
+  URLS.*); os outros 22 bundles byte a byte iguais à v3.7. node --check ok;
+  id/label iguais. Tamanho (bytes, LF): 368027 → 400258.
+- Tag v3.8 em 2ad7502 (último commit de dist), enviada; 23 bundles; /*!.
+  URLs: 6e15c16.
+PRÓXIMA AÇÃO: nenhuma no agente; conferir no Looker real (roteiro em
+docs/TESTE_NO_LOOKER.md, seção v3.8).
