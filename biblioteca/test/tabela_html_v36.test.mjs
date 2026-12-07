@@ -149,3 +149,165 @@ test('B1 — opção por coluna col_<id>_usarHtml, no grupo da coluna, desligada
   assert.match(reg.col_med_card1_usarHtml.label, /^Coluna /, 'prefixo da coluna');
 });
 
+/* ---------------------------------- B2 ---------------------------------- */
+
+test('B2 — desligada: nenhuma célula vira HTML (texto cru, como hoje)', async () => {
+  const r = await rodar(consultaDeCards(), (c) => c);
+  assert.equal(r.palco.querySelector('.tc-html, .tc-com-html'), null);
+  assert.equal(celulaTd(r.palco, 0, COL.card1).textContent, TEXTO_CRU);
+});
+
+test('B2 — global ligada: célula com celula.html mostra o HTML sanitizado', async () => {
+  const r = await rodar(consultaDeCards(), LIGAR);
+  assert.equal(r.erros.length, 0);
+  assert.equal(r.dones, 1);
+  const td = celulaTd(r.palco, 0, COL.card1);
+  assert.ok(td.classList.contains('tc-com-html'), td.outerHTML.slice(0, 300));
+  const div = td.querySelector('.tc-html');
+  assert.ok(div);
+  assert.ok(div.querySelector('span[style]'), 'contadores coloridos preservados');
+  assert.match(div.textContent, /Média: 7\.2/);
+  assert.ok(!td.textContent.includes('12|8|7.8'), 'sem o texto cru');
+  assert.ok(!td.title.includes('12|8|7.8'), `title sem texto cru: ${td.title}`);
+  // Colunas sem html continuam texto.
+  assert.equal(celulaTd(r.palco, 0, COL.total).querySelector('.tc-html'), null);
+  assert.equal(celulaTd(r.palco, 0, COL.grupo).textContent, 'Grupo 1');
+});
+
+test('B2 — só a coluna ligada (col_<id>_usarHtml)', async () => {
+  const r = await rodar(consultaDeCards(), (c) => Object.assign(c, { col_med_card1_usarHtml: true }));
+  assert.ok(celulaTd(r.palco, 0, COL.card1).querySelector('.tc-html'));
+  assert.equal(celulaTd(r.palco, 0, COL.card2).querySelector('.tc-html'), null);
+  assert.equal(celulaTd(r.palco, 0, COL.card2).textContent, TEXTO_CRU);
+});
+
+test('B2 — HTML que fica vazio (só tags proibidas) volta a ser texto', async () => {
+  const f = consultaDeCards();
+  for (const l of f.data) l.card1.html = '<script>alert(1)</script><iframe></iframe>';
+  const r = await rodar(f, LIGAR);
+  const td = celulaTd(r.palco, 0, COL.card1);
+  assert.equal(td.querySelector('.tc-html, script, iframe'), null);
+  assert.equal(td.textContent, TEXTO_CRU);
+});
+
+test('B2 — alinhamento do HTML: esquerda por padrão; centro/direita pela opção', async () => {
+  for (const [valor, css] of [[undefined, 'left'], ['centro', 'center'], ['direita', 'right']]) {
+    const r = await rodar(consultaDeCards(), (c) => Object.assign(LIGAR(c), valor ? { alinhamentoDoHtmlTab: valor } : {}));
+    const td = celulaTd(r.palco, 0, COL.card1);
+    assert.equal(td.style.textAlign, css, String(valor));
+    assert.equal(td.classList.contains('tc-num'), false, 'sem tabular-nums/direita forçados');
+    // Medida sem HTML continua à direita.
+    assert.equal(celulaTd(r.palco, 0, COL.total).style.textAlign, 'right');
+  }
+});
+
+test('B2 — busca e CSV usam o texto puro (value/rendered), não o HTML', async () => {
+  const r = await rodar(consultaDeCards({ linhas: 4 }), LIGAR, {
+    agir: async (palco, amb) => {
+      // CSV: painel com o texto.
+      const botao = Array.from(palco.querySelectorAll('.tc-barra button')).find((b) => /CSV/.test(b.textContent));
+      botao.click();
+      const csv = amb.window.document.querySelector('.tc-csv textarea').value;
+      // Busca por um texto que só existe no HTML: nada.
+      const busca = palco.querySelector('.tc-barra input[type=search]');
+      busca.value = 'Média';
+      busca.dispatchEvent(new amb.window.Event('input', { bubbles: true }));
+      await new Promise((res) => setTimeout(res, 250));
+      const comMedia = linhasDeDados(palco).filter((tr) => !tr.querySelector('.tc-vazio')).length;
+      busca.value = '"Grupo 3"';
+      busca.dispatchEvent(new amb.window.Event('input', { bubbles: true }));
+      await new Promise((res) => setTimeout(res, 250));
+      const linhas = linhasDeDados(palco);
+      return { csv, comMedia, grupo3: linhas.length, texto: linhas[0] ? linhas[0].textContent : '', html: !!palco.querySelector('.tc-html') };
+    },
+  });
+  assert.ok(r.extra.csv.includes(TEXTO_CRU), 'CSV com o texto cru');
+  assert.ok(!/[<>]/.test(r.extra.csv), 'CSV sem HTML');
+  assert.equal(r.extra.comMedia, 0, 'a busca não olha o HTML');
+  assert.equal(r.extra.grupo3, 1);
+  assert.ok(r.extra.html, 'depois da busca a célula continua HTML');
+  assert.equal(r.palco.querySelector('.tc-com-html .tc-realce'), null, 'sem realce dentro do HTML');
+});
+
+test('B2 — ordenar pela coluna em HTML usa o texto puro e não quebra', async () => {
+  const f = consultaDeCards({ linhas: 3 });
+  // Texto puro numérico (a coluna é medida: ordena pelo valor).
+  f.data[0].card1.value = 2; f.data[0].card1.rendered = '2';
+  f.data[1].card1.value = 3; f.data[1].card1.rendered = '3';
+  f.data[2].card1.value = 1; f.data[2].card1.rendered = '1';
+  const r = await rodar(f, LIGAR, {
+    agir: (palco) => {
+      const th = Array.from(palco.querySelectorAll('thead th')).find((t) => /Card 1/.test(t.textContent));
+      th.click();
+      return linhasDeDados(palco).map((tr) => tr.querySelector('td').textContent);
+    },
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(r.extra)), ['Grupo 3', 'Grupo 1', 'Grupo 2']);
+});
+
+test('B2 — <a> dentro da célula não seleciona a linha nem abre o drill da célula', async () => {
+  const r = await rodar(consultaDeCards(), LIGAR, {
+    agir: (palco, amb) => {
+      const a = celulaTd(palco, 0, COL.card1).querySelector('a');
+      const ev = new amb.window.MouseEvent('click', { bubbles: true, cancelable: true });
+      a.dispatchEvent(ev);
+      return {
+        href: a.getAttribute('href'),
+        cancelado: ev.defaultPrevented,
+        selecionada: !!palco.querySelector('.tc-resumo') && /selecionada/.test(palco.querySelector('.tc-resumo').textContent),
+        drills: amb.chamadasDeApi.drills,
+      };
+    },
+  });
+  assert.equal(r.extra.selecionada, false, 'a linha não foi selecionada');
+  // Link relativo do Looker: abre pelo menu do Looker (1 chamada), não pelo drill da célula.
+  assert.equal(r.extra.href, '/dashboards/12');
+  assert.equal(r.extra.cancelado, true);
+  assert.equal(r.extra.drills, 1);
+});
+
+test('B2 — clicar fora do <a> continua abrindo o drill da célula', async () => {
+  const r = await rodar(consultaDeCards(), LIGAR, {
+    agir: (palco, amb) => {
+      celulaTd(palco, 0, COL.card1).querySelector('.tc-html span').dispatchEvent(new amb.window.MouseEvent('click', { bubbles: true }));
+      return amb.chamadasDeApi.drills;
+    },
+  });
+  assert.equal(r.extra, 1);
+});
+
+test('B2 — sem animação de entrada nem destaque de mudança nas linhas com HTML', async () => {
+  const r = await rodar(consultaDeCards(), (c) => Object.assign(LIGAR(c), { animacaoAtiva: true, animarEntradaDasLinhas: true }), {
+    agir: async (palco, amb, { inst, config, f }) => {
+      // Segunda atualização com valores diferentes: nada pisca.
+      for (const l of f.data) l.total = celula(l.total.value + 5);
+      inst.updateAsync(f.data, palco, config, f.queryResponse, {}, () => {});
+      await new Promise((res) => setTimeout(res, 20));
+      return { entrando: palco.querySelectorAll('.tc-entrando').length, flash: palco.querySelectorAll('.tc-com-html.tc-flash').length };
+    },
+  });
+  assert.equal(r.extra.entrando, 0);
+  assert.equal(r.extra.flash, 0);
+});
+
+test('B2 — regra de ouro: valor perigoso sem html aparece como TEXTO', async () => {
+  for (const ruim of ['<img src=x onerror=alert(1)>', '<script>alert(1)</script>', 'javascript:alert(1)']) {
+    const f = consultaDeCards({ html: false });
+    for (const l of f.data) l.card1 = celula(ruim);
+    const r = await rodar(f, (c) => Object.assign(LIGAR(c), { diagnosticoDoHtmlTab: true }));
+    const td = celulaTd(r.palco, 0, COL.card1);
+    assert.equal(td.textContent, ruim);
+    assert.equal(r.palco.querySelector('.tc-tabela img, .tc-tabela script, [onerror]'), null);
+  }
+});
+
+test('B2 — html com atributos perigosos: some o perigoso, fica o resto', async () => {
+  const f = consultaDeCards();
+  for (const l of f.data) l.card1.html = '<span onclick="x()" style="color:red;position:fixed">ok</span><img src=x onerror=alert(1)><a href="javascript:alert(1)">j</a>';
+  const r = await rodar(f, LIGAR);
+  const td = celulaTd(r.palco, 0, COL.card1);
+  assert.ok(td.querySelector('.tc-html span'));
+  assert.equal(r.palco.querySelector('[onclick], [onerror], img[src], a[href^="javascript"]'), null);
+  assert.doesNotMatch(td.querySelector('.tc-html span').getAttribute('style'), /fixed/);
+});
+

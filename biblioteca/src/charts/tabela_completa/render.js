@@ -872,7 +872,8 @@ function desenharLinhasVisiveis({
       // O conteúdo em si é desenhado por quem chamou (tipos de célula ricos
       // e regras de formatação condicional vivem no index.js).
       pintarCelula({ td, coluna, linha, indiceDaLinha, visual, posicaoNaJanela: i });
-      if (estadoDeDesenho.realce && estadoDeDesenho.realce.colunas.has(coluna.id)) {
+      // Célula com HTML do LookML (v3.6) não ganha realce: a busca olha o texto puro.
+      if (estadoDeDesenho.realce && estadoDeDesenho.realce.colunas.has(coluna.id) && !td.classList.contains('tc-com-html')) {
         realcarTrechos(td, estadoDeDesenho.realce.trechos);
       }
       if (estadoDeDesenho.barras && coluna.ehMedida) barraNoFundo(td, coluna, linha, itens, modelo, estadoDeDesenho);

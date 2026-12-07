@@ -29,6 +29,7 @@ import {
 } from './render.js';
 import { regrasDeFormula } from './calculadas.js';
 import { layoutEscolhido, LAYOUTS_DE_TABELA, desenharLayoutAlternativo } from './layouts.js';
+import { prepararHtmlDaTabela } from './html.js';
 
 /** Espera depois da última tecla antes de filtrar (ms). */
 // Espera curta depois da última tecla (5.3, v3: "debounce curto").
@@ -82,7 +83,7 @@ function textoParaNulo(config) {
  * Pinta o conteúdo de uma célula: tipo de célula escolhido, escala de cor,
  * regras de formatação condicional e drill.
  */
-function criarPintorDeCelula(ctx, nulo, contextos, porId, comparacao) {
+function criarPintorDeCelula(ctx, nulo, contextos, porId, comparacao, htmlDaTabela = null) {
   const { config, ponte, modelo } = ctx;
   // Formatação condicional por fórmula (5.4, v3): "Colorir a linha/células".
   const porFormula = regrasDeFormula(modelo, config);
@@ -90,7 +91,10 @@ function criarPintorDeCelula(ctx, nulo, contextos, porId, comparacao) {
   return function pintarCelula({ td, coluna, linha, indiceDaLinha }) {
     const estatistica = contextos.get(coluna.id) || null;
 
-    if (comparacao && coluna.ehMedida) {
+    // HTML do LookML (v3.6): essas células não piscam com a mudança de valor.
+    const ehHtml = !!(htmlDaTabela && htmlDaTabela.ativo && htmlDaTabela.colunas.has(coluna.id));
+
+    if (comparacao && coluna.ehMedida && !ehHtml) {
       compararComAtualizacaoAnterior({ ctx, td, coluna, linha, indiceDaLinha, comparacao });
     }
 
@@ -120,7 +124,12 @@ function criarPintorDeCelula(ctx, nulo, contextos, porId, comparacao) {
     const desenhista =
       desenhistaDoTipo(coluna.tipoDeCelula) || (efeito && efeito.badge ? desenhistaDoTipo('badge') : null);
     let textoEquivalente = texto;
-    if (desenhista) {
+    // HTML do LookML (v3.6): se desenhou, o resto do caminho não troca o
+    // conteúdo; se devolveu false, segue o texto/tipo de célula de sempre.
+    const textoDoHtml = ehHtml ? htmlDaTabela.pintar({ td, coluna, linha, indiceDaLinha }) : false;
+    if (textoDoHtml !== false) {
+      textoEquivalente = textoDoHtml;
+    } else if (desenhista) {
       textoEquivalente = desenhista({
         td,
         coluna,
@@ -360,6 +369,12 @@ export default defineViz({
 
     prepararEstado(estado, config, colunas);
 
+    // HTML do LookML (v3.6): só nos layouts de tabela. Sem coluna com HTML
+    // ativo, `ativo` é false e nada muda.
+    const htmlDaTabela = LAYOUTS_DE_TABELA.has(layoutEscolhido(config))
+      ? prepararHtmlDaTabela({ ctx, config, modelo, colunasVisiveis })
+      : { ativo: false, colunas: new Set(), pintar: () => false };
+
     const visual = resolverVisual(config, tema);
     ctx.visualDaTabela = visual;
     const nulo = textoParaNulo(config);
@@ -388,7 +403,7 @@ export default defineViz({
         ? { anteriores: estado.valoresAnteriores || null, novos: new Map() }
         : { anteriores: null, novos: new Map() };
 
-    let pintarCelula = criarPintorDeCelula(ctx, nulo, estatisticas(), porId, comparacao);
+    let pintarCelula = criarPintorDeCelula(ctx, nulo, estatisticas(), porId, comparacao, htmlDaTabela);
 
     function recalcular() {
       indicesVisiveis = calcularIndices();
@@ -397,7 +412,7 @@ export default defineViz({
 
     function redesenhar() {
       recalcular();
-      pintarCelula = criarPintorDeCelula(ctx, nulo, estatisticas(), porId, null);
+      pintarCelula = criarPintorDeCelula(ctx, nulo, estatisticas(), porId, null, htmlDaTabela);
       desenhar({ animarEntrada: true });
     }
 
@@ -411,7 +426,7 @@ export default defineViz({
       estado.timerDoFiltro = ctx.agendarTimer(() => {
         estado.timerDoFiltro = null;
         recalcular();
-        pintarCelula = criarPintorDeCelula(ctx, nulo, estatisticas(), porId, null);
+        pintarCelula = criarPintorDeCelula(ctx, nulo, estatisticas(), porId, null, htmlDaTabela);
         if (desenho && desenho.atualizarDados) desenho.atualizarDados(itens, indicesVisiveis, pintarCelula);
         else desenhar();
       }, ESPERA_DO_FILTRO);
@@ -433,7 +448,8 @@ export default defineViz({
         layout === 'planilha' ? Object.assign({}, ctx, { config: Object.assign({}, config, { mostrarNumeroDaLinha: true }) }) : ctx;
       const desenhista = LAYOUTS_DE_TABELA.has(layout) ? desenharTabela : desenharLayoutAlternativo;
       desenho = desenhista({
-        animarEntrada,
+        // Com HTML do LookML, as linhas entram sem animação (v3.6).
+        animarEntrada: animarEntrada && !htmlDaTabela.ativo,
         ctx: ctxDoDesenho,
         colunas,
         gruposDePivo,
