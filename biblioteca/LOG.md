@@ -3828,3 +3828,37 @@ Início: branch `agente/novas-viz` em dia com origin (434e3d4); build limpo
 não altera nada versionado. Alterações locais pré-existentes mantidas sem
 mexer: `.vscode/`, arquivo solto na raiz e `docs/opcoes/*.depois.json` (só
 fim de linha). Próxima tag livre: v3.6.
+
+### Itens (v3.6)
+- A1 eb4edc8: o valor em HTML já não ganhava `mv-link` desde a v3.5; ficou
+  coberto por teste (sem sublinhado, cursor pointer, clique abre o drill).
+- A2 9529ba8: `alinhamentoDoHtmlMV` (Estilo; Esquerda padrão, só HTML).
+- A3 f5d4ebf: tooltip de campo em HTML sem o texto cru; `tooltipComHtmlMV`
+  (Mais, desligada) mostra o HTML sanitizado.
+- B1: opções da tabela (todas desligadas/padrão); `npm run opcoes`: só ids
+  novos. B2: novo `tabela_completa/html.js`. B3: altura FIXA (opção ou
+  medida 1x por update, teto 240, 110 sem layout). B4: pivô já coberto
+  (teste). B5 4cffd0d: cache (coluna, linha, hash; 1.500), janela ~120 px,
+  medição 4 linhas; `html-seguro` usa getElementsByTagName('style').
+  C ef02687: `diagnosticoDoHtmlTab`; diagnóstico movido para
+  `core/diagnostico-html.js`.
+- Garantias: test/garantias_html_v36.test.mjs (80 testes).
+
+### [!] B5: desempenho
+- jsdom não mede isso (CSS em JS: 10–20 ms por card). Teste estrutural
+  conta leituras do DOMParser. Medição real: `node
+  test/desempenho_tabela_html.mjs` (Chrome headless, 5.000 × 8 cards):
+  desligado ~11 ms; ligado 18–23 ms (1,4×–2,0×, oscilando); rolagem com
+  salto grande ~50 ms de JS. Piso: ~56 cards visíveis × ~0,1 ms. Critério
+  de 1,5× não estável; deixado registrado.
+
+### Verificação
+- `npm test`: 1238 testes, 1237 ok, 1 pulado (o de sempre), 0 falhas.
+  `npm run seguranca`: sem violação. Build 2x: a 2ª não altera nada.
+- Config antiga: texto, DOM e alturas IDÊNTICOS ao bundle v3.5 (cartão e
+  tabela, várias fixtures). Mudaram só cartao_multivalor e tabela_completa;
+  os outros 21 bundles byte a byte iguais à v3.5.
+- Tamanho (bytes, LF): cartao_multivalor 244005 → 246177; tabela_completa
+  331437 → 359273. node --check nos 23; id/label iguais.
+- Tag v3.6 em ef02687 (último commit de dist), enviada; 23 bundles; /*!.
+PRÓXIMA AÇÃO: nenhuma no agente; conferir no Looker real.
