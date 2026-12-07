@@ -47,7 +47,7 @@ import { defineViz } from '../../core/define-viz.js';
 import { criarEl, criarSvgEl, definirTexto, injetarEstilo } from '../../core/dom.js';
 import { criarFormatadorNumerico, numeroOuNulo } from '../../core/format.js';
 import { inserirHtmlSeguro } from '../../core/html-seguro.js';
-import { montarPainelDeDiagnostico } from './diagnostico.js';
+import { montarPainelDeDiagnostico } from '../../core/diagnostico-html.js';
 import { opcoesDeAnimacao, animarContador } from '../../core/animate.js';
 import { compilarFormula, avaliarArvore, criarResolvedor } from '../../core/formulas.js';
 import { desenharIcone as desenharIconeBase, listarIcones } from '../../core/icones.js';

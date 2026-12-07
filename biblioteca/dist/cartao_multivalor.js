@@ -4413,7 +4413,7 @@
     }
   }
 
-  // src/charts/cartao_multivalor/diagnostico.js
+  // src/core/diagnostico-html.js
   var EMAIL = /[^\s@<>"'=]+@[^\s@<>"'=]+\.[^\s@<>"'=]+/g;
   function mascarar(texto) {
     return String(texto == null ? "" : texto).replace(EMAIL, "[e-mail]").replace(/\d/g, "#");
@@ -4423,7 +4423,7 @@
     const sn = (b) => b ? "sim" : "n\xE3o";
     const linhas = [
       `Looker: htmlForCell ${geral.htmlForCell ? "dispon\xEDvel" : "ausente"}; openDrillMenu ${geral.openDrillMenu ? "dispon\xEDvel" : "ausente"}`,
-      `HTML do LookML (todos): ${geral.htmlTodos ? "ligado" : "desligado"}; Imagens externas: ${geral.imagensExternas ? "ligada" : "desligada"}`
+      `${geral.rotuloDoTodos || "HTML do LookML (todos)"}: ${geral.htmlTodos ? "ligado" : "desligado"}; Imagens externas: ${geral.imagensExternas ? "ligada" : "desligada"}`
     ];
     for (const c of campos) {
       const r = c.relatorio || {};
@@ -4445,12 +4445,12 @@
     }
     return linhas.join("\n");
   }
-  function montarPainelDeDiagnostico({ container, antesDe, dados, tema, copiar: copiar2 }) {
+  function montarPainelDeDiagnostico({ container, antesDe, dados, tema, copiar: copiar2, classe }) {
     try {
       const doc = container.ownerDocument || document;
       const texto = textoDoDiagnostico(dados);
       const painel = doc.createElement("div");
-      painel.className = "mv-diagnostico";
+      painel.className = classe || "mv-diagnostico";
       const st = painel.style;
       st.position = "relative";
       st.boxSizing = "border-box";

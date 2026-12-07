@@ -535,3 +535,42 @@ test('B5 — altura fixa não mede nada fora da tela', async () => {
   assert.equal(r.extra.leituras, r.extra.linhas * 8, 'só as células desenhadas');
 });
 
+/* ----------------------------------- C ----------------------------------- */
+
+test('C — diagnosticoDoHtmlTab desligada: sem painel', async () => {
+  const r = await rodar(consultaDeCards(), LIGAR);
+  assert.equal(r.palco.querySelector('.tc-diagnostico'), null);
+});
+
+test('C — ligada: por coluna, html chegou, tamanho, tags, descartes e resultado (sem valores)', async () => {
+  const f = consultaDeCards();
+  f.data[0].card2.html = '<span onclick="a()" style="z-index:3;color:red">Cliente 12345 a.b@exemplo.com</span><script>x</script>';
+  const r = await rodar(f, (c) => Object.assign(LIGAR(c), { diagnosticoDoHtmlTab: true }), {
+    agir: (palco) => {
+      const antes = palco.querySelector('.tc-diagnostico');
+      // Redesenho (ordenar) mantém o painel.
+      Array.from(palco.querySelectorAll('thead th')).find((t) => /Grupo/.test(t.textContent)).click();
+      return { antes: !!antes, depois: !!palco.querySelector('.tc-diagnostico') };
+    },
+  });
+  assert.equal(r.erros.length, 0);
+  const p = r.palco.querySelector('.tc-diagnostico');
+  assert.ok(p);
+  const t = p.textContent;
+  for (const s of ['card1', 'card2', 'celula.html presente: sim', 'caracteres', 'span', 'script', 'span[onclick]', 'z-index', 'inseriu']) {
+    assert.ok(t.includes(s), `${s} no diagnóstico:\n${t}`);
+  }
+  assert.doesNotMatch(t, /12345|a\.b@exemplo\.com/);
+  assert.ok(p.querySelector('button'));
+  assert.equal(p.querySelector('script, [onclick]'), null);
+  assert.ok(r.extra.antes && r.extra.depois);
+  // A tabela continua lá embaixo.
+  assert.ok(r.palco.querySelector('.tc-rolagem .tc-tabela'));
+});
+
+test('C — ligada com HTML desligado: diz que está desligado', async () => {
+  const r = await rodar(consultaDeCards(), (c) => Object.assign(c, { diagnosticoDoHtmlTab: true }));
+  const t = r.palco.querySelector('.tc-diagnostico').textContent;
+  assert.match(t, /desligad/i);
+  assert.equal(r.palco.querySelector('.tc-html'), null);
+});

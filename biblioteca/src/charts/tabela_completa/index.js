@@ -29,7 +29,7 @@ import {
 } from './render.js';
 import { regrasDeFormula } from './calculadas.js';
 import { layoutEscolhido, LAYOUTS_DE_TABELA, desenharLayoutAlternativo } from './layouts.js';
-import { prepararHtmlDaTabela } from './html.js';
+import { prepararHtmlDaTabela, dadosDoDiagnostico, colocarDiagnostico } from './html.js';
 
 /** Espera depois da última tecla antes de filtrar (ms). */
 // Espera curta depois da última tecla (5.3, v3: "debounce curto").
@@ -393,6 +393,8 @@ export default defineViz({
     let itens = montarItens({ indices: indicesVisiveis, colunas, config, modelo, estado });
     // Altura FIXA da linha com HTML (v3.6): uma vez por atualização.
     htmlDaTabela.ajustarVisual(visual, itens, estado.larguras);
+    // "Diagnóstico do HTML" (v3.6): calculado uma vez; posto a cada desenho.
+    const diagnosticoDoHtml = dadosDoDiagnostico({ ctx, config, modelo, colunasVisiveis });
 
     // Top N, percentil, média, escalas de cor e os tipos de célula que
     // comparam com a coluna inteira: calculado uma vez por renderização.
@@ -527,6 +529,7 @@ export default defineViz({
 
         aoMenuDeContexto: config.permitirCopiar === false ? null : abrirMenuDeContexto,
       });
+      colocarDiagnostico({ ctx, dados: diagnosticoDoHtml, tema, copiar: (texto) => copiar(texto) });
     }
 
     /** Menu do botão direito: copiar célula, copiar linha(s), exportar. */

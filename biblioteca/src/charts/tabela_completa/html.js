@@ -16,6 +16,10 @@
  */
 
 import { inserirHtmlSeguro } from '../../core/html-seguro.js';
+import { montarPainelDeDiagnostico } from '../../core/diagnostico-html.js';
+
+/** Colunas listadas no diagnóstico (as mesmas que ganham opções próprias). */
+const COLUNAS_NO_DIAGNOSTICO = 20;
 
 const ALINHAMENTO = { esquerda: 'left', centro: 'center', direita: 'right' };
 
@@ -235,4 +239,76 @@ function ligarLinks(ctx, div) {
       /* sem drill: o link fica parado */
     }
   });
+}
+
+/**
+ * "Diagnóstico do HTML" da tabela (v3.6), no mesmo formato do cartão: por
+ * coluna visível, na primeira linha, se a célula trouxe `html`, o tamanho,
+ * as tags, o que o sanitizador descartou (só NOMES) e o resultado de
+ * `inserirHtmlSeguro`. Devolve os dados, ou null (opção desligada / erro).
+ */
+export function dadosDoDiagnostico({ ctx, config, modelo, colunasVisiveis }) {
+  if (config.diagnosticoDoHtmlTab !== true) return null;
+  try {
+    const doc = ctx.raiz.ownerDocument;
+    const linkRelativo = !!(ctx.recursosDoLooker && ctx.recursosDoLooker.openDrillMenu);
+    const linha = modelo.linhas[0];
+    const campos = [];
+    for (const coluna of (colunasVisiveis || []).slice(0, COLUNAS_NO_DIAGNOSTICO)) {
+      const celula = linha && typeof coluna.celula === 'function' ? coluna.celula(linha) : undefined;
+      const bruto = celula && typeof celula.html === 'string' ? celula.html : '';
+      const html = htmlDaCelula(celula);
+      const ligado = coluna.usarHtml === true;
+      const relatorio = {};
+      const inseriu = ligado && html ? inserirHtmlSeguro(doc.createElement('div'), html, { linkRelativo, relatorio }) : false;
+      const nome = coluna.campo && coluna.campo.nome ? coluna.campo.nome : coluna.id;
+      campos.push({
+        campo: coluna.chaveDoPivo ? `${nome} [${coluna.chaveDoPivo}]` : nome,
+        rotulo: coluna.rotulo,
+        ligado,
+        temHtmlNaCelula: bruto.trim() !== '',
+        tamanhoDoHtml: bruto.length,
+        origem: ligado ? (html ? 'celula.html' : 'nenhuma (sem html na célula)') : 'nenhuma (HTML desligado)',
+        html: ligado ? html : '',
+        relatorio,
+        inseriu,
+      });
+    }
+    return {
+      geral: {
+        htmlForCell: !!(ctx.recursosDoLooker && ctx.recursosDoLooker.htmlForCell),
+        openDrillMenu: linkRelativo,
+        htmlTodos: config.usarHtmlDoLookerTab === true,
+        rotuloDoTodos: 'HTML do LookML (todas)',
+        imagensExternas: false,
+      },
+      campos,
+    };
+  } catch (_) {
+    return null;
+  }
+}
+
+/**
+ * Põe o painel do diagnóstico no topo da tabela (antes da área de rolagem).
+ * Chamado depois de cada desenho, que recria a raiz. Nunca lança.
+ */
+export function colocarDiagnostico({ ctx, dados, tema, copiar }) {
+  if (!dados) return;
+  try {
+    const raiz = ctx.raiz;
+    const container = raiz.querySelector('.tc-raiz') || raiz;
+    const antesDe = container.querySelector(':scope > .tc-rolagem') || container.firstChild;
+    const texto = montarPainelDeDiagnostico({ container, antesDe, dados, tema, copiar, classe: 'tc-diagnostico' });
+    const painel = container.querySelector(':scope > .tc-diagnostico');
+    if (painel) {
+      painel.style.flex = '0 0 auto';
+      painel.style.margin = '4px 6px';
+    }
+    if (ctx.config && ctx.config.modoDebug === true && texto && typeof console !== 'undefined') {
+      console.log('[tabela_completa] diagnóstico do HTML', texto);
+    }
+  } catch (_) {
+    /* diagnóstico é opcional */
+  }
 }

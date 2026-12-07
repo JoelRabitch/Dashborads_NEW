@@ -1,8 +1,9 @@
 /**
- * diagnostico.js — "Diagnóstico do HTML" do cartao_multivalor (v3.5).
+ * diagnostico-html.js — "Diagnóstico do HTML" do LookML (v3.5 no
+ * cartao_multivalor; v3.6 também na tabela_completa, mesmo formato).
  *
- * Só existe com a opção `diagnosticoDoHtmlMV` ligada. Mostra NA TELA (sem
- * console), para cada campo exibido da primeira linha: se a célula trouxe
+ * Só existe com a opção ligada (`diagnosticoDoHtmlMV` / `diagnosticoDoHtmlTab`).
+ * Mostra NA TELA (sem console), para cada campo/coluna da primeira linha: se a célula trouxe
  * `html`, de onde o HTML veio, as tags encontradas, o que o sanitizador
  * descartou (só NOMES de tags, atributos, propriedades CSS e seletores) e
  * o resultado de `inserirHtmlSeguro`. Do HTML em si, só os 200 primeiros
@@ -28,7 +29,7 @@ export function textoDoDiagnostico({ geral, campos }) {
   const sn = (b) => (b ? 'sim' : 'não');
   const linhas = [
     `Looker: htmlForCell ${geral.htmlForCell ? 'disponível' : 'ausente'}; openDrillMenu ${geral.openDrillMenu ? 'disponível' : 'ausente'}`,
-    `HTML do LookML (todos): ${geral.htmlTodos ? 'ligado' : 'desligado'}; Imagens externas: ${geral.imagensExternas ? 'ligada' : 'desligada'}`,
+    `${geral.rotuloDoTodos || 'HTML do LookML (todos)'}: ${geral.htmlTodos ? 'ligado' : 'desligado'}; Imagens externas: ${geral.imagensExternas ? 'ligada' : 'desligada'}`,
   ];
   for (const c of campos) {
     const r = c.relatorio || {};
@@ -53,14 +54,15 @@ export function textoDoDiagnostico({ geral, campos }) {
 
 /**
  * Monta o painel (pequeno, rolável, cor neutra, botão "copiar") e o põe
- * no topo de `container`. Nunca lança: em erro, não mostra nada.
+ * no topo de `container` (antes de `antesDe`). `classe`: a do painel
+ * (padrão `mv-diagnostico`). Nunca lança: em erro, não mostra nada.
  */
-export function montarPainelDeDiagnostico({ container, antesDe, dados, tema, copiar }) {
+export function montarPainelDeDiagnostico({ container, antesDe, dados, tema, copiar, classe }) {
   try {
     const doc = container.ownerDocument || document;
     const texto = textoDoDiagnostico(dados);
     const painel = doc.createElement('div');
-    painel.className = 'mv-diagnostico';
+    painel.className = classe || 'mv-diagnostico';
     const st = painel.style;
     st.position = 'relative';
     st.boxSizing = 'border-box';

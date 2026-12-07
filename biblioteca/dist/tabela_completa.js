@@ -700,9 +700,9 @@
       queryResponse && queryResponse.fields && queryResponse.fields.hidden_fields,
       config && config.query_fields_hidden
     ];
-    for (const lista of candidatos) {
-      if (Array.isArray(lista)) {
-        for (const n of lista) if (typeof n === "string") nomes.add(n);
+    for (const lista2 of candidatos) {
+      if (Array.isArray(lista2)) {
+        for (const n of lista2) if (typeof n === "string") nomes.add(n);
       }
     }
     return nomes;
@@ -2714,7 +2714,7 @@
     return saida;
   }
   function opcaoDePacoteTematico() {
-    const lista = [{ "Nenhum": "nenhum" }].concat(listarPacotes().map((p) => ({ [p.nome]: p.id })));
+    const lista2 = [{ "Nenhum": "nenhum" }].concat(listarPacotes().map((p) => ({ [p.nome]: p.id })));
     return {
       pacoteTematico: {
         type: "string",
@@ -2722,7 +2722,7 @@
         section: "Tema",
         display: "select",
         default: pacotes.has(PACOTE_PADRAO) ? PACOTE_PADRAO : "nenhum",
-        values: lista
+        values: lista2
       }
     };
   }
@@ -3022,7 +3022,7 @@
       };
       const topo = noFluxo.filter((i) => i.estilo.posicao === "acima").map(medir2);
       const base = noFluxo.filter((i) => i.estilo.posicao === "abaixo").map(medir2);
-      const somar = (lista) => lista.reduce((s, i) => s + i.altura, 0) + Math.max(0, lista.length - 1) * FOLGA.entreItens;
+      const somar = (lista2) => lista2.reduce((s, i) => s + i.altura, 0) + Math.max(0, lista2.length - 1) * FOLGA.entreItens;
       let alturaTopo = topo.length ? FOLGA.topo + somar(topo) : 0;
       if (icone) alturaTopo = Math.max(alturaTopo, FOLGA.topo + FOLGA.icone);
       const alturaBase = base.length ? somar(base) + FOLGA.base : 0;
@@ -4716,8 +4716,8 @@
     }
     return total;
   }
-  function colunasDaBusca(colunasVisiveis, lista) {
-    const nomes = String(lista || "").split(",").map((n) => normalizarTexto(n)).filter(Boolean);
+  function colunasDaBusca(colunasVisiveis, lista2) {
+    const nomes = String(lista2 || "").split(",").map((n) => normalizarTexto(n)).filter(Boolean);
     if (!nomes.length) return colunasVisiveis;
     const escolhidas = colunasVisiveis.filter(
       (c) => [c.rotulo, c.id, c.campo && c.campo.nome, c.campo && c.campo.rotuloCurto].filter(Boolean).some((n) => nomes.includes(normalizarTexto(n)))
@@ -4779,8 +4779,8 @@
 .tl-celula-transp{position:absolute;box-sizing:border-box;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .tl-ordem{display:flex;gap:4px;align-items:center;}
 `;
-  function camposEscolhidos(colunasVisiveis, lista) {
-    const nomes = String(lista || "").split(",").map((n) => normalizarTexto(n)).filter(Boolean);
+  function camposEscolhidos(colunasVisiveis, lista2) {
+    const nomes = String(lista2 || "").split(",").map((n) => normalizarTexto(n)).filter(Boolean);
     if (!nomes.length) return colunasVisiveis;
     const achadas = nomes.map((n) => colunasVisiveis.find((c) => [c.rotulo, c.rotuloOriginal, c.campo && c.campo.nome].filter(Boolean).some((x) => normalizarTexto(x) === n))).filter(Boolean);
     return achadas.length ? achadas : colunasVisiveis;
@@ -7906,7 +7906,97 @@
     }
   }
 
+  // src/core/diagnostico-html.js
+  var EMAIL = /[^\s@<>"'=]+@[^\s@<>"'=]+\.[^\s@<>"'=]+/g;
+  function mascarar(texto) {
+    return String(texto == null ? "" : texto).replace(EMAIL, "[e-mail]").replace(/\d/g, "#");
+  }
+  var lista = (xs) => Array.isArray(xs) && xs.length ? xs.join(", ") : "\u2014";
+  function textoDoDiagnostico({ geral, campos }) {
+    const sn = (b) => b ? "sim" : "n\xE3o";
+    const linhas = [
+      `Looker: htmlForCell ${geral.htmlForCell ? "dispon\xEDvel" : "ausente"}; openDrillMenu ${geral.openDrillMenu ? "dispon\xEDvel" : "ausente"}`,
+      `${geral.rotuloDoTodos || "HTML do LookML (todos)"}: ${geral.htmlTodos ? "ligado" : "desligado"}; Imagens externas: ${geral.imagensExternas ? "ligada" : "desligada"}`
+    ];
+    for (const c of campos) {
+      const r = c.relatorio || {};
+      linhas.push("");
+      linhas.push(`\u2014 campo: ${c.campo}${c.rotulo && c.rotulo !== c.campo ? ` (${c.rotulo})` : ""}`);
+      linhas.push(`  HTML ligado para o campo: ${c.ligado ? "sim" : "n\xE3o (HTML desligado)"}`);
+      linhas.push(`  celula.html presente: ${sn(c.temHtmlNaCelula)}${c.temHtmlNaCelula ? ` (${c.tamanhoDoHtml} caracteres)` : ""}`);
+      if (!c.ligado) continue;
+      linhas.push(`  origem usada: ${c.origem}`);
+      if (c.html) {
+        linhas.push(`  tags encontradas: ${lista(r.tags)}`);
+        linhas.push(`  tags descartadas: ${lista(r.tagsDescartadas)}`);
+        linhas.push(`  atributos descartados: ${lista(r.atributosDescartados)}`);
+        linhas.push(`  CSS descartado: ${lista(r.cssDescartado)}`);
+        linhas.push(`  seletores de <style> ignorados: ${lista((r.seletoresIgnorados || []).map(mascarar))}`);
+        linhas.push(`  in\xEDcio do HTML: ${mascarar(c.html).slice(0, 200).replace(/\s+/g, " ")}`);
+      }
+      linhas.push(`  inserirHtmlSeguro: ${c.html ? r.motivo || (c.inseriu ? "inseriu" : "false") : "n\xE3o chamado (sem HTML)"}`);
+    }
+    return linhas.join("\n");
+  }
+  function montarPainelDeDiagnostico({ container, antesDe, dados, tema, copiar: copiar2, classe }) {
+    try {
+      const doc = container.ownerDocument || document;
+      const texto = textoDoDiagnostico(dados);
+      const painel = doc.createElement("div");
+      painel.className = classe || "mv-diagnostico";
+      const st = painel.style;
+      st.position = "relative";
+      st.boxSizing = "border-box";
+      st.margin = "0 0 8px";
+      st.padding = "6px 8px";
+      st.maxHeight = "180px";
+      st.overflow = "auto";
+      st.font = "11px/1.35 ui-monospace, Menlo, Consolas, monospace";
+      st.background = "rgba(127,127,127,.08)";
+      st.border = `1px dashed ${tema && tema.borda || "rgba(127,127,127,.4)"}`;
+      st.borderRadius = "6px";
+      st.color = tema && tema.texto || "inherit";
+      st.textAlign = "left";
+      const topo = doc.createElement("div");
+      topo.style.display = "flex";
+      topo.style.justifyContent = "space-between";
+      topo.style.alignItems = "center";
+      topo.style.gap = "8px";
+      const titulo = doc.createElement("strong");
+      titulo.textContent = "Diagn\xF3stico do HTML (linha 1)";
+      const botao = doc.createElement("button");
+      botao.type = "button";
+      botao.textContent = "copiar";
+      botao.style.font = "inherit";
+      botao.style.cursor = "pointer";
+      botao.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        try {
+          copiar2(texto, painel);
+        } catch (_) {
+        }
+      });
+      topo.appendChild(titulo);
+      topo.appendChild(botao);
+      const pre = doc.createElement("pre");
+      pre.className = "mv-diagnostico-texto";
+      pre.style.margin = "4px 0 0";
+      pre.style.whiteSpace = "pre-wrap";
+      pre.style.wordBreak = "break-word";
+      pre.style.font = "inherit";
+      pre.textContent = texto;
+      painel.appendChild(topo);
+      painel.appendChild(pre);
+      if (antesDe && antesDe.parentNode === container) container.insertBefore(painel, antesDe);
+      else container.appendChild(painel);
+      return texto;
+    } catch (_) {
+      return "";
+    }
+  }
+
   // src/charts/tabela_completa/html.js
+  var COLUNAS_NO_DIAGNOSTICO = 20;
   var ALINHAMENTO = { esquerda: "left", centro: "center", direita: "right" };
   var TETO_DA_ALTURA = 240;
   var ALTURA_SEM_MEDIDA = 110;
@@ -8061,6 +8151,65 @@
       } catch (_) {
       }
     });
+  }
+  function dadosDoDiagnostico({ ctx, config, modelo, colunasVisiveis }) {
+    if (config.diagnosticoDoHtmlTab !== true) return null;
+    try {
+      const doc = ctx.raiz.ownerDocument;
+      const linkRelativo = !!(ctx.recursosDoLooker && ctx.recursosDoLooker.openDrillMenu);
+      const linha = modelo.linhas[0];
+      const campos = [];
+      for (const coluna of (colunasVisiveis || []).slice(0, COLUNAS_NO_DIAGNOSTICO)) {
+        const celula = linha && typeof coluna.celula === "function" ? coluna.celula(linha) : void 0;
+        const bruto = celula && typeof celula.html === "string" ? celula.html : "";
+        const html = htmlDaCelula(celula);
+        const ligado = coluna.usarHtml === true;
+        const relatorio = {};
+        const inseriu = ligado && html ? inserirHtmlSeguro(doc.createElement("div"), html, { linkRelativo, relatorio }) : false;
+        const nome = coluna.campo && coluna.campo.nome ? coluna.campo.nome : coluna.id;
+        campos.push({
+          campo: coluna.chaveDoPivo ? `${nome} [${coluna.chaveDoPivo}]` : nome,
+          rotulo: coluna.rotulo,
+          ligado,
+          temHtmlNaCelula: bruto.trim() !== "",
+          tamanhoDoHtml: bruto.length,
+          origem: ligado ? html ? "celula.html" : "nenhuma (sem html na c\xE9lula)" : "nenhuma (HTML desligado)",
+          html: ligado ? html : "",
+          relatorio,
+          inseriu
+        });
+      }
+      return {
+        geral: {
+          htmlForCell: !!(ctx.recursosDoLooker && ctx.recursosDoLooker.htmlForCell),
+          openDrillMenu: linkRelativo,
+          htmlTodos: config.usarHtmlDoLookerTab === true,
+          rotuloDoTodos: "HTML do LookML (todas)",
+          imagensExternas: false
+        },
+        campos
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+  function colocarDiagnostico({ ctx, dados, tema, copiar: copiar2 }) {
+    if (!dados) return;
+    try {
+      const raiz = ctx.raiz;
+      const container = raiz.querySelector(".tc-raiz") || raiz;
+      const antesDe = container.querySelector(":scope > .tc-rolagem") || container.firstChild;
+      const texto = montarPainelDeDiagnostico({ container, antesDe, dados, tema, copiar: copiar2, classe: "tc-diagnostico" });
+      const painel = container.querySelector(":scope > .tc-diagnostico");
+      if (painel) {
+        painel.style.flex = "0 0 auto";
+        painel.style.margin = "4px 6px";
+      }
+      if (ctx.config && ctx.config.modoDebug === true && texto && typeof console !== "undefined") {
+        console.log("[tabela_completa] diagn\xF3stico do HTML", texto);
+      }
+    } catch (_) {
+    }
   }
 
   // src/charts/tabela_completa/index.js
@@ -8324,6 +8473,7 @@
       let indicesVisiveis = calcularIndices();
       let itens = montarItens({ indices: indicesVisiveis, colunas, config, modelo, estado });
       htmlDaTabela.ajustarVisual(visual, itens, estado.larguras);
+      const diagnosticoDoHtml = dadosDoDiagnostico({ ctx, config, modelo, colunasVisiveis });
       const estatisticas = () => prepararRegras(colunas, indicesVisiveis, modelo, TIPOS_QUE_PRECISAM_DA_COLUNA);
       const comparacao = config.animarMudancaDeValor !== false && !ctx.primeiraRenderizacao ? { anteriores: estado.valoresAnteriores || null, novos: /* @__PURE__ */ new Map() } : { anteriores: null, novos: /* @__PURE__ */ new Map() };
       let pintarCelula = criarPintorDeCelula(ctx, nulo, estatisticas(), porId, comparacao, htmlDaTabela);
@@ -8421,6 +8571,7 @@
           },
           aoMenuDeContexto: config.permitirCopiar === false ? null : abrirMenuDeContexto
         });
+        colocarDiagnostico({ ctx, dados: diagnosticoDoHtml, tema, copiar: (texto) => copiar(texto) });
       }
       function abrirMenuDeContexto(evento, { coluna, linha, indiceDaLinha }) {
         evento.preventDefault();
