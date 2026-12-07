@@ -31,6 +31,7 @@ import { regrasDeFormula } from './calculadas.js';
 import { layoutEscolhido, LAYOUTS_DE_TABELA, desenharLayoutAlternativo } from './layouts.js';
 import { prepararHtmlDaTabela, dadosDoDiagnostico, colocarDiagnostico } from './html.js';
 import { modeloDaTabela, escreverDebugDosOcultos } from './ocultos.js';
+import { prepararArrastes, guardarArraste, larguraEfetiva } from './larguras.js';
 
 /** Espera depois da última tecla antes de filtrar (ms). */
 // Espera curta depois da última tecla (5.3, v3: "debounce curto").
@@ -354,7 +355,7 @@ export default defineViz({
       return;
     }
 
-    const { colunas, colunasVisiveis, temPivo, gruposDePivo, errosDeFormula } = construirColunas(modelo, config);
+    const { colunas, colunasVisiveis, temPivo, gruposDePivo, errosDeFormula, colisoesDeChaves } = construirColunas(modelo, config);
     // Fórmula com erro: a célula mostra "#ERRO" e o aviso diz qual espaço.
     for (const erro of errosDeFormula || []) ctx.avisar(erro);
 
@@ -374,6 +375,19 @@ export default defineViz({
     }
 
     prepararEstado(estado, config, colunas);
+    // Larguras (v3.8): arraste guardado cai se a opção da coluna mudou.
+    prepararArrastes(estado, colunas, config);
+    // Avisos das larguras para o Modo debug (chaves que colidiam, colunas
+    // sem opção por causa do limite).
+    const avisosDeLargura = [];
+    for (const c of colisoesDeChaves || []) {
+      avisosDeLargura.push(`chave "${c.chaveAntiga}" já usada por ${c.com}: ${c.id} usa "col_${c.chave}_…"`);
+    }
+    if (colunas.length > MAXIMO_DE_COLUNAS_CONFIGURAVEIS) {
+      avisosDeLargura.push(
+        `colunas sem opção própria (limite de ${MAXIMO_DE_COLUNAS_CONFIGURAVEIS}): ${colunas.slice(MAXIMO_DE_COLUNAS_CONFIGURAVEIS).map((c) => c.id).join(', ')}`
+      );
+    }
 
     // HTML do LookML (v3.6; em todos os layouts desde a v3.7). Sem coluna
     // com HTML ativo, `ativo` é false e nada muda.
@@ -396,7 +410,16 @@ export default defineViz({
     let indicesVisiveis = calcularIndices();
     let itens = montarItens({ indices: indicesVisiveis, colunas, config, modelo, estado });
     // Altura FIXA da linha com HTML (v3.6): uma vez por atualização.
-    htmlDaTabela.ajustarVisual(visual, itens, estado.larguras);
+    // Largura de cada coluna pela função única (v3.8): arraste/opção/padrão.
+    const larguraParaOHtml = {};
+    for (const c of colunasVisiveis) {
+      try {
+        larguraParaOHtml[c.id] = larguraEfetiva(c, config, estado).px;
+      } catch (_) {
+        larguraParaOHtml[c.id] = c.largura;
+      }
+    }
+    htmlDaTabela.ajustarVisual(visual, itens, larguraParaOHtml);
     // "Diagnóstico do HTML" (v3.6): calculado uma vez; posto a cada desenho.
     const diagnosticoDoHtml = dadosDoDiagnostico({ ctx, config, modelo, colunasVisiveis });
 
@@ -469,6 +492,7 @@ export default defineViz({
         pintarCelula,
         // Layouts alternativos (v3.7): quais colunas desenham HTML.
         colunasComHtml: htmlDaTabela.ativo ? htmlDaTabela.colunas : null,
+        avisosDeLargura,
 
         aoOrdenar(colunaId, acumular) {
           const atual = estado.ordenacao.find((o) => o.colunaId === colunaId);
@@ -507,9 +531,9 @@ export default defineViz({
         },
 
         aoRedimensionar(colunaId, largura) {
-          estado.larguras[colunaId] = largura;
+          // v3.8: guarda o arraste com a opção vigente (larguras.js).
           const coluna = colunas.find((c) => c.id === colunaId);
-          if (coluna) coluna.largura = largura;
+          if (coluna) guardarArraste(estado, coluna, largura);
           desenhar();
         },
 

@@ -3940,3 +3940,50 @@ próxima livre: v3.7. Tamanho antes: tabela_completa 359273 bytes.
   URLs: c3ee9da. Guia: 99da9ad.
 PRÓXIMA AÇÃO: nenhuma no agente; conferir no Looker real (ocultos: mandar a
 saída do Modo debug se a coluna oculta continuar aparecendo).
+
+## v3.8 — tarefa avulsa (tabela_completa: larguras, máximo/mínimo, arraste, "se não couber", super compacto)
+Início: base `v3.7` (última tag v3.*), branch agente/novas-viz, build limpo sem
+alterar nada versionado. `docs/opcoes/*.depois.json` já apareciam modificados
+só por fim de linha (diff vazio): deixados como estão, sem versionar.
+
+### Reprodução (3.1 e 3.3) — sonda no Chrome headless com o bundle v3.7 e testes
+- (a) CONFIRMADA: depois de um arraste, `estado.larguras[id]` vence a opção
+  para sempre (opção 100 depois do arraste: a coluna continua em 196 px).
+- (b) CONFIRMADA, e pior do que parecia: `width:max-content` faz o Chrome
+  IGNORAR o `table-layout:fixed` (tabela em layout automático). Tile largo
+  (900 px, soma 440): opção 300 → 474 px, 60 → 257 px (a folga é repartida
+  pelo `min-width:100%`); tile estreito: 60 → 106 px (a coluna não fica
+  menor que o texto). A opção "quase não faz nada" no Looker.
+- (c) CONFIRMADA: `sanitizarChave` corta em 40 caracteres; com pivô e nomes
+  de campo do Looker (view.campo) longos, as colunas pivotadas dividem a MESMA
+  chave (5 colunas, 3 chaves no teste): a opção de uma vale para as outras.
+  Colunas além de 20 ficam sem opção (já havia aviso).
+- (d) CONFIRMADA em parte: `calcularDeslocamentos` (colunas congeladas) usa
+  `coluna.largura` e o `<col>` usa `estado.larguras || coluna.largura`: depois
+  de um arraste + updateAsync, os `left` das congeladas não batem com o
+  `<col>`. `html.ajustarVisual` lê `estado.larguras` como número.
+- 3.3 (i) CONFIRMADA: cada `pointermove` chama `desenhar()`; a alça sai do
+  DOM no 1º movimento (só 16 de 80 px entram, e no jsdom 20 de 80).
+
+### 3.1 feito — larguras por coluna
+- `larguras.js`: `larguraEfetiva` é a função ÚNICA (arraste → opção → padrão,
+  depois mínimo/máximo); `planejarLarguras` dá o plano do desenho; render
+  (<col>, largura da tabela, `left` das congeladas) e o HTML (`ajustarVisual`)
+  usam essa função. Rodapé e grupos seguem o <colgroup>.
+- (a) arraste guardado como `{px, opcao}`; se a opção da coluna muda, o
+  arraste cai. Número puro (v3.7, em memória) é aceito. `redefinirLarguras`
+  ("Limpar larguras arrastadas", Interação, desligada).
+- (b) com alguma largura configurada/arrastada/limitada, a tabela ganha
+  `width` = soma das larguras: o `table-layout:fixed` passa a valer, a coluna
+  fica EXATA (inclusive menor que o texto, com reticências). Soma menor que o
+  contêiner: a folga vai para as colunas sem largura própria (as configuradas
+  ficam exatas); se todas tiverem, o `min-width:100%` estica como antes.
+  `larguraExataDasColunas` ("Usar largura exata das colunas", Formato,
+  desligada): tabela = soma, sem esticar, à esquerda.
+- (c) `mapaDeChaves`: a 1ª coluna de cada chave mantém a antiga; as seguintes
+  ganham `<base>_<resumo6>`; aviso no debug. Colunas além de 20: aviso no debug.
+- MUDANÇA DE PROPÓSITO (só quando há largura configurada/arrastada): a tabela
+  sai do layout automático; o conteúdo longo não alarga mais as colunas.
+  Sem nada configurado: <col> e tabela idênticos à v3.7 (modo `auto`).
+- Testes: tabela_larguras_v38 (jsdom) e tabela_larguras_navegador_v38
+  (Chrome headless real; pulado sem navegador). `npm test`: 1310, 0 falhas.

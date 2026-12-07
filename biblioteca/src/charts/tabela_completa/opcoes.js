@@ -284,6 +284,14 @@ export function opcoesEstaticas() {
         step: 1,
         default: 1,
       },
+      // v3.8: desligada = a tabela estica até o gráfico (como sempre);
+      // ligada = soma exata das larguras, alinhada à esquerda.
+      larguraExataDasColunas: {
+        type: 'boolean',
+        label: 'Usar largura exata das colunas',
+        section: 'Formato',
+        default: false,
+      },
       cabecalhoFixo: { type: 'boolean', label: 'Cabeçalho fixo ao rolar', section: 'Formato', default: true },
       rodapeFixo: { type: 'boolean', label: 'Totais fixos no rodapé', section: 'Formato', default: true },
       quebrarTexto: {
@@ -418,6 +426,13 @@ export function opcoesEstaticas() {
         section: 'Interação',
         default: true,
       },
+      // v3.8: ligada, descarta as larguras arrastadas (voltam opção/padrão).
+      redefinirLarguras: {
+        type: 'boolean',
+        label: 'Limpar larguras arrastadas',
+        section: 'Interação',
+        default: false,
+      },
       permitirDrill: { type: 'boolean', label: 'Drill ao clicar na célula', section: 'Interação', default: true },
       permitirExportarCsv: { type: 'boolean', label: 'Botão de exportar CSV', section: 'Interação', default: true },
       permitirCopiar: { type: 'boolean', label: 'Permitir copiar (Ctrl+C / menu)', section: 'Interação', default: true },
@@ -537,7 +552,9 @@ export function opcoesPorColuna(colunas, colunasNumericas = []) {
 
   for (let i = 0; i < limite; i++) {
     const coluna = colunas[i];
-    const chave = sanitizarChave(coluna.id);
+    // Chave única da coluna (v3.8, colunas.js/mapaDeChaves); sem colisão,
+    // é a de sempre.
+    const chave = coluna.chave || sanitizarChave(coluna.id);
     const secao = `Coluna: ${coluna.rotulo}`.slice(0, 48);
 
     saida[`col_${chave}_visivel`] = {

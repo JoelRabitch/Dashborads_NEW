@@ -1044,6 +1044,15 @@
     "dinamica": false
   },
   {
+    "id": "larguraExataDasColunas",
+    "label": "Usar largura exata das colunas",
+    "rotuloCompleto": "Usar largura exata das colunas",
+    "section": "Estilo",
+    "type": "boolean",
+    "default": false,
+    "dinamica": false
+  },
+  {
     "id": "cabecalhoFixo",
     "label": "Cabeçalho fixo ao rolar",
     "rotuloCompleto": "Cabeçalho fixo ao rolar",
@@ -1698,6 +1707,15 @@
     "section": "Mais",
     "type": "boolean",
     "default": true,
+    "dinamica": false
+  },
+  {
+    "id": "redefinirLarguras",
+    "label": "Limpar larguras arrastadas",
+    "rotuloCompleto": "Clique · Limpar larguras arrastadas",
+    "section": "Mais",
+    "type": "boolean",
+    "default": false,
     "dinamica": false
   },
   {

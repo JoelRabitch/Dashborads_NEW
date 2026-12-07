@@ -17,6 +17,7 @@ import { layoutEscolhido, letraDaColuna } from './layouts.js';
 import { comOpacidade } from '../../core/theme.js';
 import { criarFormatadorNumerico } from '../../core/format.js';
 import { cssDasCelulas } from './celulas.js';
+import { planejarLarguras, escreverDebugDasLarguras, LARGURA_DO_NUMERO_DA_LINHA } from './larguras.js';
 
 const CSS = `
 .tc-raiz{display:flex;flex-direction:column;width:100%;height:100%;overflow:hidden;}
@@ -32,6 +33,7 @@ const CSS = `
 .tc-csv-botoes{display:flex;gap:8px;align-items:center;}
 .tc-csv-botoes button{padding:3px 10px;border-radius:4px;border:1px solid;background:transparent;cursor:pointer;font:inherit;}
 .tc-tabela{border-collapse:separate;border-spacing:0;table-layout:fixed;width:max-content;min-width:100%;}
+.tc-tabela.tc-exata{min-width:0;}
 .tc-tabela th,.tc-tabela td{padding:0 8px;overflow:hidden;text-align:left;vertical-align:middle;
   white-space:nowrap;text-overflow:ellipsis;}
 .tc-quebrar th,.tc-quebrar td{white-space:normal;word-break:break-word;}
@@ -345,19 +347,32 @@ export function desenharTabela(params) {
 
   const colunasVisiveis = colunas.filter((c) => c.visivel);
   const fixas = Math.max(0, Math.min(Number(config.colunasFixasAEsquerda) || 0, colunasVisiveis.length));
-  const deslocamentos = calcularDeslocamentos(colunasVisiveis, fixas, !!config.mostrarNumeroDaLinha);
+
+  // Altura total do cabeçalho (para a conta da virtualização).
+  const linhasDeCabecalho =
+    (temPivo ? 2 : 1) + (config.mostrarFiltrosPorColuna ? 1 : 0) + (layout === 'planilha' ? 1 : 0);
+  const alturaCabecalhoTotal = linhasDeCabecalho * visual.alturaCabecalho;
+
+  // Larguras (v3.8): UM plano por desenho (larguras.js) — <col>, largura da
+  // tabela e deslocamentos das congeladas saem dele. Sem nada configurado,
+  // é o da v3.7. Se algo falhar, as larguras de sempre.
+  const plano = planoDeLarguras({ colunasVisiveis, config, estado, ctx, rolagem, itens, visual, alturaCabecalhoTotal });
+  const larguras = plano.larguras;
+  if (plano.larguraDaTabela !== null) tabela.style.width = `${plano.larguraDaTabela}px`;
+  if (plano.modo === 'exato') tabela.classList.add('tc-exata');
+  escreverDebugDasLarguras(config, estado, plano, params.avisosDeLargura || []);
+  const deslocamentos = calcularDeslocamentos(colunasVisiveis, fixas, !!config.mostrarNumeroDaLinha, larguras);
 
   // <colgroup> garante largura estável mesmo com virtualização.
   const colgroup = criarEl('colgroup', { pai: tabela });
   if (config.mostrarNumeroDaLinha) {
     const col = criarEl('col', { pai: colgroup });
-    col.style.width = '46px';
+    col.style.width = `${LARGURA_DO_NUMERO_DA_LINHA}px`;
   }
-  for (const coluna of colunasVisiveis) {
+  colunasVisiveis.forEach((coluna, i) => {
     const col = criarEl('col', { pai: colgroup });
-    const largura = estado.larguras[coluna.id] || coluna.largura;
-    col.style.width = `${largura}px`;
-  }
+    col.style.width = `${larguras[i]}px`;
+  });
 
   // ---------------- Cabeçalho ----------------
   const thead = criarEl('thead', { pai: tabela });
@@ -375,6 +390,7 @@ export function desenharTabela(params) {
     aoOrdenar,
     aoRedimensionar,
     aoFiltrarColuna,
+    larguraPorId: new Map(colunasVisiveis.map((c, i) => [c.id, larguras[i]])),
   });
 
   // ---------------- Corpo (virtualizado) ----------------
@@ -390,11 +406,6 @@ export function desenharTabela(params) {
     });
   }
   desenharRodape();
-
-  // Altura total do cabeçalho (para a conta da virtualização).
-  const linhasDeCabecalho =
-    (temPivo ? 2 : 1) + (config.mostrarFiltrosPorColuna ? 1 : 0) + (layout === 'planilha' ? 1 : 0);
-  const alturaCabecalhoTotal = linhasDeCabecalho * visual.alturaCabecalho;
 
   const estadoDeDesenho = {
     rolagem,
@@ -472,14 +483,60 @@ export function desenharTabela(params) {
   return { rolagem, tabela, tbody, redesenharJanela: desenharJanela, atualizarDados };
 }
 
-/** Deslocamento horizontal acumulado das colunas fixas. */
-function calcularDeslocamentos(colunasVisiveis, fixas, temNumeroDeLinha) {
+/**
+ * Plano de larguras do desenho (larguras.js), medindo o contêiner só se o
+ * plano precisar. Nunca lança: se falhar, as larguras de sempre (v3.7).
+ */
+function planoDeLarguras({ colunasVisiveis, config, estado, ctx, rolagem, itens, visual, alturaCabecalhoTotal }) {
+  try {
+    return planejarLarguras({
+      colunasVisiveis,
+      config,
+      estado,
+      temNumeroDeLinha: !!config.mostrarNumeroDaLinha,
+      medirLarguraUtil: () =>
+        larguraUtil(rolagem, ctx, alturaCabecalhoTotal + (itens ? itens.length : 0) * visual.alturaLinha + visual.alturaLinha),
+    });
+  } catch (_) {
+    return { modo: 'auto', larguras: colunasVisiveis.map((c) => c.largura), larguraDaTabela: null, linhas: [] };
+  }
+}
+
+/**
+ * Largura útil da área de rolagem: a do contêiner, menos a barra vertical
+ * quando o conteúdo vai passar da altura visível. Sem medida (tile oculto),
+ * a largura do tile; sem nada, 0.
+ */
+export function larguraUtil(rolagem, ctx, alturaDoConteudo) {
+  let largura = Number(rolagem && rolagem.clientWidth) || 0;
+  if (!largura) largura = Number(ctx && ctx.largura) || 0;
+  const alturaVisivel = Number(rolagem && rolagem.clientHeight) || 0;
+  if (alturaVisivel && alturaDoConteudo > alturaVisivel) largura -= larguraDaBarra(rolagem);
+  return Math.max(0, largura);
+}
+
+/** Largura da barra de rolagem vertical do navegador (px; 0 sem layout). */
+function larguraDaBarra(rolagem) {
+  try {
+    const prova = rolagem.ownerDocument.createElement('div');
+    prova.style.cssText = 'position:absolute;top:0;left:0;width:100px;height:40px;overflow:scroll;visibility:hidden;';
+    rolagem.appendChild(prova);
+    const barra = (Number(prova.offsetWidth) || 0) - (Number(prova.clientWidth) || 0);
+    rolagem.removeChild(prova);
+    return barra > 0 && barra < 40 ? barra : 0;
+  } catch (_) {
+    return 0;
+  }
+}
+
+/** Deslocamento horizontal acumulado das colunas fixas (larguras do plano). */
+function calcularDeslocamentos(colunasVisiveis, fixas, temNumeroDeLinha, larguras = null) {
   const saida = new Map();
-  let acumulado = temNumeroDeLinha ? 46 : 0;
+  let acumulado = temNumeroDeLinha ? LARGURA_DO_NUMERO_DA_LINHA : 0;
   for (let i = 0; i < colunasVisiveis.length; i++) {
     if (i < fixas) {
       saida.set(colunasVisiveis[i].id, acumulado);
-      acumulado += colunasVisiveis[i].largura;
+      acumulado += larguras ? larguras[i] : colunasVisiveis[i].largura;
     }
   }
   saida.set('__numeroDeLinha__', 0);
@@ -510,6 +567,7 @@ function construirCabecalho({
   aoOrdenar,
   aoRedimensionar,
   aoFiltrarColuna,
+  larguraPorId,
 }) {
   // --- Layout "Planilha" (5.5, v3): linha de letras de coluna no topo ---
   const planilha = layoutEscolhido(config) === 'planilha';
@@ -546,7 +604,7 @@ function construirCabecalho({
     // senão o nome da coluna sumiria quando há pivô.
     colunasVisiveis.forEach((coluna, i) => {
       if (coluna.tipo !== 'dimensao' && !coluna.soltaNoCabecalho) return;
-      const th = criarThDeColuna({ coluna, indice: i, topo: dt, visual, config, estado, deslocamentos, fixas, ctx, aoOrdenar, aoRedimensionar });
+      const th = criarThDeColuna({ coluna, indice: i, topo: dt, visual, config, estado, deslocamentos, fixas, ctx, aoOrdenar, aoRedimensionar, larguraPorId });
       th.rowSpan = 2;
       trGrupo.appendChild(th);
     });
@@ -576,7 +634,7 @@ function construirCabecalho({
     // Com pivô, as dimensões já saíram no nível de cima com rowSpan=2.
     if (temPivo && (coluna.tipo === 'dimensao' || coluna.soltaNoCabecalho)) continue;
     tr.appendChild(
-      criarThDeColuna({ coluna, indice: i, topo, visual, config, estado, deslocamentos, fixas, ctx, aoOrdenar, aoRedimensionar })
+      criarThDeColuna({ coluna, indice: i, topo, visual, config, estado, deslocamentos, fixas, ctx, aoOrdenar, aoRedimensionar, larguraPorId })
     );
   }
 
@@ -615,7 +673,7 @@ function construirCabecalho({
 }
 
 /** Monta o `<th>` de uma coluna (rótulo, seta de ordenação e alça de largura). */
-function criarThDeColuna({ coluna, indice, topo, visual, config, estado, deslocamentos, fixas, ctx, aoOrdenar, aoRedimensionar }) {
+function criarThDeColuna({ coluna, indice, topo, visual, config, estado, deslocamentos, fixas, ctx, aoOrdenar, aoRedimensionar, larguraPorId }) {
   const th = criarEl('th');
   aplicarEstiloDeCabecalho(th, visual, config, topo);
   th.style.textAlign = coluna.alinhamento;
@@ -649,7 +707,7 @@ function criarThDeColuna({ coluna, indice, topo, visual, config, estado, desloca
     ctx.eventos.on(alca, 'pointerdown', (ev) => {
       ev.stopPropagation();
       ev.preventDefault();
-      larguraInicial = estado.larguras[coluna.id] || coluna.largura;
+      larguraInicial = (larguraPorId && larguraPorId.get(coluna.id)) || coluna.largura;
       xInicial = ev.clientX;
       try {
         alca.setPointerCapture(ev.pointerId);

@@ -134,6 +134,7 @@ Ids marcados com ★ são novos (não existiam antes).
 | `larguraPadraoDaColuna` | Visual | Estilo | Largura padrão das colunas (px) |  |
 | `larguraDasDimensoes` | Visual | Estilo | Largura das colunas de dimensão (px) |  |
 | `colunasFixasAEsquerda` | Visual | Estilo | Quantas colunas ficam fixas à esquerda |  |
+| `larguraExataDasColunas` ★ | — | Estilo | Usar largura exata das colunas |  |
 | `cabecalhoFixo` | Visual | Estilo | Cabeçalho fixo ao rolar |  |
 | `rodapeFixo` | Visual | Estilo | Totais fixos no rodapé |  |
 | `quebrarTexto` | Visual | Estilo | Texto que não cabe |  |
@@ -207,6 +208,7 @@ Ids marcados com ★ são novos (não existiam antes).
 | `permitirSelecionarLinhas` | Interação | Mais | Clique · Selecionar e somar | Clique · Selecionar linhas (clique) e somar |
 | `destacarLinhaEColuna` | Interação | Mais | Clique · Realçar linha/coluna | Clique · Destacar linha e coluna sob o mouse |
 | `permitirRedimensionarColunas` | Interação | Mais | Clique · Redimensionar colunas | Clique · Redimensionar colunas arrastando |
+| `redefinirLarguras` ★ | — | Mais | Limpar larguras arrastadas | Clique · Limpar larguras arrastadas |
 | `permitirDrill` | Interação | Mais | Clique · Drill na célula | Clique · Drill ao clicar na célula |
 | `permitirExportarCsv` | Interação | Mais | Clique · Botão de exportar CSV |  |
 | `permitirCopiar` | Interação | Mais | Clique · Permitir copiar | Clique · Permitir copiar (Ctrl+C / menu) |

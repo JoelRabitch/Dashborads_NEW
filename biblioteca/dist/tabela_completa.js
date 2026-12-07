@@ -3010,10 +3010,10 @@
     const calcular = (itens) => {
       const icone = itens.find((i) => i.tipo === "nota" && i.estilo.posicao === "icone");
       const noFluxo = itens.filter((i) => i !== icone);
-      const larguraUtil = Math.max(20, largura - 2 * FOLGA.lateral);
+      const larguraUtil2 = Math.max(20, largura - 2 * FOLGA.lateral);
       const medir2 = (i) => {
         const reservaDoIcone = icone && i.estilo.posicao === "acima" ? FOLGA.icone + 4 : 0;
-        const larguraDoItem = Math.max(20, larguraUtil - Math.abs(i.estilo.dx) - reservaDoIcone);
+        const larguraDoItem = Math.max(20, larguraUtil2 - Math.abs(i.estilo.dx) - reservaDoIcone);
         const opts = { negrito: i.estilo.negrito, mono: i.estilo.mono };
         let linhas = i.estilo.quebrar ? linhasDoTexto(i.texto, larguraDoItem, i.estilo.tamanho, opts) : 1;
         if (i.estilo.linhas > 0) linhas = Math.min(linhas, i.estilo.linhas);
@@ -5127,6 +5127,150 @@
     };
   }
 
+  // src/charts/tabela_completa/larguras.js
+  var LARGURA_DO_NUMERO_DA_LINHA = 46;
+  function positivo(valor) {
+    const n = Number(valor);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  }
+  function opcaoDeLargura(coluna) {
+    return positivo(coluna && coluna.larguraDaOpcao);
+  }
+  function larguraPadraoDe(coluna) {
+    return positivo(coluna.larguraPadrao) || positivo(coluna.largura) || 130;
+  }
+  function pxDoArraste(valor) {
+    if (typeof valor === "number") return positivo(valor);
+    return valor && typeof valor === "object" ? positivo(valor.px) : 0;
+  }
+  function prepararArrastes(estado, colunas, config) {
+    try {
+      if (!estado.larguras || typeof estado.larguras !== "object" || config && config.redefinirLarguras === true) {
+        estado.larguras = {};
+        return;
+      }
+      const porId = new Map((colunas || []).map((c) => [c.id, c]));
+      for (const id of Object.keys(estado.larguras)) {
+        const coluna = porId.get(id);
+        if (!coluna) continue;
+        const valor = estado.larguras[id];
+        const px = pxDoArraste(valor);
+        const opcao = opcaoDeLargura(coluna);
+        if (!px) delete estado.larguras[id];
+        else if (typeof valor === "number") estado.larguras[id] = { px, opcao };
+        else if (valor.opcao !== opcao) delete estado.larguras[id];
+      }
+    } catch (_) {
+      estado.larguras = {};
+    }
+  }
+  function guardarArraste(estado, coluna, px) {
+    if (!estado.larguras || typeof estado.larguras !== "object") estado.larguras = {};
+    estado.larguras[coluna.id] = { px: Math.round(px), opcao: opcaoDeLargura(coluna) };
+  }
+  function limitesDaColuna(coluna, config) {
+    return { min: 0, max: 0, conflito: false };
+  }
+  function larguraEfetiva(coluna, config, estado) {
+    const configurada = opcaoDeLargura(coluna);
+    const arraste = pxDoArraste(estado && estado.larguras ? estado.larguras[coluna.id] : null);
+    let px;
+    let base;
+    if (arraste) {
+      px = arraste;
+      base = "arraste";
+    } else if (configurada) {
+      px = configurada;
+      base = "op\xE7\xE3o";
+    } else {
+      px = larguraPadraoDe(coluna);
+      base = "padr\xE3o";
+    }
+    const { min, max, conflito } = limitesDaColuna(coluna, config || {});
+    let origem = base;
+    if (max && px > max) {
+      px = max;
+      origem = "m\xE1ximo";
+    } else if (min && px < min) {
+      px = min;
+      origem = "m\xEDnimo";
+    }
+    return { px: Math.round(px), origem, base, configurada, min, max, conflito };
+  }
+  function repartirFolga(larguras, alvos, folga, maximos = []) {
+    let resta = folga;
+    let livres = alvos.filter((i) => !maximos[i] || larguras[i] < maximos[i]);
+    for (let volta = 0; volta < 20 && resta > 0.5 && livres.length; volta++) {
+      const soma = livres.reduce((s, i) => s + Math.max(1, larguras[i]), 0);
+      let distribuido = 0;
+      for (const i of livres) {
+        let parte = resta * Math.max(1, larguras[i]) / soma;
+        if (maximos[i]) parte = Math.min(parte, maximos[i] - larguras[i]);
+        larguras[i] += parte;
+        distribuido += parte;
+      }
+      resta -= distribuido;
+      livres = livres.filter((i) => !maximos[i] || larguras[i] < maximos[i] - 0.01);
+    }
+    return Math.max(0, resta);
+  }
+  function arredondar(larguras, alvos) {
+    const soma = larguras.reduce((s, v) => s + v, 0);
+    const inteiras = larguras.map((v) => Math.floor(v));
+    const sobra = Math.round(soma) - inteiras.reduce((s, v) => s + v, 0);
+    const ultimo = alvos.length ? alvos[alvos.length - 1] : inteiras.length - 1;
+    if (ultimo >= 0 && sobra > 0) inteiras[ultimo] += sobra;
+    return inteiras;
+  }
+  function planejarLarguras({ colunasVisiveis, config = {}, estado = {}, medirLarguraUtil, temNumeroDeLinha = false }) {
+    const efetivas = colunasVisiveis.map((c) => larguraEfetiva(c, config, estado));
+    let larguras = efetivas.map((e) => e.px);
+    const extra = temNumeroDeLinha ? LARGURA_DO_NUMERO_DA_LINHA : 0;
+    const exata = config.larguraExataDasColunas === true;
+    const definida = exata || efetivas.some((e) => e.origem !== "padr\xE3o" || e.min || e.max);
+    let modo = "auto";
+    const observacoes = efetivas.map(() => "");
+    if (definida) {
+      modo = exata ? "exato" : "fixo";
+      if (!exata) {
+        const util = Math.max(0, (typeof medirLarguraUtil === "function" ? Number(medirLarguraUtil()) : 0) || 0) - extra;
+        const soma = larguras.reduce((s, v) => s + v, 0);
+        const flexiveis = efetivas.map((e, i) => e.base === "padr\xE3o" && e.origem === "padr\xE3o" ? i : -1).filter((i) => i >= 0);
+        if (util > soma && flexiveis.length) {
+          const antes = larguras.slice();
+          repartirFolga(larguras, flexiveis, util - soma, efetivas.map((e) => e.max));
+          larguras = arredondar(larguras, flexiveis);
+          larguras.forEach((v, i) => {
+            if (v !== antes[i]) observacoes[i] = "recebeu folga do cont\xEAiner";
+          });
+        }
+      }
+    }
+    const larguraDaTabela = modo === "auto" ? null : larguras.reduce((s, v) => s + v, 0) + extra;
+    const linhas = colunasVisiveis.map((c, i) => ({
+      coluna: c.id,
+      rotulo: c.rotulo,
+      configurada: efetivas[i].configurada,
+      efetiva: larguras[i],
+      origem: efetivas[i].origem,
+      minimo: efetivas[i].min,
+      maximo: efetivas[i].max,
+      observacao: observacoes[i]
+    }));
+    return { modo, larguras, larguraDaTabela, linhas };
+  }
+  function escreverDebugDasLarguras(config, estado, plano, avisos = []) {
+    try {
+      if (!config || config.modoDebug !== true || typeof console === "undefined" || !console.log) return;
+      const resumo = { modo: plano.modo, larguraDaTabela: plano.larguraDaTabela, avisos };
+      const assinatura = JSON.stringify([plano.linhas, resumo]);
+      if (estado && estado.ultimoDebugDeLarguras === assinatura) return;
+      if (estado) estado.ultimoDebugDeLarguras = assinatura;
+      console.log("[tabela_completa] debug \u2014 larguras", plano.linhas, resumo);
+    } catch (_) {
+    }
+  }
+
   // src/charts/tabela_completa/render.js
   var CSS4 = `
 .tc-raiz{display:flex;flex-direction:column;width:100%;height:100%;overflow:hidden;}
@@ -5142,6 +5286,7 @@
 .tc-csv-botoes{display:flex;gap:8px;align-items:center;}
 .tc-csv-botoes button{padding:3px 10px;border-radius:4px;border:1px solid;background:transparent;cursor:pointer;font:inherit;}
 .tc-tabela{border-collapse:separate;border-spacing:0;table-layout:fixed;width:max-content;min-width:100%;}
+.tc-tabela.tc-exata{min-width:0;}
 .tc-tabela th,.tc-tabela td{padding:0 8px;overflow:hidden;text-align:left;vertical-align:middle;
   white-space:nowrap;text-overflow:ellipsis;}
 .tc-quebrar th,.tc-quebrar td{white-space:normal;word-break:break-word;}
@@ -5385,17 +5530,23 @@
     });
     const colunasVisiveis = colunas.filter((c) => c.visivel);
     const fixas = Math.max(0, Math.min(Number(config.colunasFixasAEsquerda) || 0, colunasVisiveis.length));
-    const deslocamentos = calcularDeslocamentos(colunasVisiveis, fixas, !!config.mostrarNumeroDaLinha);
+    const linhasDeCabecalho = (temPivo ? 2 : 1) + (config.mostrarFiltrosPorColuna ? 1 : 0) + (layout === "planilha" ? 1 : 0);
+    const alturaCabecalhoTotal = linhasDeCabecalho * visual.alturaCabecalho;
+    const plano = planoDeLarguras({ colunasVisiveis, config, estado, ctx, rolagem, itens, visual, alturaCabecalhoTotal });
+    const larguras = plano.larguras;
+    if (plano.larguraDaTabela !== null) tabela.style.width = `${plano.larguraDaTabela}px`;
+    if (plano.modo === "exato") tabela.classList.add("tc-exata");
+    escreverDebugDasLarguras(config, estado, plano, params.avisosDeLargura || []);
+    const deslocamentos = calcularDeslocamentos(colunasVisiveis, fixas, !!config.mostrarNumeroDaLinha, larguras);
     const colgroup = criarEl("colgroup", { pai: tabela });
     if (config.mostrarNumeroDaLinha) {
       const col = criarEl("col", { pai: colgroup });
-      col.style.width = "46px";
+      col.style.width = `${LARGURA_DO_NUMERO_DA_LINHA}px`;
     }
-    for (const coluna of colunasVisiveis) {
+    colunasVisiveis.forEach((coluna, i) => {
       const col = criarEl("col", { pai: colgroup });
-      const largura = estado.larguras[coluna.id] || coluna.largura;
-      col.style.width = `${largura}px`;
-    }
+      col.style.width = `${larguras[i]}px`;
+    });
     const thead = criarEl("thead", { pai: tabela });
     construirCabecalho({
       thead,
@@ -5410,7 +5561,8 @@
       ctx,
       aoOrdenar,
       aoRedimensionar,
-      aoFiltrarColuna
+      aoFiltrarColuna,
+      larguraPorId: new Map(colunasVisiveis.map((c, i) => [c.id, larguras[i]]))
     });
     const tbody = criarEl("tbody", { pai: tabela });
     const tfoot = config.mostrarTotais !== false ? criarEl("tfoot", { pai: tabela }) : null;
@@ -5429,8 +5581,6 @@
       });
     }
     desenharRodape();
-    const linhasDeCabecalho = (temPivo ? 2 : 1) + (config.mostrarFiltrosPorColuna ? 1 : 0) + (layout === "planilha" ? 1 : 0);
-    const alturaCabecalhoTotal = linhasDeCabecalho * visual.alturaCabecalho;
     const estadoDeDesenho = {
       rolagem,
       tbody,
@@ -5490,13 +5640,45 @@
     }
     return { rolagem, tabela, tbody, redesenharJanela: desenharJanela, atualizarDados };
   }
-  function calcularDeslocamentos(colunasVisiveis, fixas, temNumeroDeLinha) {
+  function planoDeLarguras({ colunasVisiveis, config, estado, ctx, rolagem, itens, visual, alturaCabecalhoTotal }) {
+    try {
+      return planejarLarguras({
+        colunasVisiveis,
+        config,
+        estado,
+        temNumeroDeLinha: !!config.mostrarNumeroDaLinha,
+        medirLarguraUtil: () => larguraUtil(rolagem, ctx, alturaCabecalhoTotal + (itens ? itens.length : 0) * visual.alturaLinha + visual.alturaLinha)
+      });
+    } catch (_) {
+      return { modo: "auto", larguras: colunasVisiveis.map((c) => c.largura), larguraDaTabela: null, linhas: [] };
+    }
+  }
+  function larguraUtil(rolagem, ctx, alturaDoConteudo) {
+    let largura = Number(rolagem && rolagem.clientWidth) || 0;
+    if (!largura) largura = Number(ctx && ctx.largura) || 0;
+    const alturaVisivel = Number(rolagem && rolagem.clientHeight) || 0;
+    if (alturaVisivel && alturaDoConteudo > alturaVisivel) largura -= larguraDaBarra(rolagem);
+    return Math.max(0, largura);
+  }
+  function larguraDaBarra(rolagem) {
+    try {
+      const prova = rolagem.ownerDocument.createElement("div");
+      prova.style.cssText = "position:absolute;top:0;left:0;width:100px;height:40px;overflow:scroll;visibility:hidden;";
+      rolagem.appendChild(prova);
+      const barra = (Number(prova.offsetWidth) || 0) - (Number(prova.clientWidth) || 0);
+      rolagem.removeChild(prova);
+      return barra > 0 && barra < 40 ? barra : 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+  function calcularDeslocamentos(colunasVisiveis, fixas, temNumeroDeLinha, larguras = null) {
     const saida = /* @__PURE__ */ new Map();
-    let acumulado = temNumeroDeLinha ? 46 : 0;
+    let acumulado = temNumeroDeLinha ? LARGURA_DO_NUMERO_DA_LINHA : 0;
     for (let i = 0; i < colunasVisiveis.length; i++) {
       if (i < fixas) {
         saida.set(colunasVisiveis[i].id, acumulado);
-        acumulado += colunasVisiveis[i].largura;
+        acumulado += larguras ? larguras[i] : colunasVisiveis[i].largura;
       }
     }
     saida.set("__numeroDeLinha__", 0);
@@ -5524,7 +5706,8 @@
     ctx,
     aoOrdenar,
     aoRedimensionar,
-    aoFiltrarColuna
+    aoFiltrarColuna,
+    larguraPorId
   }) {
     const planilha = layoutEscolhido(config) === "planilha";
     const dt = planilha ? visual.alturaCabecalho : 0;
@@ -5554,7 +5737,7 @@
       }
       colunasVisiveis.forEach((coluna, i) => {
         if (coluna.tipo !== "dimensao" && !coluna.soltaNoCabecalho) return;
-        const th = criarThDeColuna({ coluna, indice: i, topo: dt, visual, config, estado, deslocamentos, fixas, ctx, aoOrdenar, aoRedimensionar });
+        const th = criarThDeColuna({ coluna, indice: i, topo: dt, visual, config, estado, deslocamentos, fixas, ctx, aoOrdenar, aoRedimensionar, larguraPorId });
         th.rowSpan = 2;
         trGrupo.appendChild(th);
       });
@@ -5578,7 +5761,7 @@
       const coluna = colunasVisiveis[i];
       if (temPivo && (coluna.tipo === "dimensao" || coluna.soltaNoCabecalho)) continue;
       tr.appendChild(
-        criarThDeColuna({ coluna, indice: i, topo, visual, config, estado, deslocamentos, fixas, ctx, aoOrdenar, aoRedimensionar })
+        criarThDeColuna({ coluna, indice: i, topo, visual, config, estado, deslocamentos, fixas, ctx, aoOrdenar, aoRedimensionar, larguraPorId })
       );
     }
     if (!config.mostrarFiltrosPorColuna) return;
@@ -5608,7 +5791,7 @@
       ctx.eventos.on(campo, "click", (ev) => ev.stopPropagation());
     });
   }
-  function criarThDeColuna({ coluna, indice, topo, visual, config, estado, deslocamentos, fixas, ctx, aoOrdenar, aoRedimensionar }) {
+  function criarThDeColuna({ coluna, indice, topo, visual, config, estado, deslocamentos, fixas, ctx, aoOrdenar, aoRedimensionar, larguraPorId }) {
     const th = criarEl("th");
     aplicarEstiloDeCabecalho(th, visual, config, topo);
     th.style.textAlign = coluna.alinhamento;
@@ -5637,7 +5820,7 @@
       ctx.eventos.on(alca, "pointerdown", (ev) => {
         ev.stopPropagation();
         ev.preventDefault();
-        larguraInicial = estado.larguras[coluna.id] || coluna.largura;
+        larguraInicial = larguraPorId && larguraPorId.get(coluna.id) || coluna.largura;
         xInicial = ev.clientX;
         try {
           alca.setPointerCapture(ev.pointerId);
@@ -7005,6 +7188,14 @@
           step: 1,
           default: 1
         },
+        // v3.8: desligada = a tabela estica até o gráfico (como sempre);
+        // ligada = soma exata das larguras, alinhada à esquerda.
+        larguraExataDasColunas: {
+          type: "boolean",
+          label: "Usar largura exata das colunas",
+          section: "Formato",
+          default: false
+        },
         cabecalhoFixo: { type: "boolean", label: "Cabe\xE7alho fixo ao rolar", section: "Formato", default: true },
         rodapeFixo: { type: "boolean", label: "Totais fixos no rodap\xE9", section: "Formato", default: true },
         quebrarTexto: {
@@ -7136,6 +7327,13 @@
           section: "Intera\xE7\xE3o",
           default: true
         },
+        // v3.8: ligada, descarta as larguras arrastadas (voltam opção/padrão).
+        redefinirLarguras: {
+          type: "boolean",
+          label: "Limpar larguras arrastadas",
+          section: "Intera\xE7\xE3o",
+          default: false
+        },
         permitirDrill: { type: "boolean", label: "Drill ao clicar na c\xE9lula", section: "Intera\xE7\xE3o", default: true },
         permitirExportarCsv: { type: "boolean", label: "Bot\xE3o de exportar CSV", section: "Intera\xE7\xE3o", default: true },
         permitirCopiar: { type: "boolean", label: "Permitir copiar (Ctrl+C / menu)", section: "Intera\xE7\xE3o", default: true },
@@ -7242,7 +7440,7 @@
     const limite = Math.min(colunas.length, MAXIMO_DE_COLUNAS_CONFIGURAVEIS);
     for (let i = 0; i < limite; i++) {
       const coluna = colunas[i];
-      const chave = sanitizarChave(coluna.id);
+      const chave = coluna.chave || sanitizarChave(coluna.id);
       const secao = `Coluna: ${coluna.rotulo}`.slice(0, 48);
       saida[`col_${chave}_visivel`] = {
         type: "boolean",
@@ -7452,19 +7650,52 @@
   }
 
   // src/charts/tabela_completa/colunas.js
-  function opcaoDaColuna(config, idColuna, sufixo) {
-    return config[`col_${sanitizarChave(idColuna)}_${sufixo}`];
+  function mapaDeChaves(ids) {
+    const mapa = /* @__PURE__ */ new Map();
+    const usadas = /* @__PURE__ */ new Map();
+    const colisoes = [];
+    for (const id of ids) {
+      if (mapa.has(id)) continue;
+      const base = sanitizarChave(id);
+      let chave = base;
+      if (usadas.has(chave)) {
+        const resumo = resumoDoId(id);
+        let n = 1;
+        do {
+          const fim = n === 1 ? resumo : `${resumo}${n}`;
+          chave = `${base.slice(0, 40 - fim.length - 1)}_${fim}`;
+          n += 1;
+        } while (usadas.has(chave));
+        colisoes.push({ id, chaveAntiga: base, chave, com: usadas.get(base) });
+      }
+      usadas.set(chave, id);
+      mapa.set(id, chave);
+    }
+    return { mapa, colisoes };
   }
-  function criarFormatador(campo, config, idColuna) {
-    const formato = opcaoDaColuna(config, idColuna, "formato") || "auto";
-    const casas = Number(opcaoDaColuna(config, idColuna, "casasDecimais"));
+  function resumoDoId(id) {
+    let h = 5381;
+    const s = String(id);
+    for (let i = 0; i < s.length; i++) h = (h << 5) + h + s.charCodeAt(i) | 0;
+    return (h >>> 0).toString(36).padStart(6, "0").slice(-6);
+  }
+  function chaveDaColuna(idColuna, chaves) {
+    return chaves && chaves.get(idColuna) || sanitizarChave(idColuna);
+  }
+  function lerOpcaoDaColuna(config, idColuna, sufixo, chaves = null) {
+    return config[`col_${chaveDaColuna(idColuna, chaves)}_${sufixo}`];
+  }
+  function criarFormatador(campo, config, idColuna, chaves) {
+    const formato = lerOpcaoDaColuna(config, idColuna, "formato", chaves) || "auto";
+    const casas = Number(lerOpcaoDaColuna(config, idColuna, "casasDecimais", chaves));
     const casasSeguras = Number.isFinite(casas) ? casas : 2;
     if (formato === "auto") {
       return formatadorDeValueFormat(campo && campo.valueFormat, { casas: casasSeguras });
     }
     return criarFormatadorNumerico({ estilo: formato, casas: casasSeguras });
   }
-  function lerRegras(config, idColuna) {
+  function lerRegras(config, idColuna, chaves) {
+    const opcaoDaColuna = (c, id, sufixo) => lerOpcaoDaColuna(c, id, sufixo, chaves);
     const regras = [];
     for (let r = 1; r <= REGRAS_POR_COLUNA; r++) {
       const condicao = opcaoDaColuna(config, idColuna, `regra${r}`);
@@ -7483,6 +7714,12 @@
     return regras;
   }
   function construirColunas(modelo, config) {
+    const primeira = construirColunasComChaves(modelo, config, null);
+    const { mapa, colisoes } = mapaDeChaves(primeira.colunas.map((c) => c.id));
+    if (!colisoes.length) return Object.assign(primeira, { colisoesDeChaves: [] });
+    return Object.assign(construirColunasComChaves(modelo, config, mapa), { colisoesDeChaves: colisoes });
+  }
+  function construirColunasComChaves(modelo, config, chaves) {
     const colunas = [];
     const larguraPadrao = Number(config.larguraPadraoDaColuna) || 130;
     const larguraDimensao = Number(config.larguraDasDimensoes) || 180;
@@ -7497,7 +7734,8 @@
         larguraPadrao: larguraDimensao,
         alinhamentoPadrao: "left",
         config,
-        modelo
+        modelo,
+        chaves
       }));
     }
     const calculadas = colunasCalculadas(modelo, config, { larguraPadrao });
@@ -7522,7 +7760,8 @@
             larguraPadrao,
             alinhamentoPadrao: "right",
             config,
-            modelo
+            modelo,
+            chaves
           });
           colunas.push(coluna);
           colunasDoGrupo.push(coluna);
@@ -7546,7 +7785,8 @@
             larguraPadrao,
             alinhamentoPadrao: "right",
             config,
-            modelo
+            modelo,
+            chaves
           });
           colunas.push(coluna);
           colunasDoGrupo.push(coluna);
@@ -7570,7 +7810,8 @@
           larguraPadrao,
           alinhamentoPadrao: "right",
           config,
-          modelo
+          modelo,
+          chaves
         }));
       }
     }
@@ -7578,14 +7819,17 @@
     const colunasVisiveis = colunas.filter((c) => c.visivel);
     return { colunas, colunasVisiveis, temPivo: modelo.temPivo, gruposDePivo, errosDeFormula: calculadas.erros };
   }
-  function montarColuna({ id, tipo, campo, pivo, rotuloPadrao, larguraPadrao, alinhamentoPadrao, config, modelo }) {
+  function montarColuna({ id, tipo, campo, pivo, rotuloPadrao, larguraPadrao, alinhamentoPadrao, config, modelo, chaves = null }) {
     const ehMedida = tipo !== "dimensao";
+    const opcaoDaColuna = (c, idColuna, sufixo) => lerOpcaoDaColuna(c, idColuna, sufixo, chaves);
     const rotuloCustomizado = (opcaoDaColuna(config, id, "rotulo") || "").trim();
     const larguraCustomizada = Number(opcaoDaColuna(config, id, "largura"));
     const alinhamento = opcaoDaColuna(config, id, "alinhamento") || "auto";
     const visivelOpcao = opcaoDaColuna(config, id, "visivel");
     return {
       id,
+      // Chave das opções desta coluna (`col_<chave>_…`), única (v3.8).
+      chave: chaveDaColuna(id, chaves),
       tipo,
       ehMedida,
       campo,
@@ -7594,6 +7838,10 @@
       rotulo: rotuloCustomizado || rotuloPadrao,
       rotuloOriginal: rotuloPadrao,
       largura: Number.isFinite(larguraCustomizada) && larguraCustomizada > 0 ? larguraCustomizada : larguraPadrao,
+      // v3.8: o valor da opção (0 = sem opção) e o padrão, para a largura
+      // efetiva (larguras.js) saber a origem e invalidar arrastes antigos.
+      larguraDaOpcao: Number.isFinite(larguraCustomizada) && larguraCustomizada > 0 ? larguraCustomizada : 0,
+      larguraPadrao,
       alinhamento: alinhamento === "auto" ? alinhamentoPadrao : alinhamento,
       visivel: visivelOpcao === void 0 ? true : !!visivelOpcao,
       tipoDeCelula: opcaoDaColuna(config, id, "tipoDeCelula") || "auto",
@@ -7605,11 +7853,11 @@
       escalaDeCor: !!opcaoDaColuna(config, id, "escalaDeCor"),
       escalaCorMin: opcaoDaColuna(config, id, "escalaCorMin") || "#FFFFFF",
       escalaCorMax: opcaoDaColuna(config, id, "escalaCorMax") || "#60A5FA",
-      regras: lerRegras(config, id),
+      regras: lerRegras(config, id, chaves),
       // HTML do LookML (v3.6): da coluna OU global. Só liga de verdade se a
       // célula trouxer `html` (ver html.js).
       usarHtml: opcaoDaColuna(config, id, "usarHtml") === true || config.usarHtmlDoLookerTab === true,
-      formatar: ehMedida ? criarFormatador(campo, config, id) : null,
+      formatar: ehMedida ? criarFormatador(campo, config, id, chaves) : null,
       /** Lê o valor numérico desta coluna numa linha. */
       valorNumerico(linha) {
         if (tipo === "totalDeLinha") {
@@ -7647,7 +7895,7 @@
     return colunas.filter((c) => c.ehMedida).map((c) => ({ id: c.id, rotulo: c.rotulo }));
   }
   function resumoDeColunas(colunas) {
-    return colunas.map((c) => ({ id: c.id, rotulo: c.rotuloOriginal, ehMedida: c.ehMedida }));
+    return colunas.map((c) => ({ id: c.id, chave: c.chave || sanitizarChave(c.id), rotulo: c.rotuloOriginal, ehMedida: c.ehMedida }));
   }
 
   // src/core/html-seguro.js
@@ -8646,7 +8894,7 @@
         ctx.mostrarVazio();
         return;
       }
-      const { colunas, colunasVisiveis, temPivo, gruposDePivo, errosDeFormula } = construirColunas(modelo, config);
+      const { colunas, colunasVisiveis, temPivo, gruposDePivo, errosDeFormula, colisoesDeChaves } = construirColunas(modelo, config);
       for (const erro of errosDeFormula || []) ctx.avisar(erro);
       if (!colunasVisiveis.length) {
         ctx.mostrarVazio("Todas as colunas est\xE3o ocultas. Reative pelo menos uma no painel.");
@@ -8661,6 +8909,16 @@
         ctx.avisar("O Looker n\xE3o enviou os totais; a linha de totais \xE9 calculada pela visualiza\xE7\xE3o.");
       }
       prepararEstado(estado, config, colunas);
+      prepararArrastes(estado, colunas, config);
+      const avisosDeLargura = [];
+      for (const c of colisoesDeChaves || []) {
+        avisosDeLargura.push(`chave "${c.chaveAntiga}" j\xE1 usada por ${c.com}: ${c.id} usa "col_${c.chave}_\u2026"`);
+      }
+      if (colunas.length > MAXIMO_DE_COLUNAS_CONFIGURAVEIS) {
+        avisosDeLargura.push(
+          `colunas sem op\xE7\xE3o pr\xF3pria (limite de ${MAXIMO_DE_COLUNAS_CONFIGURAVEIS}): ${colunas.slice(MAXIMO_DE_COLUNAS_CONFIGURAVEIS).map((c) => c.id).join(", ")}`
+        );
+      }
       const htmlDaTabela = prepararHtmlDaTabela({ ctx, config, modelo, colunasVisiveis, layout: layoutEscolhido(config) });
       const visual = resolverVisual(config, tema);
       ctx.visualDaTabela = visual;
@@ -8674,7 +8932,15 @@
       }
       let indicesVisiveis = calcularIndices();
       let itens = montarItens({ indices: indicesVisiveis, colunas, config, modelo, estado });
-      htmlDaTabela.ajustarVisual(visual, itens, estado.larguras);
+      const larguraParaOHtml = {};
+      for (const c of colunasVisiveis) {
+        try {
+          larguraParaOHtml[c.id] = larguraEfetiva(c, config, estado).px;
+        } catch (_) {
+          larguraParaOHtml[c.id] = c.largura;
+        }
+      }
+      htmlDaTabela.ajustarVisual(visual, itens, larguraParaOHtml);
       const diagnosticoDoHtml = dadosDoDiagnostico({ ctx, config, modelo, colunasVisiveis });
       const estatisticas = () => prepararRegras(colunas, indicesVisiveis, modelo, TIPOS_QUE_PRECISAM_DA_COLUNA);
       const comparacao = config.animarMudancaDeValor !== false && !ctx.primeiraRenderizacao ? { anteriores: estado.valoresAnteriores || null, novos: /* @__PURE__ */ new Map() } : { anteriores: null, novos: /* @__PURE__ */ new Map() };
@@ -8718,6 +8984,7 @@
           pintarCelula,
           // Layouts alternativos (v3.7): quais colunas desenham HTML.
           colunasComHtml: htmlDaTabela.ativo ? htmlDaTabela.colunas : null,
+          avisosDeLargura,
           aoOrdenar(colunaId, acumular) {
             const atual = estado.ordenacao.find((o) => o.colunaId === colunaId);
             if (!acumular) {
@@ -8751,9 +9018,8 @@
             desenhar();
           },
           aoRedimensionar(colunaId, largura) {
-            estado.larguras[colunaId] = largura;
             const coluna = colunas.find((c) => c.id === colunaId);
-            if (coluna) coluna.largura = largura;
+            if (coluna) guardarArraste(estado, coluna, largura);
             desenhar();
           },
           aoExportar() {

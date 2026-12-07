@@ -15,15 +15,62 @@ import { formatadorDeValueFormat, criarFormatadorNumerico } from '../../core/for
 import { REGRAS_POR_COLUNA } from './opcoes.js';
 import { colunasCalculadas } from './calculadas.js';
 
-/** Lê uma opção por coluna, já com o prefixo certo. */
-function opcaoDaColuna(config, idColuna, sufixo) {
-  return config[`col_${sanitizarChave(idColuna)}_${sufixo}`];
+/**
+ * Chaves das opções por coluna (v3.8, hipótese c). `sanitizarChave` corta
+ * em 40 caracteres: com pivô e nomes de campo longos, várias colunas caíam
+ * na MESMA chave e a opção de uma valia para as outras. A primeira coluna
+ * de cada chave a mantém (configs salvas continuam valendo); as seguintes
+ * ganham um sufixo estável (resumo do id). Sem colisão, tudo como antes.
+ *
+ * @param {string[]} ids na ordem das colunas
+ * @returns {{mapa: Map<string,string>, colisoes: Array<{id:string, chaveAntiga:string, chave:string}>}}
+ */
+export function mapaDeChaves(ids) {
+  const mapa = new Map();
+  const usadas = new Map();
+  const colisoes = [];
+  for (const id of ids) {
+    if (mapa.has(id)) continue;
+    const base = sanitizarChave(id);
+    let chave = base;
+    if (usadas.has(chave)) {
+      const resumo = resumoDoId(id);
+      let n = 1;
+      do {
+        const fim = n === 1 ? resumo : `${resumo}${n}`;
+        chave = `${base.slice(0, 40 - fim.length - 1)}_${fim}`;
+        n += 1;
+      } while (usadas.has(chave));
+      colisoes.push({ id, chaveAntiga: base, chave, com: usadas.get(base) });
+    }
+    usadas.set(chave, id);
+    mapa.set(id, chave);
+  }
+  return { mapa, colisoes };
+}
+
+/** Resumo curto e estável de um id (djb2 em base 36, 6 caracteres). */
+function resumoDoId(id) {
+  let h = 5381;
+  const s = String(id);
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36).padStart(6, '0').slice(-6);
+}
+
+/** Chave da coluna: a do mapa (se houve colisão) ou a de sempre. */
+function chaveDaColuna(idColuna, chaves) {
+  return (chaves && chaves.get(idColuna)) || sanitizarChave(idColuna);
+}
+
+/** Lê uma opção por coluna, já com o prefixo certo (e a chave única). */
+function lerOpcaoDaColuna(config, idColuna, sufixo, chaves = null) {
+  return config[`col_${chaveDaColuna(idColuna, chaves)}_${sufixo}`];
 }
 
 /** Monta o formatador de uma coluna de medida. */
-function criarFormatador(campo, config, idColuna) {
-  const formato = opcaoDaColuna(config, idColuna, 'formato') || 'auto';
-  const casas = Number(opcaoDaColuna(config, idColuna, 'casasDecimais'));
+function criarFormatador(campo, config, idColuna, chaves) {
+  const formato = lerOpcaoDaColuna(config, idColuna, 'formato', chaves) || 'auto';
+  const casas = Number(lerOpcaoDaColuna(config, idColuna, 'casasDecimais', chaves));
   const casasSeguras = Number.isFinite(casas) ? casas : 2;
 
   if (formato === 'auto') {
@@ -34,7 +81,8 @@ function criarFormatador(campo, config, idColuna) {
 }
 
 /** Lê as regras de formatação condicional configuradas para a coluna. */
-function lerRegras(config, idColuna) {
+function lerRegras(config, idColuna, chaves) {
+  const opcaoDaColuna = (c, id, sufixo) => lerOpcaoDaColuna(c, id, sufixo, chaves);
   const regras = [];
   for (let r = 1; r <= REGRAS_POR_COLUNA; r++) {
     const condicao = opcaoDaColuna(config, idColuna, `regra${r}`);
@@ -61,6 +109,14 @@ function lerRegras(config, idColuna) {
  * @returns {{colunas:Array, colunasVisiveis:Array, temPivo:boolean, gruposDePivo:Array}}
  */
 export function construirColunas(modelo, config) {
+  const primeira = construirColunasComChaves(modelo, config, null);
+  const { mapa, colisoes } = mapaDeChaves(primeira.colunas.map((c) => c.id));
+  if (!colisoes.length) return Object.assign(primeira, { colisoesDeChaves: [] });
+  // Houve colisão: monta de novo, cada coluna lendo a SUA chave.
+  return Object.assign(construirColunasComChaves(modelo, config, mapa), { colisoesDeChaves: colisoes });
+}
+
+function construirColunasComChaves(modelo, config, chaves) {
   const colunas = [];
   const larguraPadrao = Number(config.larguraPadraoDaColuna) || 130;
   const larguraDimensao = Number(config.larguraDasDimensoes) || 180;
@@ -78,6 +134,7 @@ export function construirColunas(modelo, config) {
       alinhamentoPadrao: 'left',
       config,
       modelo,
+      chaves,
     }));
   }
 
@@ -111,6 +168,7 @@ export function construirColunas(modelo, config) {
           alinhamentoPadrao: 'right',
           config,
           modelo,
+          chaves,
         });
         colunas.push(coluna);
         colunasDoGrupo.push(coluna);
@@ -137,6 +195,7 @@ export function construirColunas(modelo, config) {
           alinhamentoPadrao: 'right',
           config,
           modelo,
+          chaves,
         });
         colunas.push(coluna);
         colunasDoGrupo.push(coluna);
@@ -161,6 +220,7 @@ export function construirColunas(modelo, config) {
         alinhamentoPadrao: 'right',
         config,
         modelo,
+        chaves,
       }));
     }
   }
@@ -172,8 +232,9 @@ export function construirColunas(modelo, config) {
   return { colunas, colunasVisiveis, temPivo: modelo.temPivo, gruposDePivo, errosDeFormula: calculadas.erros };
 }
 
-function montarColuna({ id, tipo, campo, pivo, rotuloPadrao, larguraPadrao, alinhamentoPadrao, config, modelo }) {
+function montarColuna({ id, tipo, campo, pivo, rotuloPadrao, larguraPadrao, alinhamentoPadrao, config, modelo, chaves = null }) {
   const ehMedida = tipo !== 'dimensao';
+  const opcaoDaColuna = (c, idColuna, sufixo) => lerOpcaoDaColuna(c, idColuna, sufixo, chaves);
   const rotuloCustomizado = (opcaoDaColuna(config, id, 'rotulo') || '').trim();
   const larguraCustomizada = Number(opcaoDaColuna(config, id, 'largura'));
   const alinhamento = opcaoDaColuna(config, id, 'alinhamento') || 'auto';
@@ -181,6 +242,8 @@ function montarColuna({ id, tipo, campo, pivo, rotuloPadrao, larguraPadrao, alin
 
   return {
     id,
+    // Chave das opções desta coluna (`col_<chave>_…`), única (v3.8).
+    chave: chaveDaColuna(id, chaves),
     tipo,
     ehMedida,
     campo,
@@ -189,6 +252,10 @@ function montarColuna({ id, tipo, campo, pivo, rotuloPadrao, larguraPadrao, alin
     rotulo: rotuloCustomizado || rotuloPadrao,
     rotuloOriginal: rotuloPadrao,
     largura: Number.isFinite(larguraCustomizada) && larguraCustomizada > 0 ? larguraCustomizada : larguraPadrao,
+    // v3.8: o valor da opção (0 = sem opção) e o padrão, para a largura
+    // efetiva (larguras.js) saber a origem e invalidar arrastes antigos.
+    larguraDaOpcao: Number.isFinite(larguraCustomizada) && larguraCustomizada > 0 ? larguraCustomizada : 0,
+    larguraPadrao,
     alinhamento: alinhamento === 'auto' ? alinhamentoPadrao : alinhamento,
     visivel: visivelOpcao === undefined ? true : !!visivelOpcao,
     tipoDeCelula: opcaoDaColuna(config, id, 'tipoDeCelula') || 'auto',
@@ -200,11 +267,11 @@ function montarColuna({ id, tipo, campo, pivo, rotuloPadrao, larguraPadrao, alin
     escalaDeCor: !!opcaoDaColuna(config, id, 'escalaDeCor'),
     escalaCorMin: opcaoDaColuna(config, id, 'escalaCorMin') || '#FFFFFF',
     escalaCorMax: opcaoDaColuna(config, id, 'escalaCorMax') || '#60A5FA',
-    regras: lerRegras(config, id),
+    regras: lerRegras(config, id, chaves),
     // HTML do LookML (v3.6): da coluna OU global. Só liga de verdade se a
     // célula trouxer `html` (ver html.js).
     usarHtml: opcaoDaColuna(config, id, 'usarHtml') === true || config.usarHtmlDoLookerTab === true,
-    formatar: ehMedida ? criarFormatador(campo, config, id) : null,
+    formatar: ehMedida ? criarFormatador(campo, config, id, chaves) : null,
 
     /** Lê o valor numérico desta coluna numa linha. */
     valorNumerico(linha) {
@@ -251,5 +318,5 @@ export function colunasNumericasParaOpcoes(colunas) {
 
 /** Resumo leve das colunas, usado para gerar as opções dinâmicas. */
 export function resumoDeColunas(colunas) {
-  return colunas.map((c) => ({ id: c.id, rotulo: c.rotuloOriginal, ehMedida: c.ehMedida }));
+  return colunas.map((c) => ({ id: c.id, chave: c.chave || sanitizarChave(c.id), rotulo: c.rotuloOriginal, ehMedida: c.ehMedida }));
 }
