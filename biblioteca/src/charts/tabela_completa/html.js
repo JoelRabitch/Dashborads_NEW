@@ -24,9 +24,18 @@ export const TETO_DA_ALTURA = 240;
 /** Altura quando não dá para medir (tile oculto, sem layout): px. */
 export const ALTURA_SEM_MEDIDA = 110;
 /** Quantas linhas de dados (do topo) entram na medição. */
-const LINHAS_MEDIDAS = 8;
+const LINHAS_MEDIDAS = 4;
 /** Padding vertical do conteúdo HTML na célula (px, cada lado). */
 const RESPIRO = 3;
+/** Máximo de células sanitizadas guardadas no cache (as mais antigas saem). */
+export const LIMITE_DO_CACHE = 1500;
+
+/** Resumo (hash djb2 + tamanho) do HTML, para a chave do cache. */
+function resumoDoHtml(html) {
+  let h = 5381;
+  for (let i = 0; i < html.length; i++) h = ((h << 5) + h + html.charCodeAt(i)) | 0;
+  return `${(h >>> 0).toString(36)}.${html.length}`;
+}
 
 /** `celula.html` não vazio, ou ''. */
 export function htmlDaCelula(celula) {
@@ -90,9 +99,27 @@ export function prepararHtmlDaTabela({ ctx, config, modelo, colunasVisiveis }) {
       }
     }
 
-    /** Sanitiza o HTML da célula dentro de `div`; false se não sobrou nada. */
-    function colar(div, html) {
-      return inserirHtmlSeguro(div, html, opcoesDoHtml);
+    // Cache desta atualização: (coluna, linha, hash do html) → nós já
+    // sanitizados. Só células desenhadas (janela visível + margem) ou
+    // medidas entram; ao mudar os dados, o render cria outro e este some.
+    const cache = new Map();
+
+    /**
+     * Põe em `div` o HTML sanitizado da célula; false se não sobrou nada.
+     * Do cache, só clona (sem sanitizar de novo).
+     */
+    function colar(div, coluna, indiceDaLinha, html) {
+      const chave = `${coluna.id}|${indiceDaLinha}|${resumoDoHtml(html)}`;
+      let entrada = cache.get(chave);
+      if (!entrada) {
+        const molde = div.ownerDocument.createElement('div');
+        entrada = inserirHtmlSeguro(molde, html, opcoesDoHtml) ? molde : null;
+        if (cache.size >= LIMITE_DO_CACHE) cache.delete(cache.keys().next().value);
+        cache.set(chave, entrada);
+      }
+      if (!entrada) return false;
+      for (const no of Array.from(entrada.childNodes)) div.appendChild(no.cloneNode(true));
+      return true;
     }
 
     /**
@@ -123,11 +150,14 @@ export function prepararHtmlDaTabela({ ctx, config, modelo, colunasVisiveis }) {
             estilizar(div, null);
             const largura = (larguras && larguras[coluna.id]) || coluna.largura || 130;
             div.style.width = `${Math.max(20, largura - 16)}px`;
-            if (!colar(div, html)) continue;
+            if (!colar(div, coluna, item.indice, html)) continue;
             caixa.appendChild(div);
-            const h = Number(div.scrollHeight) || 0;
-            if (h > maior) maior = h;
           }
+        }
+        // Lê depois de inserir tudo: UM layout, não um por célula.
+        for (const div of Array.from(caixa.children)) {
+          const h = Number(div.scrollHeight) || 0;
+          if (h > maior) maior = h;
         }
       } finally {
         if (caixa.parentNode) caixa.parentNode.removeChild(caixa);
@@ -148,15 +178,16 @@ export function prepararHtmlDaTabela({ ctx, config, modelo, colunasVisiveis }) {
           Number.isFinite(fixa) && fixa > 0 ? Math.round(Math.min(2000, Math.max(16, fixa))) : medir(visual, itens, larguras);
         visual.alturaDoRodape = visual.alturaLinha;
         visual.alturaLinha = altura;
-        // Janela da virtualização: ~10 linhas "normais" de margem, em px.
-        visual.margemDeLinhas = Math.max(3, Math.ceil(320 / altura));
+        // Margem da janela da virtualização em px (~120), não em linhas: com
+        // linhas altas, 10 de margem seriam 10 cards a mais sanitizados.
+        visual.margemDeLinhas = Math.max(1, Math.ceil(120 / altura));
         alturaDoConteudo = Math.max(8, altura - (visual.bordasHorizontais ? 1 : 0));
       } catch (_) {
         /* fica a altura de sempre */
       }
     }
 
-    function pintar({ td, coluna, linha }) {
+    function pintar({ td, coluna, linha, indiceDaLinha }) {
       try {
         if (!colunas.has(coluna.id)) return false;
         const html = htmlDaCelula(coluna.celula(linha));
@@ -164,7 +195,7 @@ export function prepararHtmlDaTabela({ ctx, config, modelo, colunasVisiveis }) {
         const div = td.ownerDocument.createElement('div');
         div.className = `tc-html${rolar ? ' tc-html-rolar' : ''}`;
         estilizar(div, alturaDoConteudo);
-        if (!colar(div, html)) return false;
+        if (!colar(div, coluna, indiceDaLinha, html)) return false;
         while (td.firstChild) td.removeChild(td.firstChild);
         td.appendChild(div);
         td.classList.add('tc-com-html');

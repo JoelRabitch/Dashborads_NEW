@@ -458,3 +458,80 @@ test('B4 — pivô com a opção da coluna (id com a chave do pivô)', async () 
   assert.ok(tds[1].querySelector('.tc-html'));
 });
 
+/* ---------------------------------- B5 ---------------------------------- */
+
+test('B5 — só as linhas visíveis (+ buffer) são sanitizadas', async () => {
+  const r = await rodar(consultaDeCards({ linhas: 2000, cards: 2 }), (c) => Object.assign(LIGAR(c), { alturaDaLinhaComHtml: 110 }));
+  const n = r.palco.querySelectorAll('.tc-html').length;
+  assert.ok(n > 0 && n <= 2 * 20, `células HTML no DOM: ${n}`);
+});
+
+/** Conta as leituras de HTML (DOMParser.parseFromString) feitas pelo bundle. */
+function contarLeituras(window) {
+  const original = window.DOMParser.prototype.parseFromString;
+  const contagem = { n: 0 };
+  window.DOMParser.prototype.parseFromString = function (...args) {
+    contagem.n += 1;
+    return original.apply(this, args);
+  };
+  return contagem;
+}
+
+test('B5 — 5.000 linhas × 8 colunas: cada atualização sanitiza só a janela (+ amostra da medição)', async () => {
+  let contagem;
+  const f = consultaDeCards({ linhas: 5000, cards: 8 });
+  const r = await rodar(f, LIGAR, {
+    antes: (w) => { contagem = contarLeituras(w); },
+    agir: async (palco, amb, { inst, config }) => {
+      const desenhadas = linhasDeDados(palco).length;
+      const primeira = contagem.n;
+      // Nova atualização (mesmos dados): o cache é descartado e refeito.
+      contagem.n = 0;
+      inst.updateAsync(f.data, palco, config, f.queryResponse, {}, () => {});
+      return { desenhadas, primeira, segunda: contagem.n, html: palco.querySelectorAll('.tc-html').length };
+    },
+  });
+  assert.equal(r.erros.length, 0);
+  assert.ok(r.extra.desenhadas > 0 && r.extra.desenhadas <= 12, `linhas desenhadas: ${r.extra.desenhadas}`);
+  // Desenho (janela) + medição (4 primeiras linhas, as mesmas da janela no topo).
+  const teto = (r.extra.desenhadas + 4) * 8;
+  assert.ok(r.extra.primeira <= teto, `leituras na 1ª atualização: ${r.extra.primeira} (teto ${teto})`);
+  assert.ok(r.extra.segunda > 0 && r.extra.segunda <= teto, `leituras na 2ª atualização: ${r.extra.segunda}`);
+  assert.equal(r.extra.html, r.extra.desenhadas * 8);
+});
+
+test('B5 — cache: rolar de volta não sanitiza de novo; rolar rápido só lê as linhas novas', async () => {
+  let contagem;
+  const r = await rodar(consultaDeCards({ linhas: 5000, cards: 4 }), LIGAR, {
+    antes: (w) => { contagem = contarLeituras(w); },
+    agir: (palco, amb) => {
+      const rolagem = palco.querySelector('.tc-rolagem');
+      const ir = (y) => {
+        contagem.n = 0;
+        rolagem.scrollTop = y;
+        rolagem.dispatchEvent(new amb.window.Event('scroll'));
+        return { leituras: contagem.n, linhas: linhasDeDados(palco).length };
+      };
+      const saltos = [];
+      for (const y of [20000, 20120, 90000, 300000, 545000]) saltos.push(ir(y));
+      const volta = ir(20000);
+      return { saltos, volta };
+    },
+  });
+  for (const s of r.extra.saltos) {
+    assert.ok(s.linhas > 0, 'tabela em branco ao rolar');
+    assert.ok(s.leituras <= s.linhas * 4, `leituras ${s.leituras} para ${s.linhas} linhas`);
+  }
+  assert.equal(r.extra.volta.leituras, 0, 'linhas já vistas saem do cache');
+  assert.ok(r.extra.volta.linhas > 0);
+});
+
+test('B5 — altura fixa não mede nada fora da tela', async () => {
+  let contagem;
+  const r = await rodar(consultaDeCards({ linhas: 200, cards: 8 }), (c) => Object.assign(LIGAR(c), { alturaDaLinhaComHtml: 110 }), {
+    antes: (w) => { contagem = contarLeituras(w); },
+    agir: (palco) => ({ leituras: contagem.n, linhas: linhasDeDados(palco).length }),
+  });
+  assert.equal(r.extra.leituras, r.extra.linhas * 8, 'só as células desenhadas');
+});
+

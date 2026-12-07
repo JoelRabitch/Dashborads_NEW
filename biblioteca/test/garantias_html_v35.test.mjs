@@ -27,8 +27,11 @@ const DIST = join(RAIZ, 'dist');
 const TAG = 'v3.4';
 const ID = 'cartao_multivalor';
 const CHAVES_NOVAS = ['imagensExternas', 'diagnosticoDoHtmlMV'];
-/** Únicos bundles que importam src/core/html-seguro.js. */
-const USAM_HTML_SEGURO = new Set([ID]);
+/**
+ * Únicos bundles que importam src/core/html-seguro.js. A tabela_completa
+ * passou a usá-lo na v3.6 (HTML do LookML nas células).
+ */
+const USAM_HTML_SEGURO = new Set([ID, 'tabela_completa']);
 
 const lf = (t) => String(t).replace(/\r\n/g, '\n');
 const bundleNovo = (id) => readFileSync(join(DIST, `${id}.js`), 'utf8');

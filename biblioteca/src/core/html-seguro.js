@@ -188,7 +188,12 @@ const SELETOR_SIMPLES = /^(?:[a-z][a-z0-9]*)?(?:\.[a-z_-][\w-]*)*$/i;
  */
 function regrasDosEstilos(doc, relatorio) {
   const saida = [];
-  for (const bloco of Array.from(doc.querySelectorAll('style'))) {
+  // getElementsByTagName (e não querySelectorAll): sem <style>, nenhum motor
+  // de seletores é criado para o documento do DOMParser (v3.6, desempenho
+  // da tabela com muitas células em HTML).
+  const blocos = typeof doc.getElementsByTagName === 'function' ? doc.getElementsByTagName('style') : doc.querySelectorAll('style');
+  if (!blocos.length) return saida;
+  for (const bloco of Array.from(blocos)) {
     const css = String(bloco.textContent || '').replace(/\/\*[\s\S]*?\*\//g, '');
     let i = 0;
     while (i < css.length) {

@@ -7775,7 +7775,9 @@
   var SELETOR_SIMPLES = /^(?:[a-z][a-z0-9]*)?(?:\.[a-z_-][\w-]*)*$/i;
   function regrasDosEstilos(doc, relatorio) {
     const saida = [];
-    for (const bloco of Array.from(doc.querySelectorAll("style"))) {
+    const blocos = typeof doc.getElementsByTagName === "function" ? doc.getElementsByTagName("style") : doc.querySelectorAll("style");
+    if (!blocos.length) return saida;
+    for (const bloco of Array.from(blocos)) {
       const css = String(bloco.textContent || "").replace(/\/\*[\s\S]*?\*\//g, "");
       let i = 0;
       while (i < css.length) {
@@ -7908,8 +7910,14 @@
   var ALINHAMENTO = { esquerda: "left", centro: "center", direita: "right" };
   var TETO_DA_ALTURA = 240;
   var ALTURA_SEM_MEDIDA = 110;
-  var LINHAS_MEDIDAS = 8;
+  var LINHAS_MEDIDAS = 4;
   var RESPIRO = 3;
+  var LIMITE_DO_CACHE = 1500;
+  function resumoDoHtml(html) {
+    let h = 5381;
+    for (let i = 0; i < html.length; i++) h = (h << 5) + h + html.charCodeAt(i) | 0;
+    return `${(h >>> 0).toString(36)}.${html.length}`;
+  }
   function htmlDaCelula(celula) {
     return celula && typeof celula.html === "string" && celula.html.trim() ? celula.html : "";
   }
@@ -7932,8 +7940,18 @@
           st.maxHeight = `${limite}px`;
           st.overflow = rolar ? "auto" : "hidden";
         }
-      }, colar = function(div, html) {
-        return inserirHtmlSeguro(div, html, opcoesDoHtml);
+      }, colar = function(div, coluna, indiceDaLinha, html) {
+        const chave = `${coluna.id}|${indiceDaLinha}|${resumoDoHtml(html)}`;
+        let entrada = cache.get(chave);
+        if (!entrada) {
+          const molde = div.ownerDocument.createElement("div");
+          entrada = inserirHtmlSeguro(molde, html, opcoesDoHtml) ? molde : null;
+          if (cache.size >= LIMITE_DO_CACHE) cache.delete(cache.keys().next().value);
+          cache.set(chave, entrada);
+        }
+        if (!entrada) return false;
+        for (const no of Array.from(entrada.childNodes)) div.appendChild(no.cloneNode(true));
+        return true;
       }, medir2 = function(visual, itens, larguras) {
         const doc = ctx.raiz.ownerDocument;
         const caixa = doc.createElement("div");
@@ -7958,11 +7976,13 @@
               estilizar(div, null);
               const largura = larguras && larguras[coluna.id] || coluna.largura || 130;
               div.style.width = `${Math.max(20, largura - 16)}px`;
-              if (!colar(div, html)) continue;
+              if (!colar(div, coluna, item.indice, html)) continue;
               caixa.appendChild(div);
-              const h = Number(div.scrollHeight) || 0;
-              if (h > maior) maior = h;
             }
+          }
+          for (const div of Array.from(caixa.children)) {
+            const h = Number(div.scrollHeight) || 0;
+            if (h > maior) maior = h;
           }
         } finally {
           if (caixa.parentNode) caixa.parentNode.removeChild(caixa);
@@ -7975,11 +7995,11 @@
           const altura = Number.isFinite(fixa) && fixa > 0 ? Math.round(Math.min(2e3, Math.max(16, fixa))) : medir2(visual, itens, larguras);
           visual.alturaDoRodape = visual.alturaLinha;
           visual.alturaLinha = altura;
-          visual.margemDeLinhas = Math.max(3, Math.ceil(320 / altura));
+          visual.margemDeLinhas = Math.max(1, Math.ceil(120 / altura));
           alturaDoConteudo = Math.max(8, altura - (visual.bordasHorizontais ? 1 : 0));
         } catch (_) {
         }
-      }, pintar = function({ td, coluna, linha }) {
+      }, pintar = function({ td, coluna, linha, indiceDaLinha }) {
         try {
           if (!colunas.has(coluna.id)) return false;
           const html = htmlDaCelula(coluna.celula(linha));
@@ -7987,7 +8007,7 @@
           const div = td.ownerDocument.createElement("div");
           div.className = `tc-html${rolar ? " tc-html-rolar" : ""}`;
           estilizar(div, alturaDoConteudo);
-          if (!colar(div, html)) return false;
+          if (!colar(div, coluna, indiceDaLinha, html)) return false;
           while (td.firstChild) td.removeChild(td.firstChild);
           td.appendChild(div);
           td.classList.add("tc-com-html");
@@ -8021,6 +8041,7 @@
       const alinhamento = ALINHAMENTO[config.alinhamentoDoHtmlTab] || "left";
       const rolar = config.corteDoHtml === "rolar";
       let alturaDoConteudo = null;
+      const cache = /* @__PURE__ */ new Map();
       return { ativo: true, colunas, pintar, ajustarVisual };
     } catch (_) {
       return inativo;

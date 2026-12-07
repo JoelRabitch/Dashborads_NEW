@@ -4282,7 +4282,9 @@
   var SELETOR_SIMPLES = /^(?:[a-z][a-z0-9]*)?(?:\.[a-z_-][\w-]*)*$/i;
   function regrasDosEstilos(doc, relatorio) {
     const saida = [];
-    for (const bloco of Array.from(doc.querySelectorAll("style"))) {
+    const blocos = typeof doc.getElementsByTagName === "function" ? doc.getElementsByTagName("style") : doc.querySelectorAll("style");
+    if (!blocos.length) return saida;
+    for (const bloco of Array.from(blocos)) {
       const css = String(bloco.textContent || "").replace(/\/\*[\s\S]*?\*\//g, "");
       let i = 0;
       while (i < css.length) {
