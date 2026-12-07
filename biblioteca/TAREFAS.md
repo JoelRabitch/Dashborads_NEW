@@ -210,5 +210,5 @@ arquivados em `_arquivados/` e não devem ser retomados:
 - [x] 3.2 Largura máxima e mínima por coluna e global de texto
 - [x] 3.3 Redimensionar com o mouse (bug)
 - [x] 3.4 "Se não couber" por coluna; `linhasMaximasAoQuebrar`
-- [ ] 3.5 Layout "Super compacto"
+- [x] 3.5 Layout "Super compacto"
 - [ ] Garantias, build, tag, URLs, docs

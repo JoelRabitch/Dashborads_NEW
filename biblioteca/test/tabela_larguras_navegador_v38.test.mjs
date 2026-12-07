@@ -36,8 +36,28 @@ const DADOS = {
   NUM: numerosGrandes(),
   CARDS: consultaDeCards({ linhas: 4, cards: 2 }),
   LONGOS: rotulosLongos({ linhas: 200 }),
+  C3: colunasN(3),
+  C8: colunasN(8),
+  C20: colunasN(20),
+  C3P: colunasN(3, 3),
 };
 const perto = (a, b, tol = 1.5) => Math.abs(a - b) <= tol;
+/** Barras de rolagem clássicas de 15 px (o headless usa barras sobrepostas, de largura 0). */
+const BARRAS = '::-webkit-scrollbar{width:15px;height:15px;}::-webkit-scrollbar-thumb{background:#999;}';
+
+/** n colunas: 2 dimensões de texto + (n - 2) medidas. */
+function colunasN(n, linhas = 30) {
+  const dimensoes = [campoDimensao('produto', 'Produto'), campoDimensao('descricao', 'Descrição do produto')];
+  const medidas = [];
+  for (let k = 1; k <= n - 2; k++) medidas.push(campoMedida(`m${k}`, `Medida ${k}`));
+  const data = [];
+  for (let i = 0; i < linhas; i++) {
+    const l = { produto: celula(`P-${1000 + i}`), descricao: celula(`Descrição sintética do item ${i} com algum texto a mais`) };
+    for (let k = 1; k <= n - 2; k++) l[`m${k}`] = celula((i + 1) * k * 1313);
+    data.push(l);
+  }
+  return { data, queryResponse: montarQueryResponse({ dimensoes, medidas }) };
+}
 
 test('3.1 navegador — a célula respeita col_<id>_largura (soma menor e maior que o contêiner, com pivô)', { skip: pular }, () => {
   const R = rodarNoNavegador(
@@ -162,4 +182,37 @@ test('3.4 navegador — quebrar linha com altura fixa (line-clamp), rolagem sem 
   }
   assert.equal(R.inicio.overflow, 'clip');
   assert.equal(R.inicio.ws, 'nowrap');
+});
+
+test('3.5 navegador — super compacto cabe no gráfico (3, 8, 20 colunas; com e sem barra; congeladas; pivô; redimensionar)', { skip: pular }, () => {
+  const R = rodarNoNavegador(
+    `
+    function medir(api){var r=api.rolagem();var trs=api.palco.querySelectorAll('tbody tr:not(.tc-espacador)');var tds=Array.prototype.slice.call(trs[0].children);
+      var cortados=0;tds.forEach(function(td){if(td.classList.contains('tc-num')&&td.scrollWidth>td.clientWidth+1)cortados++;});
+      return {tab:api.tab(),clientWidth:r.clientWidth,offsetWidth:r.offsetWidth,scrollWidth:r.scrollWidth,ths:api.ths(),numerosCortados:cortados,alturaLinha:Math.round(trs[0].getBoundingClientRect().height)};}
+    var SC={layoutDaTabela:'supercompacto'};
+    R.c3=medir(preparar(D.C3,SC,800));R.c8=medir(preparar(D.C8,SC,800));R.c20=medir(preparar(D.C20,SC,1200));
+    R.semBarra=medir(preparar(D.C3P,SC,800,400));
+    R.congeladas=medir(preparar(D.C8,{layoutDaTabela:'supercompacto',colunasFixasAEsquerda:2},800));
+    R.pivo=medir(preparar(D.COM,SC,900));
+    var A=preparar(D.C8,SC,800);R.antes=medir(A);A.palco.style.width='500px';A.inst._bl.ultimoDesenho();document.body.offsetHeight;R.depois=medir(A);
+    R.estreito=medir(preparar(D.C20,SC,300));
+    `,
+    DADOS,
+    { estilo: BARRAS }
+  );
+  assert.equal(R.erro, undefined, R.erro);
+  for (const nome of ['c3', 'c8', 'c20', 'semBarra', 'congeladas', 'pivo', 'antes', 'depois']) {
+    const m = R[nome];
+    assert.ok(perto(m.tab, m.clientWidth, 1), `${nome}: tabela ${m.tab} = largura útil ${m.clientWidth}`);
+    assert.ok(m.scrollWidth <= m.clientWidth + 1, `${nome}: sem rolagem horizontal (${m.scrollWidth} > ${m.clientWidth})`);
+    assert.equal(m.numerosCortados, 0, `${nome}: número truncado`);
+  }
+  assert.equal(R.c8.offsetWidth - R.c8.clientWidth, 15, 'com barra vertical de 15 px');
+  assert.equal(R.semBarra.offsetWidth - R.semBarra.clientWidth, 0, 'sem barra vertical');
+  assert.equal(R.c3.alturaLinha, 20, 'visual denso');
+  assert.ok(R.depois.clientWidth < R.antes.clientWidth, 'o tile encolheu');
+  // Nem no mínimo cabe: rolagem horizontal, mas os números não são cortados.
+  assert.ok(R.estreito.scrollWidth > R.estreito.clientWidth);
+  assert.equal(R.estreito.numerosCortados, 0);
 });

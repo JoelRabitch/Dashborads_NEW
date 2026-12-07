@@ -1089,6 +1089,24 @@
     "dinamica": false
   },
   {
+    "id": "larguraMinimaDaColuna",
+    "label": "Largura mínima da coluna",
+    "rotuloCompleto": "Largura mínima da coluna",
+    "section": "Estilo",
+    "type": "number",
+    "default": 48,
+    "dinamica": false
+  },
+  {
+    "id": "ocultarCabecalhoNoSuperCompacto",
+    "label": "Super compacto sem cabeçalho",
+    "rotuloCompleto": "Super compacto sem cabeçalho",
+    "section": "Estilo",
+    "type": "boolean",
+    "default": false,
+    "dinamica": false
+  },
+  {
     "id": "linhasMaximasAoQuebrar",
     "label": "Linhas máx. ao quebrar",
     "rotuloCompleto": "Linhas máx. ao quebrar",

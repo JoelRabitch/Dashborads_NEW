@@ -8,13 +8,15 @@
  *   financeiro  relatório financeiro: grupos em faixas, subtotais em
  *               destaque, recuo por nível, total com linha dupla
  *   ranking     tabela com barras embutidas ao fundo das células numéricas
+ *   supercompacto  (v3.8) tabela com as colunas ajustadas à largura do
+ *               gráfico (larguras.js), visual denso, sem rolagem horizontal
  *   cartoes     cada linha vira um cartão com os campos em grade
  *   lista       lista de app: título e subtítulo à esquerda, valores à direita
  *   transposta  campos nas linhas, registros nas colunas
  *   mestre      mestre e detalhe: lista à esquerda, todos os campos à direita
  *   secoes      cada registro com as colunas agrupadas em blocos com título
  *
- * Os quatro primeiros usam o renderizador da tabela (render.js). Os demais
+ * Os quatro primeiros (e o supercompacto) usam o renderizador da tabela (render.js). Os demais
  * são desenhados aqui, com a MESMA base: busca, ordenação, filtros (o que
  * estiver em `estado.filtros`), seleção, pintor de células (tipos de célula
  * e regras) e virtualização — só o que está na tela vira DOM, e a rolagem
@@ -34,12 +36,14 @@ export const LAYOUTS = [
   { rotulo: 'Planilha', valor: 'planilha' },
   { rotulo: 'Relatório financeiro', valor: 'financeiro' },
   { rotulo: 'Ranking (barras nas células)', valor: 'ranking' },
+  // v3.8: colunas ajustadas à largura do gráfico, sem rolagem horizontal.
+  { rotulo: 'Super compacto', valor: 'supercompacto' },
   { rotulo: 'Mestre e detalhe', valor: 'mestre' },
   { rotulo: 'Seções', valor: 'secoes' },
 ];
 
 /** Layouts desenhados pelo renderizador da tabela. */
-export const LAYOUTS_DE_TABELA = new Set(['tabela', 'planilha', 'financeiro', 'ranking']);
+export const LAYOUTS_DE_TABELA = new Set(['tabela', 'planilha', 'financeiro', 'ranking', 'supercompacto']);
 
 export function layoutEscolhido(config) {
   const v = config && config.layoutDaTabela;

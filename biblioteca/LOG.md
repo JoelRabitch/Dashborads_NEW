@@ -4042,3 +4042,27 @@ só por fim de linha (diff vazio): deixados como estão, sem versionar.
   só a classe. HTML: `alturaDaLinhaComHtml` vence; altura medida = maior das duas.
 - Conferido no Chrome (N = 1, 2, 3, 6): alturas fixas, linhas encostadas
   antes e depois de rolar, clamp cortando; "só o início" = nowrap + clip.
+
+### 3.5 feito — layout "Super compacto"
+- DECISÃO: valor `supercompacto` em `LAYOUTS` e `LAYOUTS_DE_TABELA` (desenhado
+  por `desenharTabela`), e não uma opção `ajustarALargura`: os layouts já são
+  o lugar da "estrutura", e o HTML/quebra/arraste/grupos/totais vêm de graça.
+  `layoutDaTabela` continua com padrão `tabela`.
+- Opções: `larguraMinimaDaColuna` ("Largura mínima da coluna", Formato, 48)
+  e `ocultarCabecalhoNoSuperCompacto` ("Super compacto sem cabeçalho", desligada).
+- `planoSuperCompacto` (larguras.js): soma = largura útil da área de rolagem
+  (menos a barra vertical se o conteúdo rola), recalculada a cada updateAsync
+  e a cada redimensionamento (ResizeObserver do núcleo → render). Mínimo da
+  coluna ou 48 (números: ao menos o K/M/B); preferida = arraste (exato),
+  `col_<id>_largura`, ou o maior texto entre cabeçalho (negrito) e 300 linhas
+  de amostra; sobra proporcional (máximos seguram, o resto vai para quem não
+  tem máximo; todas no máximo → tabela mais estreita, à esquerda); falta:
+  reduz texto primeiro, depois números, até o mínimo; nem assim → rolagem
+  horizontal e aviso no debug. Nenhuma coluna some.
+- Visual denso (linha 20, cabeçalho 24, fonte 11, padding 4, sem bordas
+  verticais) só com `alturaDaLinha`, `alturaDoCabecalho`, `densidade` e
+  `tamanhoDaFonte` no padrão.
+- Conferido no Chrome com barras clássicas de 15 px: 3/8/20 colunas, com e
+  sem barra, congeladas, pivô de dois níveis e tile redimensionado ocupam
+  exatamente a largura útil; nenhum número cortado. (Achado: a flag
+  `--hide-scrollbars=false` zerava as barras no headless; tirada do helper.)

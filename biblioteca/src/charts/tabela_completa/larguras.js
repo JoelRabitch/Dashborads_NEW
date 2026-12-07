@@ -216,7 +216,21 @@ function arredondar(larguras, alvos) {
  * @param {boolean} p.temNumeroDeLinha
  * @returns {{modo:string, larguras:number[], larguraDaTabela:number|null, linhas:Array}}
  */
-export function planejarLarguras({ colunasVisiveis, config = {}, estado = {}, medirLarguraUtil, medirNumero, temNumeroDeLinha = false }) {
+export function planejarLarguras({
+  colunasVisiveis,
+  config = {},
+  estado = {},
+  medirLarguraUtil,
+  medirNumero,
+  medirPreferida,
+  temNumeroDeLinha = false,
+  layout = 'tabela',
+  tamanhoFonte = 12,
+  folga = FOLGA_DA_CELULA,
+}) {
+  if (layout === 'supercompacto') {
+    return planoSuperCompacto({ colunasVisiveis, config, estado, medirLarguraUtil, medirNumero, medirPreferida, temNumeroDeLinha, tamanhoFonte, folga });
+  }
   const efetivas = colunasVisiveis.map((c) => larguraEfetiva(c, config, estado));
   let larguras = efetivas.map((e) => e.px);
   const extra = temNumeroDeLinha ? LARGURA_DO_NUMERO_DA_LINHA : 0;
@@ -281,6 +295,116 @@ export function planejarLarguras({ colunasVisiveis, config = {}, estado = {}, me
   return { modo, larguras, larguraDaTabela, linhas, limitesDoNumero };
 }
 
+/** Menor largura de coluna no super compacto (opção; padrão 48 px). */
+export function larguraMinimaGlobal(config) {
+  const n = positivo(config && config.larguraMinimaDaColuna);
+  return n ? Math.max(12, Math.min(400, n)) : 48;
+}
+
+/**
+ * Reduz `excesso` px das colunas `alvos`, proporcional ao que cada uma tem
+ * acima do mínimo. Devolve o que não deu para tirar.
+ */
+function reduzir(larguras, alvos, excesso, minimos) {
+  let resta = excesso;
+  for (let volta = 0; volta < 20 && resta > 0.5; volta++) {
+    const livres = alvos.filter((i) => larguras[i] > minimos[i] + 0.01);
+    if (!livres.length) break;
+    const folgaTotal = livres.reduce((s, i) => s + (larguras[i] - minimos[i]), 0);
+    let tirado = 0;
+    for (const i of livres) {
+      const parte = Math.min(larguras[i] - minimos[i], (resta * (larguras[i] - minimos[i])) / folgaTotal);
+      larguras[i] -= parte;
+      tirado += parte;
+    }
+    resta -= tirado;
+  }
+  return Math.max(0, resta);
+}
+
+/**
+ * Layout "Super compacto" (3.5, v3.8): a soma das larguras = largura útil
+ * do contêiner (já sem a barra vertical). Ordem:
+ *  1. mínimo de cada coluna: o dela, senão "Largura mínima da coluna" (48);
+ *     em número, ao menos o formato compacto (K/M/B); nunca acima do máximo;
+ *  2. preferida: arraste (fica exato), `col_<id>_largura`, senão o maior
+ *     texto entre cabeçalho e amostra das linhas; limitada ao máximo;
+ *  3. sobra: repartida proporcionalmente; o que os máximos seguram vai para
+ *     as colunas sem máximo; todas com máximo → tabela mais estreita, à
+ *     esquerda. Falta: reduz até o mínimo, primeiro o texto, depois números;
+ *  4. nem no mínimo cabe: rolagem horizontal (último recurso) e o debug
+ *     registra. Nenhuma coluna some em silêncio.
+ */
+function planoSuperCompacto({ colunasVisiveis, config, estado, medirLarguraUtil, medirNumero, medirPreferida, temNumeroDeLinha, tamanhoFonte, folga }) {
+  const efetivas = colunasVisiveis.map((c) => larguraEfetiva(c, config, estado));
+  const extra = temNumeroDeLinha ? LARGURA_DO_NUMERO_DA_LINHA : 0;
+  const util = Math.max(0, (typeof medirLarguraUtil === 'function' ? Number(medirLarguraUtil()) : 0) || 0) - extra;
+  const minimoGlobal = larguraMinimaGlobal(config);
+  const larguraCompacta = Math.ceil(larguraDoTexto('-999.9M', tamanhoFonte) + folga);
+  const observacoes = efetivas.map((e) => (e.conflito ? `mínimo ${e.minPedido} maior que o máximo ${e.max}: vale o máximo` : ''));
+  const maximos = efetivas.map((e) => e.max || 0);
+  const inteiros = colunasVisiveis.map((c) => (c.ehMedida && typeof medirNumero === 'function' ? Number(medirNumero(c)) || 0 : 0));
+  const minimos = colunasVisiveis.map((c, i) => {
+    let m = efetivas[i].min || minimoGlobal;
+    if (c.ehMedida) m = Math.max(m, Math.min(larguraCompacta, inteiros[i] || larguraCompacta));
+    return maximos[i] ? Math.min(m, maximos[i]) : m;
+  });
+  const limitar = (v, i) => Math.max(minimos[i], maximos[i] ? Math.min(maximos[i], v) : v);
+  const fixas = efetivas.map((e) => e.base === 'arraste');
+  const preferidas = colunasVisiveis.map((c, i) => {
+    const e = efetivas[i];
+    if (e.base === 'arraste' || e.base === 'opção') return limitar(e.px, i);
+    const conteudo = typeof medirPreferida === 'function' ? Number(medirPreferida(c)) || 0 : 0;
+    return limitar(Math.max(conteudo, c.ehMedida ? inteiros[i] : 0) || e.px, i);
+  });
+  let larguras = preferidas.slice();
+  const livres = colunasVisiveis.map((_, i) => i).filter((i) => !fixas[i]);
+  const somaFixas = larguras.reduce((s, v, i) => s + (fixas[i] ? v : 0), 0);
+  const somaLivres = larguras.reduce((s, v, i) => s + (fixas[i] ? 0 : v), 0);
+  const alvo = util - somaFixas;
+  let naoCabe = false;
+  if (alvo >= somaLivres) {
+    // O que os máximos não deixam distribuir fica de fora (tabela mais estreita).
+    repartirFolga(larguras, livres, alvo - somaLivres, maximos);
+  } else {
+    const texto = livres.filter((i) => !colunasVisiveis[i].ehMedida);
+    const numeros = livres.filter((i) => colunasVisiveis[i].ehMedida);
+    let falta = reduzir(larguras, texto, somaLivres - alvo, minimos);
+    if (falta > 0.5) falta = reduzir(larguras, numeros, falta, minimos);
+    if (falta > 0.5) naoCabe = true;
+  }
+  larguras = arredondar(larguras, livres.length ? livres : colunasVisiveis.map((_, i) => i));
+  // Arredondamento não pode passar da largura útil quando cabia.
+  let total = larguras.reduce((s, v) => s + v, 0);
+  if (!naoCabe && total > util && livres.length) {
+    const ultimo = livres[livres.length - 1];
+    larguras[ultimo] = Math.max(minimos[ultimo], larguras[ultimo] - (total - util));
+    total = larguras.reduce((s, v) => s + v, 0);
+  }
+  const limitesDoNumero = larguras.map((w, i) => (colunasVisiveis[i].ehMedida && inteiros[i] > w ? w : 0));
+  larguras.forEach((w, i) => {
+    if (observacoes[i]) return;
+    if (w <= minimos[i]) observacoes[i] = 'no mínimo';
+    else if (maximos[i] && w >= maximos[i]) observacoes[i] = 'no máximo';
+    else if (w < preferidas[i]) observacoes[i] = 'reduzida para caber';
+    if (limitesDoNumero[i]) observacoes[i] = `${observacoes[i] ? `${observacoes[i]}; ` : ''}K/M/B nas células que não cabem`;
+  });
+  const avisos = [];
+  if (naoCabe) avisos.push(`não cabe nem no mínimo: ${total} px em ${util} px — rolagem horizontal`);
+  else if (total < util - 0.5) avisos.push('todas as colunas no máximo: tabela mais estreita que o gráfico');
+  const linhas = colunasVisiveis.map((c, i) => ({
+    coluna: c.id,
+    rotulo: c.rotulo,
+    configurada: efetivas[i].configurada,
+    efetiva: larguras[i],
+    origem: fixas[i] ? 'arraste' : maximos[i] && larguras[i] >= maximos[i] ? 'máximo' : larguras[i] <= minimos[i] ? 'mínimo' : efetivas[i].base,
+    minimo: minimos[i],
+    maximo: maximos[i],
+    observacao: observacoes[i] || '',
+  }));
+  return { modo: 'super', larguras, larguraDaTabela: total + extra, linhas, limitesDoNumero, avisos, util };
+}
+
 /**
  * "Modo debug": uma linha por coluna (configurada, efetiva, origem) e os
  * avisos (colisão de chaves, colunas sem opção pelo limite). Só escreve
@@ -289,7 +413,7 @@ export function planejarLarguras({ colunasVisiveis, config = {}, estado = {}, me
 export function escreverDebugDasLarguras(config, estado, plano, avisos = []) {
   try {
     if (!config || config.modoDebug !== true || typeof console === 'undefined' || !console.log) return;
-    const resumo = { modo: plano.modo, larguraDaTabela: plano.larguraDaTabela, avisos };
+    const resumo = { modo: plano.modo, larguraDaTabela: plano.larguraDaTabela, avisos: avisos.concat(plano.avisos || []) };
     const assinatura = JSON.stringify([plano.linhas, resumo]);
     if (estado && estado.ultimoDebugDeLarguras === assinatura) return;
     if (estado) estado.ultimoDebugDeLarguras = assinatura;

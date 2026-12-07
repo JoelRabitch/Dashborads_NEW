@@ -67,10 +67,10 @@ api.up({});return api;}
 /**
  * @param {string} corpo JS a executar (preenche `R`)
  * @param {Record<string, {data:Array, queryResponse:object}>} dados fixtures
- * @param {{bundle?: string, timeout?: number}} [opcoes]
+ * @param {{bundle?: string, timeout?: number, estilo?: string}} [opcoes] `estilo`: CSS extra (ex.: barras de rolagem visíveis)
  * @returns {object} R
  */
-export function rodarNoNavegador(corpo, dados, { bundle = join(RAIZ, 'dist', 'tabela_completa.js'), timeout = 120000 } = {}) {
+export function rodarNoNavegador(corpo, dados, { bundle = join(RAIZ, 'dist', 'tabela_completa.js'), timeout = 120000, estilo = '' } = {}) {
   if (!navegadorDisponivel) throw new Error('sem navegador');
   const pasta = mkdtempSync(join(tmpdir(), 'bl-navegador-'));
   try {
@@ -79,11 +79,11 @@ export function rodarNoNavegador(corpo, dados, { bundle = join(RAIZ, 'dist', 'ta
     writeFileSync(join(pasta, 'cenario.js'), `${API}\nvar R={};try{${corpo}\n}catch(e){R.erro=String(e&&e.stack||e);}\ndocument.getElementById('saida').textContent='RESULTADO'+JSON.stringify(R)+'FIM';`);
     writeFileSync(
       join(pasta, 'index.html'),
-      `<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0;font-family:Arial,sans-serif"><pre id="saida" style="position:absolute;left:-9999px"></pre><script>${PAGINA}</script><script src="dados.js"></script><script src="tabela.js"></script><script src="cenario.js"></script></body></html>`
+      `<!doctype html><html><head><meta charset="utf-8"><style>${estilo}</style></head><body style="margin:0;font-family:Arial,sans-serif"><pre id="saida" style="position:absolute;left:-9999px"></pre><script>${PAGINA}</script><script src="dados.js"></script><script src="tabela.js"></script><script src="cenario.js"></script></body></html>`
     );
     const saida = execFileSync(
       navegadorDisponivel,
-      ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--hide-scrollbars=false', '--window-size=1600,1200',
+      ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--window-size=1600,1200',
         `--user-data-dir=${join(pasta, 'perfil')}`, '--allow-file-access-from-files', '--dump-dom', pathToFileURL(join(pasta, 'index.html')).href],
       { encoding: 'utf8', maxBuffer: 1e9, timeout, stdio: ['ignore', 'pipe', 'ignore'] }
     );

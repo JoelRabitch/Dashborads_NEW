@@ -200,7 +200,7 @@ function compactarSeNaoCouber(td, coluna, linha, texto, largura, visual) {
   try {
     if (!coluna.ehMedida || !texto) return;
     const fonte = (visual && visual.tamanhoFonte) || 12;
-    if (larguraDoTexto(texto, fonte) <= largura - FOLGA_DA_CELULA) return;
+    if (larguraDoTexto(texto, fonte) <= largura - ((visual && visual.folgaDaCelula) || FOLGA_DA_CELULA)) return;
     const valor = coluna.valorNumerico(linha);
     if (valor === null || valor === undefined || !Number.isFinite(valor)) return;
     definirTexto(td, `${coluna.prefixo || ''}${formatarCurto(valor)}${coluna.sufixo || ''}`);

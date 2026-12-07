@@ -316,6 +316,24 @@ export function opcoesEstaticas() {
           { rotulo: 'Quebrar linha', valor: 'quebrar' },
         ]),
       },
+      // v3.8: layout "Super compacto" — menor largura de uma coluna ao
+      // ajustar à largura do gráfico, e cabeçalho opcional.
+      larguraMinimaDaColuna: {
+        type: 'number',
+        label: 'Largura mínima da coluna',
+        section: 'Formato',
+        display: 'range',
+        min: 20,
+        max: 200,
+        step: 2,
+        default: 48,
+      },
+      ocultarCabecalhoNoSuperCompacto: {
+        type: 'boolean',
+        label: 'Super compacto sem cabeçalho',
+        section: 'Formato',
+        default: false,
+      },
       // v3.8: linhas das colunas com "Se não couber" = Quebrar linha.
       linhasMaximasAoQuebrar: {
         type: 'number',

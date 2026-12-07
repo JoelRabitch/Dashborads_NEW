@@ -139,6 +139,8 @@ Ids marcados com ★ são novos (não existiam antes).
 | `cabecalhoFixo` | Visual | Estilo | Cabeçalho fixo ao rolar |  |
 | `rodapeFixo` | Visual | Estilo | Totais fixos no rodapé |  |
 | `quebrarTexto` | Visual | Estilo | Texto que não cabe |  |
+| `larguraMinimaDaColuna` ★ | — | Estilo | Largura mínima da coluna |  |
+| `ocultarCabecalhoNoSuperCompacto` ★ | — | Estilo | Super compacto sem cabeçalho |  |
 | `linhasMaximasAoQuebrar` ★ | — | Estilo | Linhas máx. ao quebrar |  |
 | `cabecalhoVertical` | Visual | Estilo | Cabeçalho na vertical | Cabeçalho com texto na vertical |
 | `mostrarNumeroDaLinha` | Visual | Estilo | Mostrar número da linha |  |

@@ -578,3 +578,173 @@ test('3.4 — busca, cópia e CSV continuam com o texto inteiro', async () => {
   assert.equal(r.extra.texto, f.data[0].descricao.value);
   assert.equal(r.extra.title, f.data[0].descricao.value);
 });
+
+/* ================================== 3.5 ================================== */
+
+/** n colunas: 2 dimensões de texto + (n - 2) medidas; `linhas` linhas. */
+export function colunasN(n, linhas = 30) {
+  const dimensoes = [campoDimensao('produto', 'Produto'), campoDimensao('descricao', 'Descrição do produto')];
+  const medidas = [];
+  for (let k = 1; k <= n - 2; k++) medidas.push(campoMedida(`m${k}`, `Medida ${k}`));
+  const data = [];
+  for (let i = 0; i < linhas; i++) {
+    const l = { produto: celula(`P-${1000 + i}`), descricao: celula(`Descrição sintética do item ${i} com algum texto a mais`) };
+    for (let k = 1; k <= n - 2; k++) l[`m${k}`] = celula((i + 1) * k * 13);
+    data.push(l);
+  }
+  return { data, queryResponse: montarQueryResponse({ dimensoes: dimensoes.slice(0, Math.min(2, n)), medidas }) };
+}
+const soma = (c) => c.reduce((s, v) => s + px(v), 0);
+const SC = { layoutDaTabela: 'supercompacto' };
+
+test('3.5 — layout "Super compacto" na lista; padrão continua "tabela"; opções novas', async () => {
+  const r = await rodar(semPivo({ linhas: 3 }));
+  const op = r.definicao.options.layoutDaTabela;
+  assert.equal(op.default, 'tabela');
+  assert.ok(op.values.some((v) => Object.values(v)[0] === 'supercompacto'), 'Super compacto na lista');
+  assert.equal(r.definicao.options.larguraMinimaDaColuna.default, 48);
+  assert.equal(r.definicao.options.larguraMinimaDaColuna.type, 'number');
+  assert.equal(r.definicao.options.ocultarCabecalhoNoSuperCompacto.default, false);
+  assert.equal(r.definicao.options.ocultarCabecalhoNoSuperCompacto.type, 'boolean');
+});
+
+test('3.5 — 3, 8 e 20 colunas ocupam EXATAMENTE a largura útil (sem rolagem horizontal)', async () => {
+  for (const n of [3, 8, 20]) {
+    const r = await rodar(colunasN(n, 10), SC, { largura: 1200 });
+    const c = cols(r.palco);
+    assert.equal(c.length, n);
+    assert.equal(soma(c), 1200, `${n} colunas: ${c}`);
+    assert.equal(larguraDaTabela(r.palco), '1200px');
+    assert.ok(c.every((v) => px(v) >= 48), `${n}: todas ≥ mínimo`);
+    assert.equal(r.erros.length, 0);
+  }
+});
+
+test('3.5 — desconta a barra vertical quando o conteúdo rola', async () => {
+  // Navegador com barra de 15 px: a sonda (overflow:scroll, 100 px) mede 115 por fora e 100 por dentro.
+  const barra = (amb) => {
+    const prova = (el) => !!(el.style && el.style.overflow === 'scroll');
+    Object.defineProperty(amb.window.HTMLElement.prototype, 'offsetWidth', {
+      get() {
+        return prova(this) ? 115 : 0;
+      },
+      configurable: true,
+    });
+    Object.defineProperty(amb.window.Element.prototype, 'clientWidth', {
+      get() {
+        return prova(this) ? 100 : 900;
+      },
+      configurable: true,
+    });
+  };
+  const comBarra = await rodarComBarra(colunasN(6, 200), barra);
+  const semBarra = await rodarComBarra(colunasN(6, 3), barra);
+  assert.equal(soma(comBarra), 900 - 15, `com barra: ${comBarra}`);
+  assert.equal(soma(semBarra), 900, `sem barra: ${semBarra}`);
+});
+
+async function rodarComBarra(f, barra) {
+  const r = await rodar(f, SC, {
+    largura: 900,
+    agir: async (palco, amb, { atualizar }) => {
+      barra(amb);
+      await atualizar({ alturaDaLinha: 0 });
+      return cols(palco);
+    },
+  });
+  return r.extra;
+}
+
+test('3.5 — não cabe nem no mínimo: rolagem horizontal (último recurso) e o debug registra', async () => {
+  const r = await rodar(colunasN(20, 5), Object.assign({ modoDebug: true }, SC), { largura: 300 });
+  const c = cols(r.palco);
+  assert.equal(c.length, 20, 'nenhuma coluna cortada em silêncio');
+  assert.ok(c.every((v) => px(v) === 48), c.join(','));
+  assert.equal(larguraDaTabela(r.palco), `${20 * 48}px`);
+  const d = debugDasLarguras(r);
+  assert.match(JSON.stringify(d[2]), /não cabe/i);
+});
+
+test('3.5 — col_<id>_largura é PREFERIDA (reduzida até o mínimo); máximo respeitado; sobra para quem não tem máximo', async () => {
+  const f = colunasN(4, 5);
+  const r = await rodar(f, Object.assign({ col_dim_descricao_largura: 400 }, SC), { largura: 200 });
+  const c = cols(r.palco);
+  assert.equal(soma(c), 200);
+  assert.ok(px(c[1]) < 400 && px(c[1]) >= 48, c.join(','));
+  const r2 = await rodar(f, Object.assign({ col_dim_produto_larguraMaxima: 60, col_dim_descricao_larguraMaxima: 100 }, SC), { largura: 1200 });
+  const c2 = cols(r2.palco);
+  assert.ok(px(c2[0]) <= 60 && px(c2[1]) <= 100, c2.join(','));
+  assert.equal(soma(c2), 1200, 'o que sobra vai para as colunas sem máximo');
+  // Todas com máximo: a tabela fica mais estreita, à esquerda.
+  const todas = Object.assign({ larguraMaximaDasColunasDeTexto: 80 }, SC);
+  for (let k = 1; k <= 2; k++) todas[`col_med_m${k}_larguraMaxima`] = 70;
+  const r3 = await rodar(f, todas, { largura: 1200 });
+  const c3 = cols(r3.palco);
+  assert.ok(soma(c3) <= 80 + 80 + 70 + 70, c3.join(','));
+  assert.equal(larguraDaTabela(r3.palco), `${soma(c3)}px`);
+  assert.ok(r3.palco.querySelector('.tc-tabela').classList.contains('tc-exata'), 'sem esticar');
+});
+
+test('3.5 — visual denso só com altura, cabeçalho, densidade e fonte no padrão', async () => {
+  const f = colunasN(4, 5);
+  const alturas = (palco) => ({
+    linha: linhasDoCorpo(palco)[0].style.height,
+    cab: palco.querySelector('.tc-tabela thead th').style.height,
+    denso: palco.querySelector('.tc-raiz').classList.contains('tc-denso'),
+    borda: linhasDoCorpo(palco)[0].children[0].style.borderRight,
+  });
+  const r = await rodar(f, SC);
+  assert.deepEqual(alturas(r.palco), { linha: '20px', cab: '24px', denso: true, borda: '' });
+  assert.equal(alturas((await rodar(f, Object.assign({ alturaDaLinha: 30 }, SC))).palco).linha, '30px');
+  assert.equal(alturas((await rodar(f, Object.assign({ densidade: 'compacta' }, SC))).palco).linha, '24px');
+  assert.equal(alturas((await rodar(f, Object.assign({ tamanhoDaFonte: 14 }, SC))).palco).denso, false);
+  assert.equal(alturas((await rodar(f, Object.assign({ alturaDoCabecalho: 40 }, SC))).palco).cab, '40px');
+});
+
+test('3.5 — ocultar cabeçalho; congeladas e pivô de dois níveis contam na soma; grupos e totais alinhados', async () => {
+  const sem = await rodar(colunasN(5, 5), Object.assign({ ocultarCabecalhoNoSuperCompacto: true }, SC), { largura: 700 });
+  assert.equal(sem.palco.querySelector('.tc-tabela thead'), null);
+  assert.equal(soma(cols(sem.palco)), 700);
+  const cong = await rodar(colunasN(8, 5), Object.assign({ colunasFixasAEsquerda: 2 }, SC), { largura: 700 });
+  const c = cols(cong.palco);
+  assert.equal(soma(c), 700);
+  const td = linhasDoCorpo(cong.palco)[0].children[1];
+  assert.equal(td.style.left, c[0]);
+  const piv = await rodar(comPivo({ linhas: 5 }), SC, { largura: 900 });
+  assert.equal(soma(cols(piv.palco)), 900);
+  assert.equal(piv.palco.querySelectorAll('.tc-tabela thead tr').length, 2, 'cabeçalho em dois níveis');
+  const grupos = await rodar(colunasN(5, 12), Object.assign({ agruparPor: '1', mostrarTotais: true }, SC), { largura: 640 });
+  assert.equal(soma(cols(grupos.palco)), 640);
+  assert.ok(grupos.palco.querySelector('.tc-grupo'));
+  assert.ok(grupos.palco.querySelector('.tc-tabela tfoot'));
+});
+
+test('3.5 — redimensionar o tile recalcula (ResizeObserver do núcleo)', async () => {
+  const r = await rodar(colunasN(6, 5), SC, {
+    largura: 900,
+    agir: async (palco, amb, { inst, medida }) => {
+      const antes = soma(cols(palco));
+      medida.largura = 600;
+      inst._bl.ultimoDesenho();
+      return { antes, depois: soma(cols(palco)) };
+    },
+  });
+  assert.deepEqual(r.extra, { antes: 900, depois: 600 });
+});
+
+test('3.5 — números nunca truncados (K/M/B se não couber); texto longo com title; 100 colunas; tile com largura 0', async () => {
+  const r = await rodar(colunasN(30, 5), SC, { largura: 300 });
+  for (const td of linhasDoCorpo(r.palco)[0].children) assert.equal(td.title !== undefined, true);
+  const desc = linhasDoCorpo(r.palco)[0].children[1];
+  assert.match(desc.title, /^Descrição sintética/);
+  const grandes = await rodar(numerosGrandes(), SC, { largura: 110 });
+  const tdNum = linhasDoCorpo(grandes.palco)[0].children[1];
+  assert.match(tdNum.textContent, /[KMB]$/, tdNum.textContent);
+  assert.match(tdNum.title, /^[\d,]+\.\d\d$/);
+  const cem = await rodar(colunasN(100, 20), SC, { largura: 900 });
+  assert.equal(cem.erros.length, 0);
+  assert.equal(cols(cem.palco).length, 100);
+  const zero = await rodar(colunasN(5, 5), SC, { largura: 0 });
+  assert.equal(zero.erros.length, 0);
+  assert.equal(zero.dones, 1);
+});

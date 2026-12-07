@@ -16,6 +16,7 @@ import { criarBusca, realcarTrechos, colunasDaBusca } from './busca.js';
 import { layoutEscolhido, letraDaColuna } from './layouts.js';
 import { comOpacidade } from '../../core/theme.js';
 import { criarFormatadorNumerico } from '../../core/format.js';
+import { larguraDoTexto } from '../../core/medida-texto.js';
 import { cssDasCelulas } from './celulas.js';
 import {
   planejarLarguras,
@@ -40,6 +41,7 @@ const CSS = `
 .tc-csv-botoes button{padding:3px 10px;border-radius:4px;border:1px solid;background:transparent;cursor:pointer;font:inherit;}
 .tc-tabela{border-collapse:separate;border-spacing:0;table-layout:fixed;width:max-content;min-width:100%;}
 .tc-tabela.tc-exata{min-width:0;}
+.tc-denso .tc-tabela th,.tc-denso .tc-tabela td{padding:0 4px;}
 .tc-tabela th,.tc-tabela td{padding:0 8px;overflow:hidden;text-align:left;vertical-align:middle;
   white-space:nowrap;text-overflow:ellipsis;}
 .tc-quebrar th,.tc-quebrar td{white-space:normal;word-break:break-word;}
@@ -153,6 +155,26 @@ export function resolverVisual(config, tema) {
 
   const escuro = estilo.forcarTema === 'escuro' || tema.nome === 'escuro';
 
+  // "Super compacto" (v3.8): visual denso SÓ com altura da linha, do
+  // cabeçalho, densidade e fonte no padrão (se o usuário mudou, vale o dele).
+  const denso =
+    layoutEscolhido(config) === 'supercompacto' &&
+    !(Number(config.alturaDaLinha) > 0) &&
+    !(Number(config.alturaDoCabecalho) > 0) &&
+    !estilo.densidade &&
+    (!config.densidade || config.densidade === 'normal') &&
+    (config.tamanhoDaFonte === undefined || config.tamanhoDaFonte === null || config.tamanhoDaFonte === '' || Number(config.tamanhoDaFonte) === 12);
+  if (denso) {
+    return Object.assign(resolverVisual(Object.assign({}, config, { layoutDaTabela: 'tabela' }), tema), {
+      alturaLinha: 20,
+      alturaCabecalho: 24,
+      tamanhoFonte: d.fonte - 1,
+      bordasVerticais: false,
+      denso: true,
+      folgaDaCelula: 9,
+    });
+  }
+
   return {
     alturaLinha,
     alturaCabecalho,
@@ -172,6 +194,8 @@ export function resolverVisual(config, tema) {
     grade: !!estilo.grade,
     cartao: !!estilo.cartao,
     escuro,
+    // Padding horizontal (8+8) + borda, para medir texto (v3.8).
+    folgaDaCelula: 18,
   };
 }
 
@@ -309,7 +333,7 @@ export function desenharTabela(params) {
   injetarEstilo(raiz, CSS + cssDasCelulas(), 'tc');
 
   const layout = layoutEscolhido(config);
-  const container = criarEl('div', { classe: `tc-raiz tc-layout-${layout}`, pai: raiz });
+  const container = criarEl('div', { classe: `tc-raiz tc-layout-${layout}${visual.denso ? ' tc-denso' : ''}`, pai: raiz });
   container.style.background = visual.fundo;
   container.style.color = visual.texto;
   container.style.fontSize = `${visual.tamanhoFonte}px`;
@@ -362,9 +386,12 @@ export function desenharTabela(params) {
   const colunasVisiveis = colunas.filter((c) => c.visivel);
   const fixas = Math.max(0, Math.min(Number(config.colunasFixasAEsquerda) || 0, colunasVisiveis.length));
 
+  // "Super compacto sem cabeçalho" (v3.8).
+  const semCabecalho = layout === 'supercompacto' && config.ocultarCabecalhoNoSuperCompacto === true;
   // Altura total do cabeçalho (para a conta da virtualização).
-  const linhasDeCabecalho =
-    (temPivo ? 2 : 1) + (config.mostrarFiltrosPorColuna ? 1 : 0) + (layout === 'planilha' ? 1 : 0);
+  const linhasDeCabecalho = semCabecalho
+    ? 0
+    : (temPivo ? 2 : 1) + (config.mostrarFiltrosPorColuna ? 1 : 0) + (layout === 'planilha' ? 1 : 0);
   const alturaCabecalhoTotal = linhasDeCabecalho * visual.alturaCabecalho;
 
   // Larguras (v3.8): UM plano por desenho (larguras.js) — <col>, largura da
@@ -372,12 +399,24 @@ export function desenharTabela(params) {
   // é o da v3.7. Se algo falhar, as larguras de sempre.
   const plano = planoDeLarguras({
     colunasVisiveis, config, estado, ctx, rolagem, itens, visual, alturaCabecalhoTotal,
+    layout,
     medirNumero: (coluna) =>
-      larguraDoConteudo(coluna, { modelo, indices: indicesDeDados, textoNulo: params.textoNulo, tamanhoFonte: visual.tamanhoFonte }),
+      larguraDoConteudo(coluna, {
+        modelo, indices: indicesDeDados, textoNulo: params.textoNulo, tamanhoFonte: visual.tamanhoFonte, folga: visual.folgaDaCelula,
+      }),
+    // Super compacto: maior texto entre cabeçalho (negrito) e amostra das linhas.
+    medirPreferida: (coluna) =>
+      Math.max(
+        semCabecalho ? 0 : Math.ceil(larguraDoTexto(coluna.rotulo, visual.tamanhoFonte, { negrito: true }) + visual.folgaDaCelula),
+        larguraDoConteudo(coluna, {
+          modelo, indices: indicesDeDados, textoNulo: params.textoNulo, tamanhoFonte: visual.tamanhoFonte, folga: visual.folgaDaCelula, limite: 300,
+        })
+      ),
   });
   const larguras = plano.larguras;
   if (plano.larguraDaTabela !== null) tabela.style.width = `${plano.larguraDaTabela}px`;
-  if (plano.modo === 'exato') tabela.classList.add('tc-exata');
+  // Exata e super compacto: sem o min-width:100% (não estica; à esquerda).
+  if (plano.modo === 'exato' || plano.modo === 'super') tabela.classList.add('tc-exata');
   escreverDebugDasLarguras(config, estado, plano, params.avisosDeLargura || []);
   const deslocamentos = calcularDeslocamentos(colunasVisiveis, fixas, !!config.mostrarNumeroDaLinha, larguras);
 
@@ -398,8 +437,8 @@ export function desenharTabela(params) {
   const arraste = criarControleDoArraste({ tabela, colunasVisiveis, larguras, colPorId, deslocamentos, fixas, config });
 
   // ---------------- Cabeçalho ----------------
-  const thead = criarEl('thead', { pai: tabela });
-  construirCabecalho({
+  const thead = semCabecalho ? null : criarEl('thead', { pai: tabela });
+  if (thead) construirCabecalho({
     thead,
     colunasVisiveis,
     gruposDePivo,
@@ -515,13 +554,17 @@ export function desenharTabela(params) {
  * Plano de larguras do desenho (larguras.js), medindo o contêiner só se o
  * plano precisar. Nunca lança: se falhar, as larguras de sempre (v3.7).
  */
-function planoDeLarguras({ colunasVisiveis, config, estado, ctx, rolagem, itens, visual, alturaCabecalhoTotal, medirNumero }) {
+function planoDeLarguras({ colunasVisiveis, config, estado, ctx, rolagem, itens, visual, alturaCabecalhoTotal, medirNumero, medirPreferida, layout }) {
   try {
     return planejarLarguras({
       colunasVisiveis,
       config,
       estado,
       medirNumero,
+      medirPreferida,
+      layout,
+      tamanhoFonte: visual.tamanhoFonte,
+      folga: visual.folgaDaCelula,
       temNumeroDeLinha: !!config.mostrarNumeroDaLinha,
       medirLarguraUtil: () =>
         larguraUtil(rolagem, ctx, alturaCabecalhoTotal + (itens ? itens.length : 0) * visual.alturaLinha + visual.alturaLinha),

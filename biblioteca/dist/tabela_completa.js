@@ -4734,10 +4734,12 @@
     { rotulo: "Planilha", valor: "planilha" },
     { rotulo: "Relat\xF3rio financeiro", valor: "financeiro" },
     { rotulo: "Ranking (barras nas c\xE9lulas)", valor: "ranking" },
+    // v3.8: colunas ajustadas à largura do gráfico, sem rolagem horizontal.
+    { rotulo: "Super compacto", valor: "supercompacto" },
     { rotulo: "Mestre e detalhe", valor: "mestre" },
     { rotulo: "Se\xE7\xF5es", valor: "secoes" }
   ];
-  var LAYOUTS_DE_TABELA = /* @__PURE__ */ new Set(["tabela", "planilha", "financeiro", "ranking"]);
+  var LAYOUTS_DE_TABELA = /* @__PURE__ */ new Set(["tabela", "planilha", "financeiro", "ranking", "supercompacto"]);
   function layoutEscolhido(config) {
     const v = config && config.layoutDaTabela;
     return LAYOUTS.some((l) => l.valor === v) ? v : "tabela";
@@ -5248,7 +5250,21 @@
     if (ultimo >= 0 && sobra > 0) inteiras[ultimo] += sobra;
     return inteiras;
   }
-  function planejarLarguras({ colunasVisiveis, config = {}, estado = {}, medirLarguraUtil, medirNumero, temNumeroDeLinha = false }) {
+  function planejarLarguras({
+    colunasVisiveis,
+    config = {},
+    estado = {},
+    medirLarguraUtil,
+    medirNumero,
+    medirPreferida,
+    temNumeroDeLinha = false,
+    layout = "tabela",
+    tamanhoFonte = 12,
+    folga = FOLGA_DA_CELULA
+  }) {
+    if (layout === "supercompacto") {
+      return planoSuperCompacto({ colunasVisiveis, config, estado, medirLarguraUtil, medirNumero, medirPreferida, temNumeroDeLinha, tamanhoFonte, folga });
+    }
     const efetivas = colunasVisiveis.map((c) => larguraEfetiva(c, config, estado));
     let larguras = efetivas.map((e) => e.px);
     const extra = temNumeroDeLinha ? LARGURA_DO_NUMERO_DA_LINHA : 0;
@@ -5306,10 +5322,97 @@
     }));
     return { modo, larguras, larguraDaTabela, linhas, limitesDoNumero };
   }
+  function larguraMinimaGlobal(config) {
+    const n = positivo(config && config.larguraMinimaDaColuna);
+    return n ? Math.max(12, Math.min(400, n)) : 48;
+  }
+  function reduzir(larguras, alvos, excesso, minimos) {
+    let resta = excesso;
+    for (let volta = 0; volta < 20 && resta > 0.5; volta++) {
+      const livres = alvos.filter((i) => larguras[i] > minimos[i] + 0.01);
+      if (!livres.length) break;
+      const folgaTotal = livres.reduce((s, i) => s + (larguras[i] - minimos[i]), 0);
+      let tirado = 0;
+      for (const i of livres) {
+        const parte = Math.min(larguras[i] - minimos[i], resta * (larguras[i] - minimos[i]) / folgaTotal);
+        larguras[i] -= parte;
+        tirado += parte;
+      }
+      resta -= tirado;
+    }
+    return Math.max(0, resta);
+  }
+  function planoSuperCompacto({ colunasVisiveis, config, estado, medirLarguraUtil, medirNumero, medirPreferida, temNumeroDeLinha, tamanhoFonte, folga }) {
+    const efetivas = colunasVisiveis.map((c) => larguraEfetiva(c, config, estado));
+    const extra = temNumeroDeLinha ? LARGURA_DO_NUMERO_DA_LINHA : 0;
+    const util = Math.max(0, (typeof medirLarguraUtil === "function" ? Number(medirLarguraUtil()) : 0) || 0) - extra;
+    const minimoGlobal = larguraMinimaGlobal(config);
+    const larguraCompacta = Math.ceil(larguraDoTexto("-999.9M", tamanhoFonte) + folga);
+    const observacoes = efetivas.map((e) => e.conflito ? `m\xEDnimo ${e.minPedido} maior que o m\xE1ximo ${e.max}: vale o m\xE1ximo` : "");
+    const maximos = efetivas.map((e) => e.max || 0);
+    const inteiros = colunasVisiveis.map((c) => c.ehMedida && typeof medirNumero === "function" ? Number(medirNumero(c)) || 0 : 0);
+    const minimos = colunasVisiveis.map((c, i) => {
+      let m = efetivas[i].min || minimoGlobal;
+      if (c.ehMedida) m = Math.max(m, Math.min(larguraCompacta, inteiros[i] || larguraCompacta));
+      return maximos[i] ? Math.min(m, maximos[i]) : m;
+    });
+    const limitar = (v, i) => Math.max(minimos[i], maximos[i] ? Math.min(maximos[i], v) : v);
+    const fixas = efetivas.map((e) => e.base === "arraste");
+    const preferidas = colunasVisiveis.map((c, i) => {
+      const e = efetivas[i];
+      if (e.base === "arraste" || e.base === "op\xE7\xE3o") return limitar(e.px, i);
+      const conteudo = typeof medirPreferida === "function" ? Number(medirPreferida(c)) || 0 : 0;
+      return limitar(Math.max(conteudo, c.ehMedida ? inteiros[i] : 0) || e.px, i);
+    });
+    let larguras = preferidas.slice();
+    const livres = colunasVisiveis.map((_, i) => i).filter((i) => !fixas[i]);
+    const somaFixas = larguras.reduce((s, v, i) => s + (fixas[i] ? v : 0), 0);
+    const somaLivres = larguras.reduce((s, v, i) => s + (fixas[i] ? 0 : v), 0);
+    const alvo = util - somaFixas;
+    let naoCabe = false;
+    if (alvo >= somaLivres) {
+      repartirFolga(larguras, livres, alvo - somaLivres, maximos);
+    } else {
+      const texto = livres.filter((i) => !colunasVisiveis[i].ehMedida);
+      const numeros2 = livres.filter((i) => colunasVisiveis[i].ehMedida);
+      let falta = reduzir(larguras, texto, somaLivres - alvo, minimos);
+      if (falta > 0.5) falta = reduzir(larguras, numeros2, falta, minimos);
+      if (falta > 0.5) naoCabe = true;
+    }
+    larguras = arredondar(larguras, livres.length ? livres : colunasVisiveis.map((_, i) => i));
+    let total = larguras.reduce((s, v) => s + v, 0);
+    if (!naoCabe && total > util && livres.length) {
+      const ultimo = livres[livres.length - 1];
+      larguras[ultimo] = Math.max(minimos[ultimo], larguras[ultimo] - (total - util));
+      total = larguras.reduce((s, v) => s + v, 0);
+    }
+    const limitesDoNumero = larguras.map((w, i) => colunasVisiveis[i].ehMedida && inteiros[i] > w ? w : 0);
+    larguras.forEach((w, i) => {
+      if (observacoes[i]) return;
+      if (w <= minimos[i]) observacoes[i] = "no m\xEDnimo";
+      else if (maximos[i] && w >= maximos[i]) observacoes[i] = "no m\xE1ximo";
+      else if (w < preferidas[i]) observacoes[i] = "reduzida para caber";
+      if (limitesDoNumero[i]) observacoes[i] = `${observacoes[i] ? `${observacoes[i]}; ` : ""}K/M/B nas c\xE9lulas que n\xE3o cabem`;
+    });
+    const avisos = [];
+    if (naoCabe) avisos.push(`n\xE3o cabe nem no m\xEDnimo: ${total} px em ${util} px \u2014 rolagem horizontal`);
+    else if (total < util - 0.5) avisos.push("todas as colunas no m\xE1ximo: tabela mais estreita que o gr\xE1fico");
+    const linhas = colunasVisiveis.map((c, i) => ({
+      coluna: c.id,
+      rotulo: c.rotulo,
+      configurada: efetivas[i].configurada,
+      efetiva: larguras[i],
+      origem: fixas[i] ? "arraste" : maximos[i] && larguras[i] >= maximos[i] ? "m\xE1ximo" : larguras[i] <= minimos[i] ? "m\xEDnimo" : efetivas[i].base,
+      minimo: minimos[i],
+      maximo: maximos[i],
+      observacao: observacoes[i] || ""
+    }));
+    return { modo: "super", larguras, larguraDaTabela: total + extra, linhas, limitesDoNumero, avisos, util };
+  }
   function escreverDebugDasLarguras(config, estado, plano, avisos = []) {
     try {
       if (!config || config.modoDebug !== true || typeof console === "undefined" || !console.log) return;
-      const resumo = { modo: plano.modo, larguraDaTabela: plano.larguraDaTabela, avisos };
+      const resumo = { modo: plano.modo, larguraDaTabela: plano.larguraDaTabela, avisos: avisos.concat(plano.avisos || []) };
       const assinatura = JSON.stringify([plano.linhas, resumo]);
       if (estado && estado.ultimoDebugDeLarguras === assinatura) return;
       if (estado) estado.ultimoDebugDeLarguras = assinatura;
@@ -5334,6 +5437,7 @@
 .tc-csv-botoes button{padding:3px 10px;border-radius:4px;border:1px solid;background:transparent;cursor:pointer;font:inherit;}
 .tc-tabela{border-collapse:separate;border-spacing:0;table-layout:fixed;width:max-content;min-width:100%;}
 .tc-tabela.tc-exata{min-width:0;}
+.tc-denso .tc-tabela th,.tc-denso .tc-tabela td{padding:0 4px;}
 .tc-tabela th,.tc-tabela td{padding:0 8px;overflow:hidden;text-align:left;vertical-align:middle;
   white-space:nowrap;text-overflow:ellipsis;}
 .tc-quebrar th,.tc-quebrar td{white-space:normal;word-break:break-word;}
@@ -5424,6 +5528,17 @@
     const alturaLinha = Number(config.alturaDaLinha) > 0 ? Number(config.alturaDaLinha) : d.linha;
     const alturaCabecalho = Number(config.alturaDoCabecalho) > 0 ? Number(config.alturaDoCabecalho) : d.cabecalho;
     const escuro = estilo.forcarTema === "escuro" || tema.nome === "escuro";
+    const denso = layoutEscolhido(config) === "supercompacto" && !(Number(config.alturaDaLinha) > 0) && !(Number(config.alturaDoCabecalho) > 0) && !estilo.densidade && (!config.densidade || config.densidade === "normal") && (config.tamanhoDaFonte === void 0 || config.tamanhoDaFonte === null || config.tamanhoDaFonte === "" || Number(config.tamanhoDaFonte) === 12);
+    if (denso) {
+      return Object.assign(resolverVisual(Object.assign({}, config, { layoutDaTabela: "tabela" }), tema), {
+        alturaLinha: 20,
+        alturaCabecalho: 24,
+        tamanhoFonte: d.fonte - 1,
+        bordasVerticais: false,
+        denso: true,
+        folgaDaCelula: 9
+      });
+    }
     return {
       alturaLinha,
       alturaCabecalho,
@@ -5442,7 +5557,9 @@
       raio: Number(config.raioDaBorda) || 0,
       grade: !!estilo.grade,
       cartao: !!estilo.cartao,
-      escuro
+      escuro,
+      // Padding horizontal (8+8) + borda, para medir texto (v3.8).
+      folgaDaCelula: 18
     };
   }
   function ordenarIndices(indices, colunas, ordenacao, modelo) {
@@ -5546,7 +5663,7 @@
     limpar(raiz);
     injetarEstilo(raiz, CSS4 + cssDasCelulas(), "tc");
     const layout = layoutEscolhido(config);
-    const container = criarEl("div", { classe: `tc-raiz tc-layout-${layout}`, pai: raiz });
+    const container = criarEl("div", { classe: `tc-raiz tc-layout-${layout}${visual.denso ? " tc-denso" : ""}`, pai: raiz });
     container.style.background = visual.fundo;
     container.style.color = visual.texto;
     container.style.fontSize = `${visual.tamanhoFonte}px`;
@@ -5585,7 +5702,8 @@
     });
     const colunasVisiveis = colunas.filter((c) => c.visivel);
     const fixas = Math.max(0, Math.min(Number(config.colunasFixasAEsquerda) || 0, colunasVisiveis.length));
-    const linhasDeCabecalho = (temPivo ? 2 : 1) + (config.mostrarFiltrosPorColuna ? 1 : 0) + (layout === "planilha" ? 1 : 0);
+    const semCabecalho = layout === "supercompacto" && config.ocultarCabecalhoNoSuperCompacto === true;
+    const linhasDeCabecalho = semCabecalho ? 0 : (temPivo ? 2 : 1) + (config.mostrarFiltrosPorColuna ? 1 : 0) + (layout === "planilha" ? 1 : 0);
     const alturaCabecalhoTotal = linhasDeCabecalho * visual.alturaCabecalho;
     const plano = planoDeLarguras({
       colunasVisiveis,
@@ -5596,11 +5714,30 @@
       itens,
       visual,
       alturaCabecalhoTotal,
-      medirNumero: (coluna) => larguraDoConteudo(coluna, { modelo, indices: indicesDeDados, textoNulo: params.textoNulo, tamanhoFonte: visual.tamanhoFonte })
+      layout,
+      medirNumero: (coluna) => larguraDoConteudo(coluna, {
+        modelo,
+        indices: indicesDeDados,
+        textoNulo: params.textoNulo,
+        tamanhoFonte: visual.tamanhoFonte,
+        folga: visual.folgaDaCelula
+      }),
+      // Super compacto: maior texto entre cabeçalho (negrito) e amostra das linhas.
+      medirPreferida: (coluna) => Math.max(
+        semCabecalho ? 0 : Math.ceil(larguraDoTexto(coluna.rotulo, visual.tamanhoFonte, { negrito: true }) + visual.folgaDaCelula),
+        larguraDoConteudo(coluna, {
+          modelo,
+          indices: indicesDeDados,
+          textoNulo: params.textoNulo,
+          tamanhoFonte: visual.tamanhoFonte,
+          folga: visual.folgaDaCelula,
+          limite: 300
+        })
+      )
     });
     const larguras = plano.larguras;
     if (plano.larguraDaTabela !== null) tabela.style.width = `${plano.larguraDaTabela}px`;
-    if (plano.modo === "exato") tabela.classList.add("tc-exata");
+    if (plano.modo === "exato" || plano.modo === "super") tabela.classList.add("tc-exata");
     escreverDebugDasLarguras(config, estado, plano, params.avisosDeLargura || []);
     const deslocamentos = calcularDeslocamentos(colunasVisiveis, fixas, !!config.mostrarNumeroDaLinha, larguras);
     const colgroup = criarEl("colgroup", { pai: tabela });
@@ -5615,8 +5752,8 @@
       colPorId.set(coluna.id, col);
     });
     const arraste = criarControleDoArraste({ tabela, colunasVisiveis, larguras, colPorId, deslocamentos, fixas, config });
-    const thead = criarEl("thead", { pai: tabela });
-    construirCabecalho({
+    const thead = semCabecalho ? null : criarEl("thead", { pai: tabela });
+    if (thead) construirCabecalho({
       thead,
       colunasVisiveis,
       gruposDePivo,
@@ -5713,13 +5850,17 @@
     }
     return { rolagem, tabela, tbody, redesenharJanela: desenharJanela, atualizarDados };
   }
-  function planoDeLarguras({ colunasVisiveis, config, estado, ctx, rolagem, itens, visual, alturaCabecalhoTotal, medirNumero }) {
+  function planoDeLarguras({ colunasVisiveis, config, estado, ctx, rolagem, itens, visual, alturaCabecalhoTotal, medirNumero, medirPreferida, layout }) {
     try {
       return planejarLarguras({
         colunasVisiveis,
         config,
         estado,
         medirNumero,
+        medirPreferida,
+        layout,
+        tamanhoFonte: visual.tamanhoFonte,
+        folga: visual.folgaDaCelula,
         temNumeroDeLinha: !!config.mostrarNumeroDaLinha,
         medirLarguraUtil: () => larguraUtil(rolagem, ctx, alturaCabecalhoTotal + (itens ? itens.length : 0) * visual.alturaLinha + visual.alturaLinha)
       });
@@ -7439,6 +7580,24 @@
             { rotulo: "Quebrar linha", valor: "quebrar" }
           ])
         },
+        // v3.8: layout "Super compacto" — menor largura de uma coluna ao
+        // ajustar à largura do gráfico, e cabeçalho opcional.
+        larguraMinimaDaColuna: {
+          type: "number",
+          label: "Largura m\xEDnima da coluna",
+          section: "Formato",
+          display: "range",
+          min: 20,
+          max: 200,
+          step: 2,
+          default: 48
+        },
+        ocultarCabecalhoNoSuperCompacto: {
+          type: "boolean",
+          label: "Super compacto sem cabe\xE7alho",
+          section: "Formato",
+          default: false
+        },
         // v3.8: linhas das colunas com "Se não couber" = Quebrar linha.
         linhasMaximasAoQuebrar: {
           type: "number",
@@ -9059,7 +9218,7 @@
     try {
       if (!coluna.ehMedida || !texto) return;
       const fonte = visual && visual.tamanhoFonte || 12;
-      if (larguraDoTexto(texto, fonte) <= largura - FOLGA_DA_CELULA) return;
+      if (larguraDoTexto(texto, fonte) <= largura - (visual && visual.folgaDaCelula || FOLGA_DA_CELULA)) return;
       const valor = coluna.valorNumerico(linha);
       if (valor === null || valor === void 0 || !Number.isFinite(valor)) return;
       definirTexto(td, `${coluna.prefixo || ""}${formatarCurto(valor)}${coluna.sufixo || ""}`);
