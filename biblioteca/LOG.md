@@ -3759,3 +3759,24 @@ PRÓXIMA AÇÃO: nenhuma no agente; o usuário confere TESTE_NO_LOOKER.md (v3.3)
   bundles; cartao_multivalor.js e tabela_completa.js começam com `/*!`.
 - `npm run urls -- v3.4` em commit separado.
 PRÓXIMA AÇÃO: nenhuma no agente; conferir no Looker real (ver resumo final).
+
+## v3.5 — HTML do LookML no cartao_multivalor igual ao Looker nativo (início 2026-12-07)
+- Estado inicial: branch `agente/novas-viz` em 9aa3e70, igual à origin.
+  `git diff` vazio: os 22 `docs/opcoes/*.depois.json` marcados como
+  modificados só diferem em fim de linha (CRLF); o arquivo solto na raiz
+  "de texto e HTML no cartao…" é a saída de um `git diff` salva por engano
+  numa sessão anterior. Nada descartado, nada disso entra em commit.
+- `npm run build` limpo: 23/23, nada versionado alterado.
+- Diagnóstico inicial (leitura do código):
+  (b) CONFIRMADA: `htmlDoCampo` usava o retorno de `htmlForCell` quando
+  não vazio, mesmo sem HTML; o teste da v3.4 trocava `htmlForCell` por um
+  que devolve `c.html` e por isso não pegou. Com o `htmlForCell` padrão
+  do ambiente de testes (devolve o valor), o cartão mostra só o texto.
+  (c) CONFIRMADA: `font`, `center`, `table`, `ul/li`, `h1–h6`, `hr` e
+  `<style>` perdem a formatação; `href` relativo cai.
+  (a) descartada sem pivô: `modelo.celula` devolve a célula crua com
+  `html`. Com pivô o cartão recusa a consulta (`aceitaPivo: false`).
+  (d) parcial: `.mv-valor` tem `font-variant-numeric:tabular-nums` e,
+  sendo item flex centralizado, a largura encolhe (tabela não ocupa 100%).
+  (e) descartada: o ramo de HTML roda em todo layout e modo.
+- Só `cartao_multivalor` importa `html-seguro.js`.

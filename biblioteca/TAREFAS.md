@@ -178,3 +178,11 @@ arquivados em `_arquivados/` e não devem ser retomados:
 
 ### v3.4 — tarefa avulsa
 - [x] v3.4 Correções: tabela_completa (grupos expandem com "começam abertos" desligado), cartao_multivalor (medida de texto; HTML do LookML opcional); garantias contra tela em branco; tag v3.4
+
+### v3.5 — tarefa avulsa (HTML do LookML no cartao_multivalor igual ao Looker nativo)
+- [ ] 3.1 Diagnóstico do HTML visível no cartão (opção `diagnosticoDoHtmlMV`)
+- [ ] 3.2 `htmlDoCampo` prefere `celula.html`; ponte só se devolver HTML
+- [ ] 3.3 Sanitizador mais compatível (tags, atributos, CSS, `<style>`, links relativos, `imagensExternas`)
+- [ ] 3.4 Layout `mv-com-html` sem cortar nem forçar alinhamento
+- [ ] 3.5 test/html_nativo_looker.test.mjs
+- [ ] Garantias, build, tag, URLs, docs/GUIA_HTML_LOOKML.md
