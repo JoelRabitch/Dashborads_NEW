@@ -166,6 +166,15 @@ function opcoesGerais() {
     imagensExternas: s('Avançado', 'boolean', 'Imagens externas', false),
     // v3.5: painel na tela com o caminho do HTML de cada campo.
     diagnosticoDoHtmlMV: s('Avançado', 'boolean', 'Diagnóstico do HTML', false),
+    // v3.6: alinhamento só dos valores em HTML (o nativo é à esquerda).
+    alinhamentoDoHtmlMV: s('Cartão', 'string', 'Alinhar HTML', 'esquerda', {
+      display: 'select',
+      values: listaDeValores([
+        { rotulo: 'Esquerda', valor: 'esquerda' },
+        { rotulo: 'Centro', valor: 'centro' },
+        { rotulo: 'Direita', valor: 'direita' },
+      ]),
+    }),
     // Cabeçalho calculado
     valorDoCabecalho: s('Cabeçalho', 'string', 'Valor do topo', 'soma', {
       display: 'select',
@@ -494,6 +503,9 @@ export default defineViz({
         if (relatorio) anotarDiagnostico(diagnostico, { c, celula, ligadoHtml, obtido, html, relatorio, comHtml });
         if (comHtml) {
           valorEl.classList.add('mv-com-html');
+          // v3.6: o HTML segue o próprio alinhamento (padrão: esquerda), sem
+          // herdar o text-align do item.
+          valorEl.style.textAlign = ALINHAMENTO_DO_HTML[config.alinhamentoDoHtmlMV] || 'left';
           if (opcoesDoHtml.linkRelativo) ligarLinksDoLooker(ctx, valorEl);
         } else {
           desenharValor({ el: valorEl, c: cc, texto, bruto, celula, tema, paleta, faixas, anim, config, modelo, linha, ctx, anteriores, chave });
@@ -587,6 +599,9 @@ function htmlDoCampo(ctx, celula) {
     return { html: '', origem: 'nenhuma (erro)' };
   }
 }
+
+/** text-align do valor em HTML (`alinhamentoDoHtmlMV`). */
+const ALINHAMENTO_DO_HTML = { esquerda: 'left', centro: 'center', direita: 'right' };
 
 /** Guarda o diagnóstico de um campo (nunca lança). */
 function anotarDiagnostico(lista, { c, celula, ligadoHtml, obtido, html, relatorio, comHtml }) {

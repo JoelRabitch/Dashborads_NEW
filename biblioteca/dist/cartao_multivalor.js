@@ -5124,6 +5124,15 @@
       imagensExternas: s("Avan\xE7ado", "boolean", "Imagens externas", false),
       // v3.5: painel na tela com o caminho do HTML de cada campo.
       diagnosticoDoHtmlMV: s("Avan\xE7ado", "boolean", "Diagn\xF3stico do HTML", false),
+      // v3.6: alinhamento só dos valores em HTML (o nativo é à esquerda).
+      alinhamentoDoHtmlMV: s("Cart\xE3o", "string", "Alinhar HTML", "esquerda", {
+        display: "select",
+        values: listaDeValores([
+          { rotulo: "Esquerda", valor: "esquerda" },
+          { rotulo: "Centro", valor: "centro" },
+          { rotulo: "Direita", valor: "direita" }
+        ])
+      }),
       // Cabeçalho calculado
       valorDoCabecalho: s("Cabe\xE7alho", "string", "Valor do topo", "soma", {
         display: "select",
@@ -5404,6 +5413,7 @@
           if (relatorio) anotarDiagnostico(diagnostico, { c, celula, ligadoHtml, obtido, html, relatorio, comHtml });
           if (comHtml) {
             valorEl.classList.add("mv-com-html");
+            valorEl.style.textAlign = ALINHAMENTO_DO_HTML[config.alinhamentoDoHtmlMV] || "left";
             if (opcoesDoHtml.linkRelativo) ligarLinksDoLooker(ctx, valorEl);
           } else {
             desenharValor({ el: valorEl, c: cc, texto, bruto, celula, tema, paleta, faixas, anim, config, modelo, linha, ctx, anteriores, chave });
@@ -5474,6 +5484,7 @@
       return { html: "", origem: "nenhuma (erro)" };
     }
   }
+  var ALINHAMENTO_DO_HTML = { esquerda: "left", centro: "center", direita: "right" };
   function anotarDiagnostico(lista2, { c, celula, ligadoHtml, obtido, html, relatorio, comHtml }) {
     try {
       const bruto = celula && typeof celula.html === "string" ? celula.html : "";

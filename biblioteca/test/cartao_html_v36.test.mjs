@@ -92,3 +92,41 @@ test('A1 — sem HTML o link continua sublinhado (igual à v3.5)', async () => {
   assert.ok(valorDe(r.palco, 'card').classList.contains('mv-link'));
 });
 
+/* --------------------------------- A2 --------------------------------- */
+
+test('A2 — opção "Alinhar HTML": select na aba Estilo, Esquerda por padrão', async () => {
+  const r = await rodar(fixture(), (c) => c);
+  const op = r.definicao.options.alinhamentoDoHtmlMV;
+  assert.ok(op, 'opção existe');
+  assert.equal(op.type, 'string');
+  assert.equal(op.display, 'select');
+  assert.equal(op.section, 'Estilo');
+  assert.match(op.label, /Alinhar HTML/);
+  assert.ok(op.label.length <= 40, op.label);
+  assert.equal(op.default, 'esquerda');
+  const valores = JSON.parse(JSON.stringify(op.values.map((v) => Object.values(v)[0])));
+  assert.deepEqual(valores.sort(), ['centro', 'direita', 'esquerda']);
+});
+
+test('A2 — HTML sai à esquerda por padrão, mesmo com o item centralizado', async () => {
+  const r = await rodar(fixture(), LIGAR);
+  const v = valorDe(r.palco, 'card');
+  assert.equal(itemDe(r.palco, 'card').style.textAlign, 'center', 'o item continua centralizado (texto normal)');
+  assert.equal(v.style.textAlign, 'left');
+  // Texto normal (sem HTML) continua como hoje.
+  assert.equal(valorDe(r.palco, 'total').style.textAlign, '');
+});
+
+for (const [valor, css] of [['centro', 'center'], ['direita', 'right'], ['esquerda', 'left']]) {
+  test(`A2 — alinhamentoDoHtmlMV="${valor}" → text-align:${css} só no valor em HTML`, async () => {
+    const r = await rodar(fixture(), (c) => Object.assign(LIGAR(c), { alinhamentoDoHtmlMV: valor }));
+    assert.equal(valorDe(r.palco, 'card').style.textAlign, css);
+    assert.equal(valorDe(r.palco, 'total').style.textAlign, '');
+  });
+}
+
+test('A2 — sem HTML a opção não muda nada', async () => {
+  const r = await rodar(fixture({ html: false }), (c) => Object.assign(LIGAR(c), { alinhamentoDoHtmlMV: 'direita' }));
+  assert.equal(valorDe(r.palco, 'card').style.textAlign, '');
+});
+
