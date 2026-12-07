@@ -203,4 +203,4 @@ arquivados em `_arquivados/` e não devem ser retomados:
 - [x] 3.1 Colunas ocultas pelo Looker (com e sem pivô); `respeitarOcultosDoLooker`; debug dos ocultos
 - [x] 3.2 HTML do LookML em TODOS os layouts
 - [x] 3.3 `mostrarResumoDeLinhas` e `mostrarAvisoDeTotais`
-- [ ] Garantias, build, tag, URLs, docs
+- [x] Garantias, build, tag v3.7, URLs, docs

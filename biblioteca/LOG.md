@@ -3920,3 +3920,23 @@ próxima livre: v3.7. Tamanho antes: tabela_completa 359273 bytes.
   sem busca/CSV/"Ordenar por"), e a área rolável ocupa o espaço. Aviso de
   totais desligado: `ctx.avisar` não é chamado → o aviso fica display:none;
   a linha de totais continua.
+
+### Verificação (v3.7)
+- Garantias: test/garantias_v37.test.mjs (23 testes): fumaça nos 9 layouts
+  (com/sem pivô, com/sem ocultos, zero linhas, nulos, HTML malformado,
+  DOMParser indefinido, sanitizador lançando, grupos abertos/fechados,
+  totais, resumo ligado/desligado); config antiga (ausente/undefined/null
+  e `respeitarOcultosDoLooker: false` sem ocultos) com texto, DOM e alturas
+  IDÊNTICOS ao bundle v3.6 em todos os layouts (e com HTML ligado nos 4 de
+  tabela). Mudanças DE PROPÓSITO: ocultos presentes (3.1) e HTML ligado nos
+  layouts alternativos (3.2).
+- `npm test`: 1299 testes, 1298 ok, 1 pulado (o de sempre), 0 falhas.
+  `npm run seguranca`: sem violação. Build 2x: a 2ª não altera nada.
+  `npm run opcoes`: só ids novos (3).
+- Só tabela_completa mudou em dist/ (`git diff --stat v3.6 -- dist`: ela e
+  URLS.*); os outros 22 bundles byte a byte iguais à v3.6. node --check ok;
+  id/label iguais. Tamanho (bytes, LF): 359273 → 368027.
+- Tag v3.7 em 49660a0 (último commit de dist), enviada; 23 bundles; /*!.
+  URLs: c3ee9da. Guia: 99da9ad.
+PRÓXIMA AÇÃO: nenhuma no agente; conferir no Looker real (ocultos: mandar a
+saída do Modo debug se a coluna oculta continuar aparecendo).
