@@ -3780,3 +3780,45 @@ PRÓXIMA AÇÃO: nenhuma no agente; conferir no Looker real (ver resumo final).
   sendo item flex centralizado, a largura encolhe (tabela não ocupa 100%).
   (e) descartada: o ramo de HTML roda em todo layout e modo.
 - Só `cartao_multivalor` importa `html-seguro.js`.
+
+### Causa raiz (v3.5)
+- (b) principal: `htmlDoCampo` preferia o retorno de
+  `LookerCharts.Utils.htmlForCell` a `celula.html`. Quando o Looker devolve
+  só o texto do valor, o HTML do LookML era trocado por texto puro. O teste
+  da v3.4 escondia isso porque trocava `htmlForCell` por um que devolvia
+  `c.html`. Corrigido: `celula.html` primeiro; a ponte só sem `celula.html`,
+  com `rendered` contendo HTML, e só se devolver HTML.
+- (c) também: `font`, `center`, `table`, listas, títulos, `hr`, `<style>`,
+  `url()` e `href` relativo perdiam a formatação. Corrigido no sanitizador.
+- (d) parcial: `tabular-nums`, `line-height` herdado e largura encolhida
+  (item flex centralizado). Corrigido no CSS de `mv-com-html`.
+- (a) descartada sem pivô (célula crua com `html` chega); o cartão recusa
+  pivô (`aceitaPivo: false`), comportamento mantido. (e) descartada.
+
+### Itens
+- 3.2 a40c35f; 3.3 377a0af; 3.4 4940c5b; 3.1 cc8d0b6; garantias fedb16b;
+  guia 22917b0 (docs/GUIA_HTML_LOOKML.md).
+- Opções novas (aba Mais, desligadas): `imagensExternas` ("Imagens
+  externas"), `diagnosticoDoHtmlMV` ("Diagnóstico do HTML").
+  `npm run opcoes`: só esses dois ids a mais; nenhum removido/alterado.
+- Testes da v3.4 que exigiam `<table>` removida passaram a usar
+  `section/article` (ainda fora da lista); é a mudança pedida em 3.3.
+- Teste novo é `.test.mjs` (o `npm test` só roda `test/*.test.mjs`).
+
+### Verificação
+- `npm test`: 1113 testes, 1112 ok, 1 pulado (o mesmo de antes), 0 falhas.
+  `npm run seguranca`: sem violação. Build 2x: a 2ª não altera nada.
+- Config antiga (chaves novas ausentes/undefined/null/false): texto e DOM
+  dos cartões IDÊNTICOS ao bundle `v3.4` (git show), 3 fixtures.
+- `git diff --stat v3.4 -- biblioteca/dist`: só `cartao_multivalor.js`
+  (e URLS.*). Os outros 22 bundles byte a byte iguais (testado).
+- Tamanho (bytes, LF): cartao_multivalor 228517 → 244005 (+15488).
+- `node --check` nos 23 bundles; id/label iguais à v3.4.
+
+### Publicação v3.5
+- Tag NOVA `v3.5` (anotada) em cc8d0b6 (último commit de biblioteca/dist),
+  enviada. v3.1–v3.4 intocadas. `git ls-tree v3.5`: 23 bundles;
+  cartao_multivalor.js começa com `/*!`.
+- `npm run urls -- v3.5` em commit separado.
+- Trocar no Looker só a URL do `cartao_multivalor` (os outros não mudaram).
+PRÓXIMA AÇÃO: nenhuma no agente; conferir no Looker real com "Diagnóstico do HTML".
