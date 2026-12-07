@@ -1,12 +1,14 @@
 # Guia do HTML do LookML no Cartão Multi-Valores e na Tabela Completa
 
 Como fazer o `html:` de um campo do LookML aparecer no `cartao_multivalor`
-(desde a **v3.5**) e na `tabela_completa` (desde a **v3.6**) como nas
+(desde a **v3.5**) e na `tabela_completa` (desde a **v3.6**; em todos os
+layouts desde a **v3.7**) como nas
 visualizações nativas do Looker. Tudo aqui foi conferido no código
 (`src/core/html-seguro.js`, `src/core/diagnostico-html.js`,
 `src/charts/cartao_multivalor/index.js`, `src/charts/tabela_completa/html.js`).
 Testes: `test/html_nativo_looker.test.mjs`, `test/cartao_html_v36.test.mjs`,
-`test/tabela_html_v36.test.mjs` e `test/garantias_html_v36.test.mjs`.
+`test/tabela_html_v36.test.mjs`, `test/garantias_html_v36.test.mjs`,
+`test/tabela_v37.test.mjs` e `test/garantias_v37.test.mjs`.
 
 Os dois gráficos usam o MESMO sanitizador (seções 3 a 5) e o MESMO formato
 de diagnóstico (seção 6). O cartão está na seção 1; a tabela, na seção 7.
@@ -185,7 +187,7 @@ Como ler:
 Com o **Modo debug** também ligado, o mesmo texto vai para o console do
 navegador. Desligue o diagnóstico depois: ele é só para conferir.
 
-## 7. Tabela Completa (v3.6)
+## 7. Tabela Completa (v3.6, v3.7)
 
 ### Ligar
 
@@ -203,8 +205,16 @@ trouxer `html`. A coluna só conta como "com HTML" se alguma célula dela
 trouxer `html`. Sem nenhuma coluna assim, a tabela é exatamente a da v3.5,
 inclusive a altura das linhas.
 
-Vale nos layouts de tabela. Nos layouts alternativos (cartões, lista…), as
-células seguem em texto.
+Vale em **todos os layouts** desde a v3.7 (antes, só nos de tabela):
+
+| Layout | Como o HTML ocupa o espaço |
+|---|---|
+| Tabela, Planilha, Relatório financeiro, Ranking | linha de altura fixa (abaixo), com "HTML maior que a linha" |
+| Transposta | a grade inteira usa a mesma altura fixa, com "HTML maior que a linha" |
+| Cartões, Lista de app, Mestre e detalhe, Seções | sem corte forçado: o campo com HTML ganha a altura medida (ou a da opção) e o item cresce para caber |
+
+Nos layouts de item, todos os itens continuam com a MESMA altura (a lista
+desenha só o que está na tela). "Alinhar HTML" vale em todos.
 
 ### O que muda na célula
 
@@ -278,6 +288,51 @@ cada).
 - **Altura da linha:** é uma só para a tabela inteira. Um card muito mais
   alto que os das primeiras linhas é cortado (ou rola, com "Rolar dentro da
   célula").
-- **Layouts:** o HTML vale só nos layouts de tabela.
+- **Layouts de item:** a altura do campo com HTML é uma só (medida nas
+  primeiras linhas). Um card bem mais alto que esses é cortado no item.
 - **Texto puro:** a busca, a ordenação e o CSV não veem o texto que só
   existe no HTML.
+
+## 8. Outras opções da Tabela Completa (v3.7)
+
+### Campos ocultos pelo Looker
+
+| Opção (aba) | O que faz | Padrão |
+|---|---|---|
+| **Respeitar ocultos do Looker** (Dados) | campo oculto no painel de dados (ícone de ocultar) não vira coluna | ligada |
+
+- Ligada: um campo listado em `hidden_fields` não aparece como coluna (nem
+  em nenhuma coluna de pivô) e fica fora da busca, ordenação, totais,
+  cópia e CSV. Uma fórmula (Fórmula 1 a 8) que cita o campo continua lendo
+  o valor; a coluna calculada não some.
+- Pivô oculto (`hidden_pivots`): some só aquela coluna pivotada.
+- A opção da própria coluna ("Mostrar esta coluna") continua valendo: o
+  oculto do Looker só esconde, nunca reexibe.
+- Desligada: nenhum oculto do Looker é aplicado e todas as colunas
+  aparecem.
+
+**Confira no Looker real.** No simulador, a tabela já escondia
+`config.hidden_fields` antes da v3.7, e mesmo assim a coluna aparecia no
+Looker. Então o Looker entrega os ocultos de outro jeito, ainda não
+confirmado. A tabela aceita, na defensiva, as chaves `hidden_fields` (lista,
+texto JSON ou "a, b"), `query_fields_hidden` e `hidden_pivots` (objeto por
+chave do pivô, lista de chaves ou texto JSON). Se a coluna oculta continuar
+aparecendo:
+
+1. Ligue **Modo debug** (aba Mais) e abra o console do navegador (F12).
+2. Procure a linha `[tabela_completa] debug — ocultos do Looker`. Ela lista
+   toda chave com "hidden" que chegou do Looker (só nomes de campo e chaves
+   de pivô).
+3. Mande essa saída para ajustar a leitura.
+
+### Contagem de linhas e aviso de totais
+
+| Opção (aba) | O que faz | Padrão |
+|---|---|---|
+| **Mostrar contagem de linhas** (Estilo) | "N linha(s)", "N resultado(s) para …", "· N selecionada(s)" | ligada |
+| **Mostrar aviso de totais** (Dados) | aviso "O Looker não enviou os totais…" | ligada |
+
+Desligadas, o texto some em todos os layouts e o espaço é liberado. Se a
+barra ficar vazia (sem busca, sem "Exportar CSV" e, nos layouts
+alternativos, sem "Ordenar por"), ela sai e a tabela cresce. A linha de
+totais continua; só o aviso some.
