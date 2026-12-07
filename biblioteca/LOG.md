@@ -4084,7 +4084,7 @@ só por fim de linha (diff vazio): deixados como estão, sem versionar.
   geometria real de 3.1 a 3.5; pulados se não houver Chrome/Edge.
 - `npm test`: 1368 testes, 1367 ok, 1 pulado (o de sempre), 0 falhas.
   `npm run seguranca`: sem violação. Build 2x: a 2ª não altera nada.
-  `npm run opcoes`: só ids novos (13 globais/por coluna: redefinirLarguras,
+  `npm run opcoes`: só ids novos (6 globais e 3 por coluna: redefinirLarguras,
   larguraExataDasColunas, larguraMaximaDasColunasDeTexto,
   linhasMaximasAoQuebrar, larguraMinimaDaColuna,
   ocultarCabecalhoNoSuperCompacto; col_<id>_larguraMaxima, _larguraMinima,
