@@ -4954,7 +4954,10 @@
 .mv-item:hover.mv-com-destaque{background:rgba(127,127,127,.12);}
 .mv-rotulo{font-size:.78em;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .mv-valor{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.mv-valor.mv-com-html{white-space:normal;overflow:visible;text-overflow:clip;}
+.mv-valor.mv-com-html{white-space:normal;overflow:visible;text-overflow:clip;max-width:100%;line-height:normal;font-variant-numeric:normal;align-self:stretch;min-width:0;}
+.mv-com-html img{max-width:100%;}
+.mv-com-html table{width:100%;}
+.mv-link-html{cursor:pointer;}
 .mv-link{text-decoration:underline;cursor:pointer;}
 .mv-selo{display:inline-block;padding:2px 10px;border-radius:999px;font-weight:700;font-size:.85em;}
 .mv-barra{height:8px;border-radius:4px;overflow:hidden;}
