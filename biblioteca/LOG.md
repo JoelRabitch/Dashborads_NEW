@@ -4025,3 +4025,20 @@ só por fim de linha (diff vazio): deixados como estão, sem versionar.
   `touch-action:none`, z-index 2.
 - Conferido no Chrome: tile largo, estreito, exata, encolher, pivô,
   congeladas, planilha e duplo clique; nenhum ordena.
+
+### 3.4 feito — "Se não couber" por coluna
+- `col_<id>_aoExceder` ("Se não couber"): Herdar da tabela (padrão) |
+  Truncar com reticências | Quebrar linha | Só o início do texto. A da
+  coluna vence a global `quebrarTexto` (que continua). `linhasMaximasAoQuebrar`
+  ("Linhas máx. ao quebrar", Formato, 1–6, padrão 2).
+- DECISÃO: só a escolha EXPLÍCITA "Quebrar linha" na coluna multiplica a
+  altura. Colunas em "herdar" com a global em "Quebrar linha" seguem como na
+  v3.7 (quebram dentro da altura de sempre), senão configs antigas com a
+  global em "quebrar" mudariam de altura.
+- Altura: `alturaDaLinha × N`, FIXA para todas as linhas e grupos (a
+  virtualização continua com altura fixa); rodapé com a altura de sempre.
+  Conteúdo da célula num `.tc-clamp` (-webkit-line-clamp N; reticências além
+  de N linhas; texto inteiro no `title`). Célula com HTML ou desenho rico:
+  só a classe. HTML: `alturaDaLinhaComHtml` vence; altura medida = maior das duas.
+- Conferido no Chrome (N = 1, 2, 3, 6): alturas fixas, linhas encostadas
+  antes e depois de rolar, clamp cortando; "só o início" = nowrap + clip.

@@ -194,7 +194,8 @@ export function prepararHtmlDaTabela({ ctx, config, modelo, colunasVisiveis, lay
           if (!livre) alturaDoConteudo = altura;
           return;
         }
-        visual.alturaDoRodape = visual.alturaLinha;
+        // O rodapé fica com a altura de sempre (já guardada se uma coluna quebra linha, v3.8).
+        visual.alturaDoRodape = visual.alturaDoRodape || visual.alturaLinha;
         visual.alturaLinha = altura;
         // Margem da janela da virtualização em px (~120), não em linhas: com
         // linhas altas, 10 de margem seriam 10 cards a mais sanitizados.

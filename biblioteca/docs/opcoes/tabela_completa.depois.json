@@ -1089,6 +1089,15 @@
     "dinamica": false
   },
   {
+    "id": "linhasMaximasAoQuebrar",
+    "label": "Linhas máx. ao quebrar",
+    "rotuloCompleto": "Linhas máx. ao quebrar",
+    "section": "Estilo",
+    "type": "number",
+    "default": 2,
+    "dinamica": false
+  },
+  {
     "id": "cabecalhoVertical",
     "label": "Cabeçalho na vertical",
     "rotuloCompleto": "Cabeçalho com texto na vertical",
@@ -1980,6 +1989,15 @@
     "dinamica": true
   },
   {
+    "id": "col_dim_loja_aoExceder",
+    "label": "Coluna Loja · Se não couber",
+    "rotuloCompleto": "Coluna Loja · Se não couber",
+    "section": "Estilo",
+    "type": "string",
+    "default": "herdar",
+    "dinamica": true
+  },
+  {
     "id": "col_dim_loja_alinhamento",
     "label": "Coluna Loja · Alinhamento",
     "rotuloCompleto": "Coluna Loja · Alinhamento",
@@ -2301,6 +2319,15 @@
     "section": "Estilo",
     "type": "number",
     "default": 0,
+    "dinamica": true
+  },
+  {
+    "id": "col_med_vendas_aoExceder",
+    "label": "Coluna Vendas · Se não couber",
+    "rotuloCompleto": "Coluna Vendas · Se não couber",
+    "section": "Estilo",
+    "type": "string",
+    "default": "herdar",
     "dinamica": true
   },
   {
@@ -2679,6 +2706,15 @@
     "section": "Estilo",
     "type": "number",
     "default": 0,
+    "dinamica": true
+  },
+  {
+    "id": "col_med_pedidos_aoExceder",
+    "label": "Coluna Pedidos · Se não couber",
+    "rotuloCompleto": "Coluna Pedidos · Se não couber",
+    "section": "Estilo",
+    "type": "string",
+    "default": "herdar",
     "dinamica": true
   },
   {

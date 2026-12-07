@@ -10,7 +10,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { semPivo, comPivo, celula, campoDimensao, campoMedida, montarQueryResponse } from './fixtures/index.mjs';
+import { semPivo, comPivo, celula, campoDimensao, campoMedida, montarQueryResponse, rotulosLongos } from './fixtures/index.mjs';
 import { consultaDeCards } from './fixtures/cards_html.mjs';
 import { navegadorDisponivel, rodarNoNavegador } from './navegador.mjs';
 
@@ -35,6 +35,7 @@ const DADOS = {
   COM: comPivo({ linhas: 20 }),
   NUM: numerosGrandes(),
   CARDS: consultaDeCards({ linhas: 4, cards: 2 }),
+  LONGOS: rotulosLongos({ linhas: 200 }),
 };
 const perto = (a, b, tol = 1.5) => Math.abs(a - b) <= tol;
 
@@ -133,4 +134,32 @@ test('3.3 navegador — arrastar a alça com o mouse muda a coluna (sem ordenar)
   }
   assert.equal(R.congeladas.left, `${180 + 40}px`, 'a congelada da direita acompanha');
   assert.ok(perto(R.duplo.depoisDoDuplo, R.duplo.antes, 2), `duplo clique volta: ${R.duplo.antes} / ${R.duplo.depoisDoDuplo}`);
+});
+
+test('3.4 navegador — quebrar linha com altura fixa (line-clamp), rolagem sem sobreposição', { skip: pular }, () => {
+  const R = rodarNoNavegador(
+    `
+    function medir(api){var trs=Array.prototype.slice.call(api.palco.querySelectorAll('tbody tr:not(.tc-espacador)'));
+      var rs=trs.map(function(t){return t.getBoundingClientRect();});
+      var ok=true;for(var i=1;i<rs.length;i++){if(Math.abs(rs[i].top-rs[i-1].bottom)>0.6)ok=false;}
+      var c=trs[0].children[0].querySelector('.tc-clamp');
+      return {alturas:rs.map(function(r){return Math.round(r.height);}),encostadas:ok,clampAltura:c?Math.round(c.getBoundingClientRect().height):null,clampCorta:c?c.scrollHeight>c.clientHeight+1:null,linha:c?parseFloat(getComputedStyle(c).lineHeight):null};}
+    R.n={};[1,2,3,6].forEach(function(n){var A=preparar(D.LONGOS,{col_dim_descricao_aoExceder:'quebrar',linhasMaximasAoQuebrar:n,col_dim_descricao_larguraMaxima:220},700,500);R.n[n]=medir(A);
+      var rol=A.palco.querySelector('.tc-rolagem');rol.scrollTop=32*n*90;rol.dispatchEvent(new Event('scroll'));document.body.offsetHeight;R.n[n].depois=medir(A);});
+    var T=preparar(D.LONGOS,{col_dim_descricao_aoExceder:'inicio',col_dim_descricao_larguraMaxima:220},700);var td=T.palco.querySelector('tbody tr:not(.tc-espacador)').children[0];
+    R.inicio={overflow:getComputedStyle(td).textOverflow,ws:getComputedStyle(td).whiteSpace};
+    `,
+    DADOS
+  );
+  assert.equal(R.erro, undefined, R.erro);
+  for (const n of [1, 2, 3, 6]) {
+    const m = R.n[n];
+    assert.ok(m.alturas.every((h) => h === 32 * n), `N=${n}: ${m.alturas.slice(0, 5)}`);
+    assert.ok(m.encostadas, `N=${n}: linhas encostadas, sem sobreposição`);
+    assert.ok(m.clampAltura <= m.linha * n + 1, `N=${n}: clamp ${m.clampAltura} ≤ ${n} × ${m.linha}`);
+    if (n <= 3) assert.ok(m.clampCorta, `N=${n}: texto longo cortado pelo line-clamp`);
+    assert.ok(m.depois.alturas.every((h) => h === 32 * n) && m.depois.encostadas, `N=${n}: depois de rolar`);
+  }
+  assert.equal(R.inicio.overflow, 'clip');
+  assert.equal(R.inicio.ws, 'nowrap');
 });

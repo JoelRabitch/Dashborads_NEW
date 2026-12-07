@@ -26,6 +26,7 @@ import {
   filtrarIndices,
   montarCsv,
   idDoCampo,
+  aplicarQuebraNaAltura,
 } from './render.js';
 import { regrasDeFormula } from './calculadas.js';
 import { layoutEscolhido, LAYOUTS_DE_TABELA, desenharLayoutAlternativo } from './layouts.js';
@@ -413,6 +414,8 @@ export default defineViz({
     const htmlDaTabela = prepararHtmlDaTabela({ ctx, config, modelo, colunasVisiveis, layout: layoutEscolhido(config) });
 
     const visual = resolverVisual(config, tema);
+    // "Se não couber" = Quebrar linha em alguma coluna (v3.8): altura × N.
+    if (LAYOUTS_DE_TABELA.has(layoutEscolhido(config))) aplicarQuebraNaAltura(visual, colunasVisiveis, config);
     ctx.visualDaTabela = visual;
     const nulo = textoParaNulo(config);
     const porId = new Map(colunas.map((c) => [c.id, c]));

@@ -316,6 +316,17 @@ export function opcoesEstaticas() {
           { rotulo: 'Quebrar linha', valor: 'quebrar' },
         ]),
       },
+      // v3.8: linhas das colunas com "Se não couber" = Quebrar linha.
+      linhasMaximasAoQuebrar: {
+        type: 'number',
+        label: 'Linhas máx. ao quebrar',
+        section: 'Formato',
+        display: 'range',
+        min: 1,
+        max: 6,
+        step: 1,
+        default: 2,
+      },
       cabecalhoVertical: {
         type: 'boolean',
         label: 'Cabeçalho com texto na vertical',
@@ -612,6 +623,21 @@ export function opcoesPorColuna(colunas, colunasNumericas = []) {
       max: 800,
       step: 10,
       default: 0,
+    };
+    // v3.8: "Se não couber" só nesta coluna (herdar = a global "Texto que
+    // não cabe"). Quebrar linha: altura fixa × "Linhas máx. ao quebrar".
+    saida[`col_${chave}_aoExceder`] = {
+      type: 'string',
+      label: 'Se não couber',
+      section: secao,
+      display: 'select',
+      default: 'herdar',
+      values: listaDeValores([
+        { rotulo: 'Herdar da tabela', valor: 'herdar' },
+        { rotulo: 'Truncar com reticências', valor: 'truncar' },
+        { rotulo: 'Quebrar linha', valor: 'quebrar' },
+        { rotulo: 'Só o início do texto', valor: 'inicio' },
+      ]),
     };
     saida[`col_${chave}_alinhamento`] = {
       type: 'string',

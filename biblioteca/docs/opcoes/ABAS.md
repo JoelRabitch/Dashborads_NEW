@@ -139,6 +139,7 @@ Ids marcados com ★ são novos (não existiam antes).
 | `cabecalhoFixo` | Visual | Estilo | Cabeçalho fixo ao rolar |  |
 | `rodapeFixo` | Visual | Estilo | Totais fixos no rodapé |  |
 | `quebrarTexto` | Visual | Estilo | Texto que não cabe |  |
+| `linhasMaximasAoQuebrar` ★ | — | Estilo | Linhas máx. ao quebrar |  |
 | `cabecalhoVertical` | Visual | Estilo | Cabeçalho na vertical | Cabeçalho com texto na vertical |
 | `mostrarNumeroDaLinha` | Visual | Estilo | Mostrar número da linha |  |
 | `usarHtmlDoLookerTab` ★ | — | Estilo | HTML do LookML (todas) |  |
@@ -238,6 +239,7 @@ Ids marcados com ★ são novos (não existiam antes).
 | `col_dim_loja_largura` | Visual | Estilo | Coluna Loja · Largura (px) | Coluna Loja · Largura (px, 0 = padrão) |
 | `col_dim_loja_larguraMaxima` ★ | — | Estilo | Coluna Loja · Largura máxima | Coluna Loja · Largura máxima (px, 0 = sem limite) |
 | `col_dim_loja_larguraMinima` ★ | — | Estilo | Coluna Loja · Largura mínima | Coluna Loja · Largura mínima (px, 0 = padrão) |
+| `col_dim_loja_aoExceder` ★ | — | Estilo | Coluna Loja · Se não couber |  |
 | `col_dim_loja_alinhamento` | Visual | Estilo | Coluna Loja · Alinhamento |  |
 | `col_dim_loja_tipoDeCelula` | Visual | Estilo | Coluna Loja · Tipo de célula |  |
 | `col_dim_loja_corDoTexto` | Visual | Estilo | Coluna Loja · Cor do texto |  |
@@ -274,6 +276,7 @@ Ids marcados com ★ são novos (não existiam antes).
 | `col_med_vendas_largura` | Visual | Estilo | Coluna Vendas · Largura (px) | Coluna Vendas · Largura (px, 0 = padrão) |
 | `col_med_vendas_larguraMaxima` ★ | — | Estilo | Coluna Vendas · Largura máxima | Coluna Vendas · Largura máxima (px, 0 = sem limite) |
 | `col_med_vendas_larguraMinima` ★ | — | Estilo | Coluna Vendas · Largura mínima | Coluna Vendas · Largura mínima (px, 0 = padrão) |
+| `col_med_vendas_aoExceder` ★ | — | Estilo | Coluna Vendas · Se não couber |  |
 | `col_med_vendas_alinhamento` | Visual | Estilo | Coluna Vendas · Alinhamento |  |
 | `col_med_vendas_tipoDeCelula` | Visual | Estilo | Coluna Vendas · Tipo de célula |  |
 | `col_med_vendas_corDoTexto` | Visual | Estilo | Coluna Vendas · Cor do texto |  |
@@ -316,6 +319,7 @@ Ids marcados com ★ são novos (não existiam antes).
 | `col_med_pedidos_largura` | Visual | Estilo | Coluna Pedidos · Largura (px) | Coluna Pedidos · Largura (px, 0 = padrão) |
 | `col_med_pedidos_larguraMaxima` ★ | — | Estilo | Coluna Pedidos · Largura máxima | Coluna Pedidos · Largura máxima (px, 0 = sem limite) |
 | `col_med_pedidos_larguraMinima` ★ | — | Estilo | Coluna Pedidos · Largura mínima | Coluna Pedidos · Largura mínima (px, 0 = padrão) |
+| `col_med_pedidos_aoExceder` ★ | — | Estilo | Coluna Pedidos · Se não couber |  |
 | `col_med_pedidos_alinhamento` | Visual | Estilo | Coluna Pedidos · Alinhamento |  |
 | `col_med_pedidos_tipoDeCelula` | Visual | Estilo | Coluna Pedidos · Tipo de célula |  |
 | `col_med_pedidos_corDoTexto` | Visual | Estilo | Coluna Pedidos · Cor do texto |  |

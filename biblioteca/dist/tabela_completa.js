@@ -5337,6 +5337,10 @@
 .tc-tabela th,.tc-tabela td{padding:0 8px;overflow:hidden;text-align:left;vertical-align:middle;
   white-space:nowrap;text-overflow:ellipsis;}
 .tc-quebrar th,.tc-quebrar td{white-space:normal;word-break:break-word;}
+.tc-tabela td.tc-ex-truncar{white-space:nowrap;text-overflow:ellipsis;}
+.tc-tabela td.tc-ex-inicio{white-space:nowrap;text-overflow:clip;}
+.tc-tabela td.tc-ex-quebrar{white-space:normal;}
+.tc-clamp{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;white-space:normal;word-break:break-word;}
 .tc-tabela thead th{position:sticky;z-index:3;font-weight:600;user-select:none;}
 .tc-tabela thead th.tc-fixa{z-index:5;}
 .tc-tabela td.tc-fixa{position:sticky;z-index:2;}
@@ -5658,6 +5662,8 @@
       // scrollTop se ele fosse aplicado antes de existir conteúdo.
       topoDesejado: estado.rolagemTopo || 0,
       janelaAtual: null,
+      // "Se não couber" por coluna (3.4): modo por id (só os não herdados).
+      excesso: modosDeExcesso(colunasVisiveis),
       // Números que não cabem no máximo (3.2): largura da coluna, por id.
       limitesDoNumero: new Map(colunasVisiveis.map((c, i) => [c.id, plano.limitesDoNumero && plano.limitesDoNumero[i] || 0])),
       // Layout "Ranking" (5.5, v3): maior |valor| por coluna, para as barras.
@@ -6171,6 +6177,8 @@
           realcarTrechos(td, estadoDeDesenho.realce.trechos);
         }
         if (estadoDeDesenho.barras && coluna.ehMedida) barraNoFundo(td, coluna, linha, itens, modelo, estadoDeDesenho);
+        const modoDeExcesso = estadoDeDesenho.excesso.get(coluna.id);
+        if (modoDeExcesso) aplicarExcesso(td, modoDeExcesso, visual);
         if (aoMenuDeContexto) {
           ctx.eventos.on(td, "contextmenu", (ev) => aoMenuDeContexto(ev, { coluna, linha, indiceDaLinha, td }));
         }
@@ -6203,6 +6211,42 @@
     const cor = comOpacidade(coluna.corDaBarra || "#4276BE", 0.22);
     td.classList.add("tc-com-barra");
     td.style.backgroundImage = `linear-gradient(90deg, ${cor} ${pct}%, transparent ${pct}%)`;
+  }
+  var MODOS_DE_EXCESSO = /* @__PURE__ */ new Set(["truncar", "quebrar", "inicio"]);
+  function modosDeExcesso(colunasVisiveis) {
+    const saida = /* @__PURE__ */ new Map();
+    for (const c of colunasVisiveis) if (MODOS_DE_EXCESSO.has(c.aoExceder)) saida.set(c.id, c.aoExceder);
+    return saida;
+  }
+  function linhasAoQuebrar(config) {
+    const n = Math.round(Number(config && config.linhasMaximasAoQuebrar));
+    return Number.isFinite(n) && n >= 1 ? Math.min(6, n) : 2;
+  }
+  function aplicarQuebraNaAltura(visual, colunasVisiveis, config) {
+    try {
+      if (!(colunasVisiveis || []).some((c) => c.aoExceder === "quebrar")) return;
+      const n = linhasAoQuebrar(config);
+      visual.linhasAoQuebrar = n;
+      visual.alturaDoRodape = visual.alturaLinha;
+      visual.alturaLinha = visual.alturaLinha * n;
+    } catch (_) {
+    }
+  }
+  function aplicarExcesso(td, modo, visual) {
+    try {
+      td.classList.add(`tc-ex-${modo}`);
+      if (modo !== "quebrar" || td.classList.contains("tc-com-html")) return;
+      if (td.querySelector("div, img, svg, canvas, table")) return;
+      const n = visual.linhasAoQuebrar || 2;
+      const clamp = td.ownerDocument.createElement("div");
+      clamp.className = "tc-clamp";
+      clamp.style.setProperty("-webkit-line-clamp", String(n));
+      const alturaDaLinha = Math.floor((visual.alturaLinha - 2) / n);
+      clamp.style.lineHeight = `${Math.max(10, Math.min(Math.round((visual.tamanhoFonte || 12) * 1.4), alturaDaLinha))}px`;
+      while (td.firstChild) clamp.appendChild(td.firstChild);
+      td.appendChild(clamp);
+    } catch (_) {
+    }
   }
   function linhaDeGrupo({ item, ctx, colunasVisiveis, visual, config, modelo, fixas, deslocamentos, aoAlternarGrupo }) {
     const tr = criarEl("tr", { classe: "tc-grupo" });
@@ -7395,6 +7439,17 @@
             { rotulo: "Quebrar linha", valor: "quebrar" }
           ])
         },
+        // v3.8: linhas das colunas com "Se não couber" = Quebrar linha.
+        linhasMaximasAoQuebrar: {
+          type: "number",
+          label: "Linhas m\xE1x. ao quebrar",
+          section: "Formato",
+          display: "range",
+          min: 1,
+          max: 6,
+          step: 1,
+          default: 2
+        },
         cabecalhoVertical: {
           type: "boolean",
           label: "Cabe\xE7alho com texto na vertical",
@@ -7670,6 +7725,19 @@
         max: 800,
         step: 10,
         default: 0
+      };
+      saida[`col_${chave}_aoExceder`] = {
+        type: "string",
+        label: "Se n\xE3o couber",
+        section: secao,
+        display: "select",
+        default: "herdar",
+        values: listaDeValores([
+          { rotulo: "Herdar da tabela", valor: "herdar" },
+          { rotulo: "Truncar com retic\xEAncias", valor: "truncar" },
+          { rotulo: "Quebrar linha", valor: "quebrar" },
+          { rotulo: "S\xF3 o in\xEDcio do texto", valor: "inicio" }
+        ])
       };
       saida[`col_${chave}_alinhamento`] = {
         type: "string",
@@ -8050,6 +8118,8 @@
       larguraPadrao,
       larguraMaximaDaOpcao: Number(opcaoDaColuna(config, id, "larguraMaxima")) || 0,
       larguraMinimaDaOpcao: Number(opcaoDaColuna(config, id, "larguraMinima")) || 0,
+      // "Se não couber" desta coluna (v3.8); herdar = a global quebrarTexto.
+      aoExceder: opcaoDaColuna(config, id, "aoExceder") || "herdar",
       alinhamento: alinhamento === "auto" ? alinhamentoPadrao : alinhamento,
       visivel: visivelOpcao === void 0 ? true : !!visivelOpcao,
       tipoDeCelula: opcaoDaColuna(config, id, "tipoDeCelula") || "auto",
@@ -8599,7 +8669,7 @@
             if (!livre) alturaDoConteudo = altura;
             return;
           }
-          visual.alturaDoRodape = visual.alturaLinha;
+          visual.alturaDoRodape = visual.alturaDoRodape || visual.alturaLinha;
           visual.alturaLinha = altura;
           visual.margemDeLinhas = Math.max(1, Math.ceil(120 / altura));
           alturaDoConteudo = Math.max(8, altura - (visual.bordasHorizontais ? 1 : 0));
@@ -9141,6 +9211,7 @@
       }
       const htmlDaTabela = prepararHtmlDaTabela({ ctx, config, modelo, colunasVisiveis, layout: layoutEscolhido(config) });
       const visual = resolverVisual(config, tema);
+      if (LAYOUTS_DE_TABELA.has(layoutEscolhido(config))) aplicarQuebraNaAltura(visual, colunasVisiveis, config);
       ctx.visualDaTabela = visual;
       const nulo = textoParaNulo(config);
       const porId = new Map(colunas.map((c) => [c.id, c]));

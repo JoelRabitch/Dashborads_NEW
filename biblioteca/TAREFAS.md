@@ -209,6 +209,6 @@ arquivados em `_arquivados/` e não devem ser retomados:
 - [x] 3.1 Larguras por coluna (bug): função única de largura efetiva; arraste × opção; `redefinirLarguras`; `larguraExataDasColunas`; chaves únicas; debug
 - [x] 3.2 Largura máxima e mínima por coluna e global de texto
 - [x] 3.3 Redimensionar com o mouse (bug)
-- [ ] 3.4 "Se não couber" por coluna; `linhasMaximasAoQuebrar`
+- [x] 3.4 "Se não couber" por coluna; `linhasMaximasAoQuebrar`
 - [ ] 3.5 Layout "Super compacto"
 - [ ] Garantias, build, tag, URLs, docs

@@ -258,6 +258,8 @@ function montarColuna({ id, tipo, campo, pivo, rotuloPadrao, larguraPadrao, alin
     larguraPadrao,
     larguraMaximaDaOpcao: Number(opcaoDaColuna(config, id, 'larguraMaxima')) || 0,
     larguraMinimaDaOpcao: Number(opcaoDaColuna(config, id, 'larguraMinima')) || 0,
+    // "Se não couber" desta coluna (v3.8); herdar = a global quebrarTexto.
+    aoExceder: opcaoDaColuna(config, id, 'aoExceder') || 'herdar',
     alinhamento: alinhamento === 'auto' ? alinhamentoPadrao : alinhamento,
     visivel: visivelOpcao === undefined ? true : !!visivelOpcao,
     tipoDeCelula: opcaoDaColuna(config, id, 'tipoDeCelula') || 'auto',

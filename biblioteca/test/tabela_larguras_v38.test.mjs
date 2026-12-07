@@ -22,7 +22,8 @@ import { readFileSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { semPivo, comPivo, celula, campoDimensao, campoMedida, montarQueryResponse } from './fixtures/index.mjs';
+import { semPivo, comPivo, celula, campoDimensao, campoMedida, montarQueryResponse, rotulosLongos } from './fixtures/index.mjs';
+import { consultaDeCards } from './fixtures/cards_html.mjs';
 import { montarAmbiente, criarInstancia, configPadrao } from './ambiente.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -478,4 +479,102 @@ test('3.3 — com colunas congeladas, as da direita acompanham durante o arraste
   });
   assert.equal(r.extra.durante, '220px');
   assert.equal(r.extra.depois, '220px');
+});
+
+/* ================================== 3.4 ================================== */
+
+const linhasDoCorpo = (palco) => Array.from(palco.querySelectorAll('.tc-tabela tbody tr:not(.tc-espacador)'));
+
+test('3.4 — opções: col_<id>_aoExceder (herdar e 4 modos) e linhasMaximasAoQuebrar (1 a 6, padrão 2)', async () => {
+  const r = await rodar(semPivo({ linhas: 3 }));
+  const op = r.definicao.options.col_dim_loja_aoExceder;
+  assert.ok(op);
+  assert.equal(op.type, 'string');
+  assert.equal(op.display, 'select');
+  assert.equal(op.default, 'herdar');
+  assert.deepEqual([...op.values.map((v) => Object.values(v)[0])], ['herdar', 'truncar', 'quebrar', 'inicio']);
+  assert.equal(op.section, r.definicao.options.col_dim_loja_largura.section);
+  const n = r.definicao.options.linhasMaximasAoQuebrar;
+  assert.equal(n.type, 'number');
+  assert.equal(n.min, 1);
+  assert.equal(n.max, 6);
+  assert.equal(n.default, 2);
+});
+
+test('3.4 — herdar (padrão): sem classes novas e altura de sempre', async () => {
+  const r = await rodar(rotulosLongos({ linhas: 6 }));
+  assert.equal(r.palco.querySelectorAll('[class*="tc-ex-"]').length, 0);
+  assert.ok(linhasDoCorpo(r.palco).every((tr) => tr.style.height === '32px'));
+});
+
+test('3.4 — truncar e "só o início" por coluna (a coluna vence a global)', async () => {
+  const f = rotulosLongos({ linhas: 6 });
+  const r = await rodar(f, { quebrarTexto: 'quebrar', col_dim_descricao_aoExceder: 'truncar', col_med_valor_aoExceder: 'inicio' });
+  const tr = linhasDoCorpo(r.palco)[0];
+  assert.ok(tr.children[0].classList.contains('tc-ex-truncar'));
+  assert.ok(tr.children[1].classList.contains('tc-ex-inicio'));
+  assert.ok(r.palco.querySelector('.tc-tabela').classList.contains('tc-quebrar'), 'a global continua');
+  assert.equal(tr.children[0].title, f.data[0].descricao.value);
+  const css = Array.from(r.palco.querySelectorAll('style')).map((s) => s.textContent).join('\n');
+  assert.match(css, /td\.tc-ex-truncar\{[^}]*white-space:nowrap[^}]*text-overflow:ellipsis/);
+  assert.match(css, /td\.tc-ex-inicio\{[^}]*white-space:nowrap[^}]*text-overflow:clip/);
+  assert.ok(linhasDoCorpo(r.palco).every((t) => t.style.height === '32px'), 'sem coluna quebrando, altura de sempre');
+});
+
+test('3.4 — quebrar linha: altura FIXA = linha × N (1 a 6), line-clamp e texto inteiro no title', async () => {
+  const f = rotulosLongos({ linhas: 40 });
+  for (const n of [1, 2, 3, 4, 5, 6]) {
+    const r = await rodar(f, { col_dim_descricao_aoExceder: 'quebrar', linhasMaximasAoQuebrar: n }, { largura: 600 });
+    const trs = linhasDoCorpo(r.palco);
+    assert.ok(trs.length > 0);
+    assert.ok(trs.every((tr) => tr.style.height === `${32 * n}px`), `N=${n}: ${trs.map((t) => t.style.height)}`);
+    const td = trs[0].children[0];
+    const clamp = td.querySelector('.tc-clamp');
+    assert.ok(clamp, `N=${n}: conteúdo dentro do .tc-clamp`);
+    assert.equal(clamp.style.webkitLineClamp || clamp.style.getPropertyValue('-webkit-line-clamp'), String(n));
+    assert.equal(td.title, f.data[0].descricao.value);
+    assert.ok(td.classList.contains('tc-ex-quebrar'));
+    // Espaçador de baixo = linhas que faltam × altura fixa (rolagem sem sobreposição).
+    const espacadores = Array.from(r.palco.querySelectorAll('.tc-espacador'));
+    for (const e of espacadores) assert.equal(px(e.style.height) % (32 * n), 0, `N=${n}: espaçador ${e.style.height}`);
+    // Rodapé fica com a altura de sempre.
+    const tf = r.palco.querySelector('.tc-tabela tfoot td');
+    assert.equal(tf.style.height, '32px');
+  }
+});
+
+test('3.4 — quebrar + rolagem: a janela depois de rolar usa a mesma altura fixa', async () => {
+  const r = await rodar(rotulosLongos({ linhas: 300 }), { col_dim_descricao_aoExceder: 'quebrar', linhasMaximasAoQuebrar: 3 }, {
+    agir: async (palco, amb) => {
+      const rol = palco.querySelector('.tc-rolagem');
+      Object.defineProperty(rol, 'scrollTop', { value: 96 * 120, configurable: true, writable: true });
+      rol.dispatchEvent(new amb.window.Event('scroll'));
+      const trs = linhasDoCorpo(palco);
+      const primeiro = palco.querySelector('.tc-espacador');
+      return { alturas: trs.map((t) => t.style.height), espacador: primeiro ? primeiro.style.height : '', texto: trs[0].children[0].textContent };
+    },
+  });
+  assert.ok(r.extra.alturas.every((h) => h === '96px'), r.extra.alturas.join(','));
+  assert.equal(px(r.extra.espacador) % 96, 0);
+  assert.match(r.extra.texto, /^Item 1\d\d /);
+});
+
+test('3.4 — quebrar convive com o HTML do LookML (a altura do HTML prevalece)', async () => {
+  const f = consultaDeCards({ linhas: 4 });
+  const r = await rodar(f, { usarHtmlDoLookerTab: true, alturaDaLinhaComHtml: 110, col_dim_grupo_aoExceder: 'quebrar' });
+  assert.ok(linhasDoCorpo(r.palco).every((tr) => tr.style.height === '110px'));
+  const r2 = await rodar(f, { usarHtmlDoLookerTab: true, alturaDaLinhaComHtml: 40, col_dim_grupo_aoExceder: 'quebrar', linhasMaximasAoQuebrar: 3 });
+  assert.ok(linhasDoCorpo(r2.palco).every((tr) => tr.style.height === '40px'), 'a da opção de HTML vence');
+});
+
+test('3.4 — busca, cópia e CSV continuam com o texto inteiro', async () => {
+  const f = rotulosLongos({ linhas: 5 });
+  const r = await rodar(f, { col_dim_descricao_aoExceder: 'quebrar', col_dim_descricao_larguraMaxima: 80 }, {
+    agir: async (palco) => {
+      const td = linhasDoCorpo(palco)[0].children[0];
+      return { texto: td.textContent, title: td.title };
+    },
+  });
+  assert.equal(r.extra.texto, f.data[0].descricao.value);
+  assert.equal(r.extra.title, f.data[0].descricao.value);
 });
