@@ -31,7 +31,9 @@ import { regrasDeFormula } from './calculadas.js';
 import { layoutEscolhido, LAYOUTS_DE_TABELA, desenharLayoutAlternativo } from './layouts.js';
 import { prepararHtmlDaTabela, dadosDoDiagnostico, colocarDiagnostico } from './html.js';
 import { modeloDaTabela, escreverDebugDosOcultos } from './ocultos.js';
-import { prepararArrastes, guardarArraste, larguraEfetiva } from './larguras.js';
+import { prepararArrastes, guardarArraste, larguraEfetiva, FOLGA_DA_CELULA } from './larguras.js';
+import { larguraDoTexto } from '../../core/medida-texto.js';
+import { formatarCurto } from '../../core/format.js';
 
 /** Espera depois da última tecla antes de filtrar (ms). */
 // Espera curta depois da última tecla (5.3, v3: "debounce curto").
@@ -90,7 +92,7 @@ function criarPintorDeCelula(ctx, nulo, contextos, porId, comparacao, htmlDaTabe
   // Formatação condicional por fórmula (5.4, v3): "Colorir a linha/células".
   const porFormula = regrasDeFormula(modelo, config);
 
-  return function pintarCelula({ td, coluna, linha, indiceDaLinha }) {
+  return function pintarCelula({ td, coluna, linha, indiceDaLinha, larguraDoNumero = 0 }) {
     const estatistica = contextos.get(coluna.id) || null;
 
     // HTML do LookML (v3.6): essas células não piscam com a mudança de valor.
@@ -152,6 +154,9 @@ function criarPintorDeCelula(ctx, nulo, contextos, porId, comparacao, htmlDaTabe
       });
     } else {
       definirTexto(td, texto);
+      // Número que não cabe nem no máximo da coluna (v3.8): K/M/B só nesta
+      // célula; o title, a busca, a cópia e o CSV ficam com o texto inteiro.
+      if (larguraDoNumero > 0) compactarSeNaoCouber(td, coluna, linha, texto, larguraDoNumero, ctx.visualDaTabela);
     }
     td.title = textoEquivalente;
 
@@ -187,6 +192,20 @@ function criarPintorDeCelula(ctx, nulo, contextos, porId, comparacao, htmlDaTabe
       });
     }
   };
+}
+
+/** Escreve o número em K/M/B se o texto não couber em `largura` px. */
+function compactarSeNaoCouber(td, coluna, linha, texto, largura, visual) {
+  try {
+    if (!coluna.ehMedida || !texto) return;
+    const fonte = (visual && visual.tamanhoFonte) || 12;
+    if (larguraDoTexto(texto, fonte) <= largura - FOLGA_DA_CELULA) return;
+    const valor = coluna.valorNumerico(linha);
+    if (valor === null || valor === undefined || !Number.isFinite(valor)) return;
+    definirTexto(td, `${coluna.prefixo || ''}${formatarCurto(valor)}${coluna.sufixo || ''}`);
+  } catch (_) {
+    /* fica o texto inteiro */
+  }
 }
 
 /**
@@ -493,6 +512,7 @@ export default defineViz({
         // Layouts alternativos (v3.7): quais colunas desenham HTML.
         colunasComHtml: htmlDaTabela.ativo ? htmlDaTabela.colunas : null,
         avisosDeLargura,
+        textoNulo: nulo,
 
         aoOrdenar(colunaId, acumular) {
           const atual = estado.ordenacao.find((o) => o.colunaId === colunaId);

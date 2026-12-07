@@ -274,6 +274,17 @@ export function opcoesEstaticas() {
         step: 10,
         default: 180,
       },
+      // v3.8: máximo das dimensões e campos de texto sem máximo próprio.
+      larguraMaximaDasColunasDeTexto: {
+        type: 'number',
+        label: 'Largura máx. das colunas de texto (px)',
+        section: 'Formato',
+        display: 'range',
+        min: 0,
+        max: 800,
+        step: 10,
+        default: 0,
+      },
       colunasFixasAEsquerda: {
         type: 'number',
         label: 'Quantas colunas ficam fixas à esquerda',
@@ -577,6 +588,28 @@ export function opcoesPorColuna(colunas, colunasNumericas = []) {
       display: 'range',
       min: 0,
       max: 500,
+      step: 10,
+      default: 0,
+    };
+    // v3.8: limites da largura (0 = como antes). O máximo vale também para
+    // a largura fixa e o arraste; mínimo maior que o máximo: vale o máximo.
+    saida[`col_${chave}_larguraMaxima`] = {
+      type: 'number',
+      label: 'Largura máxima (px, 0 = sem limite)',
+      section: secao,
+      display: 'range',
+      min: 0,
+      max: 800,
+      step: 10,
+      default: 0,
+    };
+    saida[`col_${chave}_larguraMinima`] = {
+      type: 'number',
+      label: 'Largura mínima (px, 0 = padrão)',
+      section: secao,
+      display: 'range',
+      min: 0,
+      max: 800,
       step: 10,
       default: 0,
     };

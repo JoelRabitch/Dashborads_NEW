@@ -256,6 +256,8 @@ function montarColuna({ id, tipo, campo, pivo, rotuloPadrao, larguraPadrao, alin
     // efetiva (larguras.js) saber a origem e invalidar arrastes antigos.
     larguraDaOpcao: Number.isFinite(larguraCustomizada) && larguraCustomizada > 0 ? larguraCustomizada : 0,
     larguraPadrao,
+    larguraMaximaDaOpcao: Number(opcaoDaColuna(config, id, 'larguraMaxima')) || 0,
+    larguraMinimaDaOpcao: Number(opcaoDaColuna(config, id, 'larguraMinima')) || 0,
     alinhamento: alinhamento === 'auto' ? alinhamentoPadrao : alinhamento,
     visivel: visivelOpcao === undefined ? true : !!visivelOpcao,
     tipoDeCelula: opcaoDaColuna(config, id, 'tipoDeCelula') || 'auto',

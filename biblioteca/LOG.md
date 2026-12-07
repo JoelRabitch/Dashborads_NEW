@@ -3987,3 +3987,21 @@ só por fim de linha (diff vazio): deixados como estão, sem versionar.
   Sem nada configurado: <col> e tabela idênticos à v3.7 (modo `auto`).
 - Testes: tabela_larguras_v38 (jsdom) e tabela_larguras_navegador_v38
   (Chrome headless real; pulado sem navegador). `npm test`: 1310, 0 falhas.
+
+### 3.2 feito — largura máxima e mínima
+- Por coluna: `col_<id>_larguraMaxima` e `col_<id>_larguraMinima` (range
+  0–800, passo 10, padrão 0). Global `larguraMaximaDasColunasDeTexto`
+  (Formato): dimensões e calculadas de texto sem máximo próprio; a da
+  coluna vence. `limitesDaColuna` dentro da `larguraEfetiva`: vale para a
+  largura fixa, o padrão e o arraste (`faixaDoArraste`, piso 50 ou o mínimo).
+- Mínimo > máximo: a coluna fica NO máximo; o debug escreve "mínimo X maior
+  que o máximo Y: vale o máximo".
+- Números (coluna de medida com limite): a largura do número inteiro mais
+  largo (medida-texto.js, até 5.000 linhas ou amostra) vence a configurada,
+  até o máximo; se nem no máximo couber, só as células que não cabem saem
+  em K/M/B (`formatarCurto`), com o texto inteiro no `title` (busca, cópia
+  e CSV não mudam). Sem limite: como antes.
+- HTML do LookML: cortado na largura da coluna (o td já tinha
+  overflow:hidden; com a tabela em layout fixo, a largura passa a valer).
+- Conferido no Chrome: global de texto 120 px real, número inteiro cabe,
+  K/M/B cabe em 50 px, célula HTML com 150 px.

@@ -10,11 +10,32 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { semPivo, comPivo } from './fixtures/index.mjs';
+import { semPivo, comPivo, celula, campoDimensao, campoMedida, montarQueryResponse } from './fixtures/index.mjs';
+import { consultaDeCards } from './fixtures/cards_html.mjs';
 import { navegadorDisponivel, rodarNoNavegador } from './navegador.mjs';
 
 const pular = navegadorDisponivel ? false : 'sem Chrome/Edge (defina BL_NAVEGADOR)';
-const DADOS = { SEM: semPivo({ linhas: 30, comNulos: false }), COM: comPivo({ linhas: 20 }) };
+/** Medida com valores grandes (texto largo). */
+function numerosGrandes() {
+  const data = [];
+  for (let i = 0; i < 8; i++) {
+    const v = 1234567.89 * (i + 1);
+    data.push({ loja: celula(`Loja com nome bem comprido ${i}`), receita: celula(v, v.toLocaleString('en-US', { minimumFractionDigits: 2 })) });
+  }
+  return {
+    data,
+    queryResponse: montarQueryResponse({
+      dimensoes: [campoDimensao('loja', 'Loja')],
+      medidas: [campoMedida('receita', 'Receita', { valueFormat: '#,##0.00' })],
+    }),
+  };
+}
+const DADOS = {
+  SEM: semPivo({ linhas: 30, comNulos: false }),
+  COM: comPivo({ linhas: 20 }),
+  NUM: numerosGrandes(),
+  CARDS: consultaDeCards({ linhas: 4, cards: 2 }),
+};
 const perto = (a, b, tol = 1.5) => Math.abs(a - b) <= tol;
 
 test('3.1 navegador — a célula respeita col_<id>_largura (soma menor e maior que o contêiner, com pivô)', { skip: pular }, () => {
@@ -54,4 +75,31 @@ test('3.1 navegador — a célula respeita col_<id>_largura (soma menor e maior 
   assert.ok(perto(R.pivoEstreito.tds[R.pivo.indice], 300), `pivô estreito: ${R.pivoEstreito.tds}`);
   // Congeladas: o deslocamento da 2ª é a largura efetiva da 1ª.
   assert.deepEqual(R.congeladas, ['0px', '300px']);
+});
+
+test('3.2 navegador — máximo/mínimo reais, número inteiro sem reticências, HTML cortado na largura', { skip: pular }, () => {
+  const R = rodarNoNavegador(
+    `
+    function cabe(td){return td.scrollWidth<=td.clientWidth+1;}
+    function tdsDaColuna(api,i){return Array.prototype.map.call(api.palco.querySelectorAll('tbody tr:not(.tc-espacador)'),function(tr){return tr.children[i];}).filter(Boolean);}
+    var A=preparar(D.NUM,{larguraMaximaDasColunasDeTexto:120},700);R.global={ths:A.ths(),tds:A.tds()};
+    var B=preparar(D.NUM,{col_med_receita_largura:40,col_med_receita_larguraMaxima:300},700);
+    R.numero={ths:B.ths(),cabem:tdsDaColuna(B,1).map(cabe),textos:tdsDaColuna(B,1).map(function(t){return t.textContent;})};
+    var C=preparar(D.NUM,{col_med_receita_larguraMaxima:50},700);
+    R.compacto={ths:C.ths(),cabem:tdsDaColuna(C,1).map(cabe),textos:tdsDaColuna(C,1).map(function(t){return t.textContent;}),titles:tdsDaColuna(C,1).map(function(t){return t.title;})};
+    var H=preparar(D.CARDS,{usarHtmlDoLookerTab:true,col_med_card1_larguraMaxima:150},900);
+    var hs=tdsDaColuna(H,1);R.html={ths:H.ths(),td:Math.round(hs[0].getBoundingClientRect().width),temHtml:hs[0].classList.contains('tc-com-html')};
+    `,
+    DADOS
+  );
+  assert.equal(R.erro, undefined, R.erro);
+  assert.ok(perto(R.global.ths[0], 120) && perto(R.global.tds[0], 120), `global de texto: ${R.global.ths}`);
+  assert.ok(R.numero.ths[1] > 40 && R.numero.ths[1] <= 300, `número: ${R.numero.ths}`);
+  assert.ok(R.numero.cabem.every(Boolean), `número inteiro cabe: ${R.numero.textos}`);
+  assert.ok(perto(R.compacto.ths[1], 50), `${R.compacto.ths}`);
+  assert.ok(R.compacto.cabem.every(Boolean), `K/M/B cabe: ${R.compacto.textos}`);
+  assert.ok(R.compacto.textos.every((t) => /[KMB]$/.test(t)), R.compacto.textos.join(','));
+  assert.ok(R.compacto.titles.every((t) => /^[\d,]+\.\d\d$/.test(t)), R.compacto.titles.join(','));
+  assert.ok(R.html.temHtml, 'célula com HTML');
+  assert.ok(perto(R.html.td, 150), `HTML cortado na largura: ${R.html.td}`);
 });

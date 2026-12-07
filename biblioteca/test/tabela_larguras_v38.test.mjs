@@ -252,3 +252,122 @@ test('3.1 — Modo debug: uma linha por coluna com configurada, efetiva e origem
   );
   assert.equal(linhas[1].origem, 'padrão');
 });
+
+/* ================================== 3.2 ================================== */
+
+/** Linha de debug das larguras (última escrita). */
+export function debugDasLarguras(r) {
+  const logs = r.logs.filter((a) => String(a[0]).includes('debug — larguras'));
+  return logs.length ? logs[logs.length - 1] : null;
+}
+
+test('3.2 — opções de máximo e mínimo por coluna e a global de texto (padrão 0)', async () => {
+  const r = await rodar(semPivo({ linhas: 3 }));
+  for (const id of ['col_dim_loja_larguraMaxima', 'col_dim_loja_larguraMinima', 'col_med_vendas_larguraMaxima', 'larguraMaximaDasColunasDeTexto']) {
+    const op = r.definicao.options[id];
+    assert.ok(op, `${id} existe`);
+    assert.equal(op.type, 'number');
+    assert.equal(op.display, 'range');
+    assert.equal(op.min, 0);
+    assert.equal(op.max, 800);
+    assert.equal(op.step, 10);
+    assert.equal(op.default, 0);
+  }
+  assert.equal(r.definicao.options.col_dim_loja_larguraMaxima.section, r.definicao.options.col_dim_loja_largura.section, 'no grupo da coluna');
+});
+
+test('3.2 — máximo da coluna, global de texto (só texto) e a da coluna vence a global', async () => {
+  const f = semPivo({ linhas: 5, comNulos: false });
+  const L = { largura: 300 };
+  assert.deepEqual(cols((await rodar(f, { col_dim_loja_larguraMaxima: 100 }, L)).palco), ['100px', '130px', '130px']);
+  assert.deepEqual(cols((await rodar(f, { larguraMaximaDasColunasDeTexto: 120 }, L)).palco), ['120px', '130px', '130px']);
+  assert.deepEqual(
+    cols((await rodar(f, { larguraMaximaDasColunasDeTexto: 120, col_dim_loja_larguraMaxima: 150 }, L)).palco),
+    ['150px', '130px', '130px']
+  );
+});
+
+test('3.2 — largura fixa maior que o máximo: vale o máximo; mínimo alarga', async () => {
+  const f = semPivo({ linhas: 5, comNulos: false });
+  const L = { largura: 300 };
+  const r = await rodar(f, { col_dim_loja_largura: 300, col_dim_loja_larguraMaxima: 200, modoDebug: true }, L);
+  assert.equal(cols(r.palco)[0], '200px');
+  assert.equal(debugDasLarguras(r)[1][0].origem, 'máximo');
+  const r2 = await rodar(f, { col_med_pedidos_larguraMinima: 200 }, L);
+  assert.equal(cols(r2.palco)[2], '200px');
+});
+
+test('3.2 — mínimo maior que o máximo na mesma coluna: vale o máximo e o debug registra', async () => {
+  const r = await rodar(semPivo({ linhas: 5, comNulos: false }), {
+    col_dim_loja_larguraMinima: 300, col_dim_loja_larguraMaxima: 200, modoDebug: true,
+  }, { largura: 300 });
+  assert.equal(cols(r.palco)[0], '200px');
+  const linha = debugDasLarguras(r)[1][0];
+  assert.match(linha.observacao, /mínimo .*maior que o máximo/i);
+});
+
+test('3.2 — o arraste respeita máximo e mínimo', async () => {
+  const r = await rodar(semPivo({ linhas: 5, comNulos: false }), {
+    col_dim_loja_larguraMaxima: 200, col_med_vendas_larguraMinima: 120,
+  }, {
+    largura: 300,
+    agir: async (palco, amb) => {
+      arrastar(amb, ths(palco)[0], 150, { passos: 1 });
+      const loja = cols(palco)[0];
+      arrastar(amb, ths(palco)[1], -100, { passos: 1 });
+      return { loja, vendas: cols(palco)[1] };
+    },
+  });
+  assert.equal(r.extra.loja, '200px');
+  assert.equal(r.extra.vendas, '120px');
+});
+
+/** Valores grandes numa medida (para não caberem numa coluna estreita). */
+function numerosGrandes() {
+  const dimensoes = [campoDimensao('loja', 'Loja')];
+  const medidas = [campoMedida('receita', 'Receita', { valueFormat: '#,##0.00' })];
+  const data = [];
+  for (let i = 0; i < 6; i++) {
+    const v = 1234567.89 * (i + 1);
+    data.push({ loja: celula(`Loja ${i}`), receita: celula(v, v.toLocaleString('en-US', { minimumFractionDigits: 2 })) });
+  }
+  return { data, queryResponse: montarQueryResponse({ dimensoes, medidas }) };
+}
+const celulasDaColuna = (palco, i) =>
+  Array.from(palco.querySelectorAll('.tc-tabela tbody tr:not(.tc-espacador)')).map((tr) => tr.children[i]).filter(Boolean);
+
+test('3.2 — números nunca truncados: a largura do número vence o mínimo; sem caber no máximo, K/M/B só na célula', async () => {
+  const f = numerosGrandes();
+  // Largura fixa 40 com máximo 300: a coluna cresce até caber o número inteiro.
+  const r = await rodar(f, { col_med_receita_largura: 40, col_med_receita_larguraMaxima: 300 }, { largura: 300 });
+  const w = px(cols(r.palco)[1]);
+  assert.ok(w > 40 && w <= 300, `largura do número: ${w}`);
+  assert.ok(celulasDaColuna(r.palco, 1).every((td) => !/[KMB]$/.test(td.textContent)), 'texto inteiro');
+  // Máximo 50: não cabe; a célula usa o formato compacto e o title tem o texto inteiro.
+  const r2 = await rodar(f, { col_med_receita_larguraMaxima: 50 }, { largura: 300 });
+  assert.equal(cols(r2.palco)[1], '50px');
+  const tds = celulasDaColuna(r2.palco, 1);
+  assert.ok(tds.length > 0);
+  for (const td of tds) {
+    assert.match(td.textContent, /^[\d.,]+[KMB]$/, td.textContent);
+    assert.match(td.title, /^[\d,]+\.\d\d$/, td.title);
+  }
+  // Sem limite: o texto de sempre.
+  const r3 = await rodar(f, {}, { largura: 300 });
+  assert.ok(celulasDaColuna(r3.palco, 1).every((td) => /^[\d,]+\.\d\d$/.test(td.textContent)));
+});
+
+test('3.2 — texto que não cabe: reticências pelo CSS e o texto inteiro no title', async () => {
+  const r = await rodar(semPivo({ linhas: 5, comNulos: false }), { col_dim_loja_larguraMaxima: 60 }, { largura: 300 });
+  const td = celulasDaColuna(r.palco, 0)[0];
+  assert.equal(td.title, td.textContent);
+  assert.ok(td.title.length > 0);
+});
+
+test('3.2 — máximo também nos layouts planilha, financeiro e ranking', async () => {
+  for (const layout of ['planilha', 'financeiro', 'ranking']) {
+    const r = await rodar(semPivo({ linhas: 5, comNulos: false }), { layoutDaTabela: layout, col_dim_loja_larguraMaxima: 90 }, { largura: 300 });
+    const c = cols(r.palco);
+    assert.ok(c.includes('90px'), `${layout}: ${c}`);
+  }
+});

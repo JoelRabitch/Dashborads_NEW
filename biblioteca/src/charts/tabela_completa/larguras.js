@@ -19,6 +19,8 @@
  * (`modo: 'auto'`): mesmos <col>, tabela sem largura própria.
  */
 
+import { larguraDoTexto } from '../../core/medida-texto.js';
+
 /** Largura da coluna "#" (número da linha), px. */
 export const LARGURA_DO_NUMERO_DA_LINHA = 46;
 /** Menor largura de um arraste quando a coluna não tem mínimo próprio, px. */
@@ -81,9 +83,49 @@ export function guardarArraste(estado, coluna, px) {
   estado.larguras[coluna.id] = { px: Math.round(px), opcao: opcaoDeLargura(coluna) };
 }
 
-/** Limites de largura da coluna (v3.8, item 3.2): 0 = sem limite. */
-export function limitesDaColuna(coluna, config) { // eslint-disable-line no-unused-vars
-  return { min: 0, max: 0, conflito: false };
+/**
+ * Limites de largura da coluna (item 3.2), 0 = sem limite:
+ *  - máximo: o da coluna; senão, para dimensões e campos de texto, o global
+ *    "Largura máx. das colunas de texto";
+ *  - mínimo: o da coluna; mínimo maior que o máximo → a coluna fica NO máximo
+ *    (`conflito`, registrado no debug).
+ */
+export function limitesDaColuna(coluna, config = {}) {
+  const maxDaColuna = positivo(coluna && coluna.larguraMaximaDaOpcao);
+  const maxGlobal = coluna && !coluna.ehMedida ? positivo(config.larguraMaximaDasColunasDeTexto) : 0;
+  const max = maxDaColuna || maxGlobal;
+  const minPedido = positivo(coluna && coluna.larguraMinimaDaOpcao);
+  const conflito = !!(minPedido && max && minPedido > max);
+  return { min: conflito ? max : minPedido, max, conflito, minPedido };
+}
+
+/** Faixa de um arraste: mínimo da coluna (ou 50) até o máximo (ou sem teto). */
+export function faixaDoArraste(coluna, config) {
+  const { min, max } = limitesDaColuna(coluna, config);
+  const baixo = max ? Math.min(min || MINIMO_DO_ARRASTE, max) : min || MINIMO_DO_ARRASTE;
+  return { baixo, alto: max || Infinity };
+}
+
+/** Folga horizontal da célula (padding 8+8 e borda), px. */
+export const FOLGA_DA_CELULA = 18;
+
+/**
+ * Largura que o texto mais largo da coluna pede (px, com a folga da
+ * célula). Até 5.000 linhas olha todas; acima, uma amostra uniforme.
+ */
+export function larguraDoConteudo(coluna, { modelo, indices, textoNulo = '', tamanhoFonte = 12, folga = FOLGA_DA_CELULA, limite = 5000 }) {
+  let maior = 0;
+  const n = indices ? indices.length : 0;
+  const passo = Math.max(1, Math.ceil(n / limite));
+  for (let i = 0; i < n; i += passo) {
+    const linha = modelo.linhas[indices[i]];
+    if (!linha) continue;
+    const t = coluna.texto(linha, textoNulo);
+    const s = t === '' || t === null || t === undefined ? '' : `${coluna.prefixo || ''}${t}${coluna.sufixo || ''}`;
+    const w = larguraDoTexto(s, tamanhoFonte);
+    if (w > maior) maior = w;
+  }
+  return Math.ceil(maior + folga);
 }
 
 /**
@@ -107,7 +149,7 @@ export function larguraEfetiva(coluna, config, estado) {
     px = larguraPadraoDe(coluna);
     base = 'padrão';
   }
-  const { min, max, conflito } = limitesDaColuna(coluna, config || {});
+  const { min, max, conflito, minPedido } = limitesDaColuna(coluna, config || {});
   let origem = base;
   if (max && px > max) {
     px = max;
@@ -116,7 +158,7 @@ export function larguraEfetiva(coluna, config, estado) {
     px = min;
     origem = 'mínimo';
   }
-  return { px: Math.round(px), origem, base, configurada, min, max, conflito };
+  return { px: Math.round(px), origem, base, configurada, min, max, conflito, minPedido };
 }
 
 /**
@@ -174,14 +216,38 @@ function arredondar(larguras, alvos) {
  * @param {boolean} p.temNumeroDeLinha
  * @returns {{modo:string, larguras:number[], larguraDaTabela:number|null, linhas:Array}}
  */
-export function planejarLarguras({ colunasVisiveis, config = {}, estado = {}, medirLarguraUtil, temNumeroDeLinha = false }) {
+export function planejarLarguras({ colunasVisiveis, config = {}, estado = {}, medirLarguraUtil, medirNumero, temNumeroDeLinha = false }) {
   const efetivas = colunasVisiveis.map((c) => larguraEfetiva(c, config, estado));
   let larguras = efetivas.map((e) => e.px);
   const extra = temNumeroDeLinha ? LARGURA_DO_NUMERO_DA_LINHA : 0;
   const exata = config.larguraExataDasColunas === true;
-  const definida = exata || efetivas.some((e) => e.origem !== 'padrão' || e.min || e.max);
+  const definida = exata || efetivas.some((e) => e.origem !== 'padrão' || e.min || e.max || e.conflito);
   let modo = 'auto';
-  const observacoes = efetivas.map(() => '');
+  const observacoes = efetivas.map((e) =>
+    e.conflito ? `mínimo ${e.minPedido} maior que o máximo ${e.max}: vale o máximo` : ''
+  );
+  // Números nunca truncados (3.2): com limite na coluna, a largura do número
+  // inteiro vale mais que a configurada (até o máximo); se nem no máximo
+  // couber, as células que não cabem usam K/M/B (`limitesDoNumero`).
+  const limitesDoNumero = efetivas.map(() => 0);
+  if (typeof medirNumero === 'function') {
+    colunasVisiveis.forEach((coluna, i) => {
+      const e = efetivas[i];
+      if (!coluna.ehMedida || !(e.min || e.max)) return;
+      const preciso = Number(medirNumero(coluna)) || 0;
+      if (preciso > larguras[i]) {
+        const novo = e.max ? Math.min(preciso, e.max) : preciso;
+        if (novo > larguras[i]) {
+          larguras[i] = novo;
+          observacoes[i] = observacoes[i] || 'alargada para o número inteiro';
+        }
+      }
+      if (preciso > larguras[i]) {
+        limitesDoNumero[i] = larguras[i];
+        observacoes[i] = observacoes[i] || 'número não cabe no máximo: K/M/B nas células';
+      }
+    });
+  }
 
   if (definida) {
     modo = exata ? 'exato' : 'fixo';
@@ -212,7 +278,7 @@ export function planejarLarguras({ colunasVisiveis, config = {}, estado = {}, me
     maximo: efetivas[i].max,
     observacao: observacoes[i],
   }));
-  return { modo, larguras, larguraDaTabela, linhas };
+  return { modo, larguras, larguraDaTabela, linhas, limitesDoNumero };
 }
 
 /**

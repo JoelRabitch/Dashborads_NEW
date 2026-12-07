@@ -17,7 +17,13 @@ import { layoutEscolhido, letraDaColuna } from './layouts.js';
 import { comOpacidade } from '../../core/theme.js';
 import { criarFormatadorNumerico } from '../../core/format.js';
 import { cssDasCelulas } from './celulas.js';
-import { planejarLarguras, escreverDebugDasLarguras, LARGURA_DO_NUMERO_DA_LINHA } from './larguras.js';
+import {
+  planejarLarguras,
+  escreverDebugDasLarguras,
+  larguraDoConteudo,
+  faixaDoArraste,
+  LARGURA_DO_NUMERO_DA_LINHA,
+} from './larguras.js';
 
 const CSS = `
 .tc-raiz{display:flex;flex-direction:column;width:100%;height:100%;overflow:hidden;}
@@ -356,7 +362,11 @@ export function desenharTabela(params) {
   // Larguras (v3.8): UM plano por desenho (larguras.js) — <col>, largura da
   // tabela e deslocamentos das congeladas saem dele. Sem nada configurado,
   // é o da v3.7. Se algo falhar, as larguras de sempre.
-  const plano = planoDeLarguras({ colunasVisiveis, config, estado, ctx, rolagem, itens, visual, alturaCabecalhoTotal });
+  const plano = planoDeLarguras({
+    colunasVisiveis, config, estado, ctx, rolagem, itens, visual, alturaCabecalhoTotal,
+    medirNumero: (coluna) =>
+      larguraDoConteudo(coluna, { modelo, indices: indicesDeDados, textoNulo: params.textoNulo, tamanhoFonte: visual.tamanhoFonte }),
+  });
   const larguras = plano.larguras;
   if (plano.larguraDaTabela !== null) tabela.style.width = `${plano.larguraDaTabela}px`;
   if (plano.modo === 'exato') tabela.classList.add('tc-exata');
@@ -419,6 +429,8 @@ export function desenharTabela(params) {
     // scrollTop se ele fosse aplicado antes de existir conteúdo.
     topoDesejado: estado.rolagemTopo || 0,
     janelaAtual: null,
+    // Números que não cabem no máximo (3.2): largura da coluna, por id.
+    limitesDoNumero: new Map(colunasVisiveis.map((c, i) => [c.id, (plano.limitesDoNumero && plano.limitesDoNumero[i]) || 0])),
     // Layout "Ranking" (5.5, v3): maior |valor| por coluna, para as barras.
     barras: layout === 'ranking' ? new Map() : null,
     itensDasBarras: null,
@@ -487,18 +499,19 @@ export function desenharTabela(params) {
  * Plano de larguras do desenho (larguras.js), medindo o contêiner só se o
  * plano precisar. Nunca lança: se falhar, as larguras de sempre (v3.7).
  */
-function planoDeLarguras({ colunasVisiveis, config, estado, ctx, rolagem, itens, visual, alturaCabecalhoTotal }) {
+function planoDeLarguras({ colunasVisiveis, config, estado, ctx, rolagem, itens, visual, alturaCabecalhoTotal, medirNumero }) {
   try {
     return planejarLarguras({
       colunasVisiveis,
       config,
       estado,
+      medirNumero,
       temNumeroDeLinha: !!config.mostrarNumeroDaLinha,
       medirLarguraUtil: () =>
         larguraUtil(rolagem, ctx, alturaCabecalhoTotal + (itens ? itens.length : 0) * visual.alturaLinha + visual.alturaLinha),
     });
   } catch (_) {
-    return { modo: 'auto', larguras: colunasVisiveis.map((c) => c.largura), larguraDaTabela: null, linhas: [] };
+    return { modo: 'auto', larguras: colunasVisiveis.map((c) => c.largura), larguraDaTabela: null, linhas: [], limitesDoNumero: [] };
   }
 }
 
@@ -717,7 +730,8 @@ function criarThDeColuna({ coluna, indice, topo, visual, config, estado, desloca
     });
     ctx.eventos.on(alca, 'pointermove', (ev) => {
       if (!larguraInicial) return;
-      aoRedimensionar(coluna.id, Math.max(50, larguraInicial + (ev.clientX - xInicial)));
+      const { baixo, alto } = faixaDoArraste(coluna, config);
+      aoRedimensionar(coluna.id, Math.min(alto, Math.max(baixo, larguraInicial + (ev.clientX - xInicial))));
     });
     ctx.eventos.on(alca, 'pointerup', (ev) => {
       larguraInicial = 0;
@@ -936,7 +950,10 @@ function desenharLinhasVisiveis({
 
       // O conteúdo em si é desenhado por quem chamou (tipos de célula ricos
       // e regras de formatação condicional vivem no index.js).
-      pintarCelula({ td, coluna, linha, indiceDaLinha, visual, posicaoNaJanela: i });
+      pintarCelula({
+        td, coluna, linha, indiceDaLinha, visual, posicaoNaJanela: i,
+        larguraDoNumero: estadoDeDesenho.limitesDoNumero.get(coluna.id) || 0,
+      });
       // Célula com HTML do LookML (v3.6) não ganha realce: a busca olha o texto puro.
       if (estadoDeDesenho.realce && estadoDeDesenho.realce.colunas.has(coluna.id) && !td.classList.contains('tc-com-html')) {
         realcarTrechos(td, estadoDeDesenho.realce.trechos);

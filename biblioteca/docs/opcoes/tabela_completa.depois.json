@@ -1035,6 +1035,15 @@
     "dinamica": false
   },
   {
+    "id": "larguraMaximaDasColunasDeTexto",
+    "label": "Largura máx. das colunas de texto (px)",
+    "rotuloCompleto": "Largura máx. das colunas de texto (px)",
+    "section": "Estilo",
+    "type": "number",
+    "default": 0,
+    "dinamica": false
+  },
+  {
     "id": "colunasFixasAEsquerda",
     "label": "Quantas colunas ficam fixas à esquerda",
     "rotuloCompleto": "Quantas colunas ficam fixas à esquerda",
@@ -1953,6 +1962,24 @@
     "dinamica": true
   },
   {
+    "id": "col_dim_loja_larguraMaxima",
+    "label": "Coluna Loja · Largura máxima",
+    "rotuloCompleto": "Coluna Loja · Largura máxima (px, 0 = sem limite)",
+    "section": "Estilo",
+    "type": "number",
+    "default": 0,
+    "dinamica": true
+  },
+  {
+    "id": "col_dim_loja_larguraMinima",
+    "label": "Coluna Loja · Largura mínima",
+    "rotuloCompleto": "Coluna Loja · Largura mínima (px, 0 = padrão)",
+    "section": "Estilo",
+    "type": "number",
+    "default": 0,
+    "dinamica": true
+  },
+  {
     "id": "col_dim_loja_alinhamento",
     "label": "Coluna Loja · Alinhamento",
     "rotuloCompleto": "Coluna Loja · Alinhamento",
@@ -2253,6 +2280,24 @@
     "id": "col_med_vendas_largura",
     "label": "Coluna Vendas · Largura (px)",
     "rotuloCompleto": "Coluna Vendas · Largura (px, 0 = padrão)",
+    "section": "Estilo",
+    "type": "number",
+    "default": 0,
+    "dinamica": true
+  },
+  {
+    "id": "col_med_vendas_larguraMaxima",
+    "label": "Coluna Vendas · Largura máxima",
+    "rotuloCompleto": "Coluna Vendas · Largura máxima (px, 0 = sem limite)",
+    "section": "Estilo",
+    "type": "number",
+    "default": 0,
+    "dinamica": true
+  },
+  {
+    "id": "col_med_vendas_larguraMinima",
+    "label": "Coluna Vendas · Largura mínima",
+    "rotuloCompleto": "Coluna Vendas · Largura mínima (px, 0 = padrão)",
     "section": "Estilo",
     "type": "number",
     "default": 0,
@@ -2613,6 +2658,24 @@
     "id": "col_med_pedidos_largura",
     "label": "Coluna Pedidos · Largura (px)",
     "rotuloCompleto": "Coluna Pedidos · Largura (px, 0 = padrão)",
+    "section": "Estilo",
+    "type": "number",
+    "default": 0,
+    "dinamica": true
+  },
+  {
+    "id": "col_med_pedidos_larguraMaxima",
+    "label": "Coluna Pedidos · Largura máxima",
+    "rotuloCompleto": "Coluna Pedidos · Largura máxima (px, 0 = sem limite)",
+    "section": "Estilo",
+    "type": "number",
+    "default": 0,
+    "dinamica": true
+  },
+  {
+    "id": "col_med_pedidos_larguraMinima",
+    "label": "Coluna Pedidos · Largura mínima",
+    "rotuloCompleto": "Coluna Pedidos · Largura mínima (px, 0 = padrão)",
     "section": "Estilo",
     "type": "number",
     "default": 0,
