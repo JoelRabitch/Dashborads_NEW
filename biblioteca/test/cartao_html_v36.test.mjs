@@ -130,3 +130,59 @@ test('A2 — sem HTML a opção não muda nada', async () => {
   assert.equal(valorDe(r.palco, 'card').style.textAlign, '');
 });
 
+/* --------------------------------- A3 --------------------------------- */
+
+test('A3 — opção "Tooltip com HTML": liga/desliga, desligada, aba Mais', async () => {
+  const r = await rodar(fixture(), (c) => c);
+  const op = r.definicao.options.tooltipComHtmlMV;
+  assert.ok(op);
+  assert.equal(op.type, 'boolean');
+  assert.equal(op.default, false);
+  assert.equal(op.section, 'Mais');
+  assert.match(op.label, /Tooltip com HTML/);
+  assert.ok(op.label.length <= 30, op.label);
+});
+
+test('A3 — desligada: tooltip do campo em HTML mostra só o rótulo, sem o texto cru', async () => {
+  const r = await rodar(fixture(), LIGAR, (palco, amb) => passarOMouse(palco, amb, 'card'));
+  assert.ok(r.extra.el, 'tooltip apareceu');
+  assert.match(r.extra.texto, /Card/);
+  assert.ok(!r.extra.texto.includes('12|8|7.8'), r.extra.texto);
+  assert.ok(!r.extra.texto.includes(TEXTO_CRU));
+});
+
+test('A3 — ligada: tooltip mostra o HTML sanitizado', async () => {
+  const r = await rodar(fixture(), (c) => Object.assign(LIGAR(c), { tooltipComHtmlMV: true }), (palco, amb) => passarOMouse(palco, amb, 'card'));
+  assert.ok(!r.extra.texto.includes('12|8|7.8'), r.extra.texto);
+  assert.match(r.extra.texto, /Média: 7\.1/);
+  const html = r.extra.el.querySelector('.mv-tooltip-html');
+  assert.ok(html, r.extra.el.outerHTML);
+  assert.ok(html.querySelector('span[style]'), 'formatação preservada');
+  assert.equal(r.extra.el.querySelector('script, [onclick], [onerror]'), null);
+});
+
+test('A3 — ligada com HTML que fica vazio: só o rótulo', async () => {
+  const f = fixture();
+  for (const l of f.data) l.card.html = '<script>alert(1)</script>';
+  const r = await rodar(f, (c) => Object.assign(LIGAR(c), { tooltipComHtmlMV: true }), (palco, amb) => passarOMouse(palco, amb, 'card'));
+  // O HTML ficou vazio: o valor cai no texto normal, e o tooltip também.
+  assert.equal(valorDe(r.palco, 'card').classList.contains('mv-com-html'), false);
+  assert.equal(r.extra.el.querySelector('script'), null);
+});
+
+test('A3 — campo sem HTML: tooltip igual à v3.5 (rótulo + valor)', async () => {
+  const r = await rodar(fixture(), LIGAR, (palco, amb) => passarOMouse(palco, amb, 'total'));
+  assert.match(r.extra.texto, /Total/);
+  assert.match(r.extra.texto, /10/);
+});
+
+test('A3 — regra de ouro: valor perigoso no tooltip aparece como texto', async () => {
+  for (const ruim of ['<img src=x onerror=alert(1)>', '<script>alert(1)</script>', 'javascript:alert(1)']) {
+    for (const ajustar of [(c) => c, (c) => Object.assign(LIGAR(c), { tooltipComHtmlMV: true })]) {
+      const r = await rodar(fixture({ valorRuim: ruim }), ajustar, (palco, amb) => passarOMouse(palco, amb, 'card'));
+      assert.ok(r.extra.texto.includes(ruim), r.extra.texto);
+      assert.equal(r.extra.el.querySelector('img, script, a'), null);
+      assert.equal(valorDe(r.palco, 'card').textContent, ruim);
+    }
+  }
+});

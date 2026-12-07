@@ -5047,6 +5047,8 @@
 .mv-com-html img{max-width:100%;}
 .mv-com-html table{width:100%;}
 .mv-link-html{cursor:pointer;text-decoration:none;}
+.mv-tooltip-html{margin-top:3px;white-space:normal;max-width:300px;line-height:normal;}
+.mv-tooltip-html img{max-width:100%;}
 .mv-link{text-decoration:underline;cursor:pointer;}
 .mv-selo{display:inline-block;padding:2px 10px;border-radius:999px;font-weight:700;font-size:.85em;}
 .mv-barra{height:8px;border-radius:4px;overflow:hidden;}
@@ -5133,6 +5135,9 @@
           { rotulo: "Direita", valor: "direita" }
         ])
       }),
+      // v3.6: tooltip de campo em HTML mostra o HTML sanitizado (desligada:
+      // só o rótulo, nunca o texto cru do campo).
+      tooltipComHtmlMV: s("Avan\xE7ado", "boolean", "Tooltip com HTML", false),
       // Cabeçalho calculado
       valorDoCabecalho: s("Cabe\xE7alho", "string", "Valor do topo", "soma", {
         display: "select",
@@ -5421,10 +5426,17 @@
           }
           const temLink = celula && Array.isArray(celula.links) && celula.links.length > 0;
           if (temLink) valorEl.classList.add(comHtml ? "mv-link-html" : "mv-link");
-          const conteudo = () => ({ titulo: c.rotulo, linhas: [{ rotulo: c.rotulo, valor: texto }] });
-          ctx.eventos.on(item, "click", (ev) => ctx.cliqueNoItem(ev, celula, conteudo()));
+          const conteudo = () => comHtml ? { titulo: c.rotulo, linhas: [] } : { titulo: c.rotulo, linhas: [{ rotulo: c.rotulo, valor: texto }] };
+          const htmlNoTooltip = comHtml && config.tooltipComHtmlMV === true ? html : "";
+          ctx.eventos.on(item, "click", (ev) => {
+            ctx.cliqueNoItem(ev, celula, conteudo());
+            if (htmlNoTooltip && tooltip) colocarHtmlNoTooltip(tooltip, htmlNoTooltip, opcoesDoHtml, ev);
+          });
           if (tooltip) {
-            ctx.eventos.on(item, "pointerenter", (ev) => tooltip.mostrar(conteudo(), ev.clientX, ev.clientY));
+            ctx.eventos.on(item, "pointerenter", (ev) => {
+              tooltip.mostrar(conteudo(), ev.clientX, ev.clientY);
+              if (htmlNoTooltip) colocarHtmlNoTooltip(tooltip, htmlNoTooltip, opcoesDoHtml, ev);
+            });
             ctx.eventos.on(item, "pointermove", (ev) => tooltip.mover(ev.clientX, ev.clientY));
             ctx.eventos.on(item, "pointerleave", () => tooltip.esconder());
           }
@@ -5485,6 +5497,20 @@
     }
   }
   var ALINHAMENTO_DO_HTML = { esquerda: "left", centro: "center", direita: "right" };
+  function colocarHtmlNoTooltip(tooltip, html, opcoesDoHtml, ev) {
+    try {
+      const el = tooltip.elemento;
+      if (!el || el.querySelector(".mv-tooltip-html")) return;
+      const caixa = el.ownerDocument.createElement("div");
+      caixa.className = "mv-tooltip-html";
+      if (!inserirHtmlSeguro(caixa, html, { imagensExternas: opcoesDoHtml.imagensExternas, linkRelativo: false })) return;
+      const fechar = el.querySelector(".bl-tooltip-fechar");
+      if (fechar) el.insertBefore(caixa, fechar);
+      else el.appendChild(caixa);
+      if (ev && typeof tooltip.mover === "function") tooltip.mover(ev.clientX, ev.clientY);
+    } catch (_) {
+    }
+  }
   function anotarDiagnostico(lista2, { c, celula, ligadoHtml, obtido, html, relatorio, comHtml }) {
     try {
       const bruto = celula && typeof celula.html === "string" ? celula.html : "";
