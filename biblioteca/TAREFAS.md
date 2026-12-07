@@ -198,3 +198,9 @@ arquivados em `_arquivados/` e não devem ser retomados:
 - [!] B5 Tabela: cache e desempenho (5.000 linhas × 8 colunas HTML) — cache, janela e medição feitos; o critério "updateAsync ≤ 1,5× do desligado" não foi atingido de forma estável no Chrome (1,4×–2,0×; ~0,1 ms por card visível). Ver LOG
 - [x] C Tabela: `diagnosticoDoHtmlTab`
 - [x] Garantias, build, tag v3.6, URLs, docs
+
+### v3.7 — tarefa avulsa (tabela_completa: ocultos do Looker, HTML em todos os layouts, contagem de linhas)
+- [~] 3.1 Colunas ocultas pelo Looker (com e sem pivô); `respeitarOcultosDoLooker`; debug dos ocultos
+- [ ] 3.2 HTML do LookML em TODOS os layouts
+- [ ] 3.3 `mostrarResumoDeLinhas` e `mostrarAvisoDeTotais`
+- [ ] Garantias, build, tag, URLs, docs

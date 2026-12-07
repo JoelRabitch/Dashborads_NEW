@@ -3862,3 +3862,31 @@ fim de linha). Próxima tag livre: v3.6.
   331437 → 359273. node --check nos 23; id/label iguais.
 - Tag v3.6 em ef02687 (último commit de dist), enviada; 23 bundles; /*!.
 PRÓXIMA AÇÃO: nenhuma no agente; conferir no Looker real.
+
+## v3.7 — tabela_completa: ocultos do Looker, HTML em todos os layouts, contagem de linhas (início 2026-12-07)
+Início: branch `agente/novas-viz` em dia com origin (e18e4eb); e-mail/nome
+do git já corretos; build limpo não altera nada versionado. Alterações
+locais pré-existentes mantidas sem mexer: `.vscode/`, arquivo solto na raiz
+e `docs/opcoes/*.depois.json` (só fim de linha). Tags existentes até v3.6;
+próxima livre: v3.7. Tamanho antes: tabela_completa 359273 bytes.
+
+### Investigação 3.1 (antes de mexer)
+- `core/data-model.js` (`descobrirCamposOcultos`) JÁ remove das listas de
+  dimensões/medidas os nomes em `config.hidden_fields`,
+  `queryResponse.hidden_fields`, `queryResponse.fields.hidden_fields` e
+  `config.query_fields_hidden` (só arrays de strings). `normalizarConfig`
+  não descarta chaves desconhecidas, então `config.hidden_fields` chega ao
+  modelo. Sonda no simulador com o bundle v3.6: com
+  `config.hidden_fields: ['vendas']` a coluna SOME, com e sem pivô.
+- Conclusão: se no Looker real a coluna continua, o Looker NÃO está
+  entregando os ocultos num desses formatos (ou entrega em outra chave).
+  Nada nas fixtures nem no código confirma o formato real; `hidden_pivots`
+  não aparece em lugar nenhum do repositório. Não dá para confirmar sem o
+  Looker real → tratamento defensivo + saída no "Modo debug" com toda chave
+  de `config`/`queryResponse` que contenha "hidden", para o usuário mandar.
+- Pivô oculto: aceito, sem confirmação, `config.hidden_pivots` como objeto
+  indexado pela chave do pivô (valor `true`, lista de medidas, ou objeto
+  com `measure_names`), lista de chaves, ou texto JSON. Na dúvida (valor
+  falso/nulo), nada some.
+- Não mexer em `core/` (mudaria os outros 22 bundles): tudo dentro da
+  tabela (`tabela_completa/ocultos.js`).
