@@ -157,6 +157,9 @@ function opcoesGerais() {
     divisoriasMV: s('Cartão', 'boolean', 'Divisórias entre blocos', true),
     secoesRecolhiveisMV: s('Cartão', 'boolean', 'Seções recolhíveis', false),
     usarHtmlDoLookerMV: s('Cartão', 'boolean', 'HTML do LookML (todos)', false),
+    // v3.5: url(https)/data:image em background(-image) e data:image em
+    // <img> no HTML do LookML. Desligada: essas declarações são removidas.
+    imagensExternas: s('Avançado', 'boolean', 'Imagens externas', false),
     // Cabeçalho calculado
     valorDoCabecalho: s('Cabeçalho', 'string', 'Valor do topo', 'soma', {
       display: 'select',
@@ -345,6 +348,12 @@ export default defineViz({
     const fonte = FONTES[config.fonteMV] || tema.fonte;
     estiloDosIcones = config.estiloDoIcone === 'preenchido' ? 'preenchido' : 'contorno';
     const iconePorValor = criarIconePorValor(config);
+    // HTML do LookML (v3.5): imagens só com a opção; links relativos do
+    // Looker só se o menu de drill existir (abrem por ele).
+    const opcoesDoHtml = {
+      imagensExternas: config.imagensExternas === true,
+      linkRelativo: !!(ctx.recursosDoLooker && ctx.recursosDoLooker.openDrillMenu),
+    };
 
     const container = criarEl('div', { classe: 'mv-raiz', pai: raiz });
     container.style.fontFamily = fonte;
@@ -470,15 +479,18 @@ export default defineViz({
         // HTML do LookML (parâmetro `html:`), se ligado e se a célula tiver.
         // Se nada visível sobrar (ou algo falhar), segue o texto normal.
         const html = c.usarHtml || config.usarHtmlDoLookerMV === true ? htmlDoCampo(ctx, celula).html : '';
-        if (html && inserirHtmlSeguro(valorEl, html)) {
+        const comHtml = !!html && inserirHtmlSeguro(valorEl, html, opcoesDoHtml);
+        if (comHtml) {
           valorEl.classList.add('mv-com-html');
+          if (opcoesDoHtml.linkRelativo) ligarLinksDoLooker(ctx, valorEl);
         } else {
           desenharValor({ el: valorEl, c: cc, texto, bruto, celula, tema, paleta, faixas, anim, config, modelo, linha, ctx, anteriores, chave });
           destacarMudanca(valorEl, anteriores.get(chave), bruto, config, anim);
         }
         // Link do Looker: sublinhado, e o clique abre o drill.
         const temLink = celula && Array.isArray(celula.links) && celula.links.length > 0;
-        if (temLink) valorEl.classList.add('mv-link');
+        // Com HTML do LookML, o próprio HTML decide a aparência do link.
+        if (temLink) valorEl.classList.add(comHtml ? 'mv-link-html' : 'mv-link');
         const conteudo = () => ({ titulo: c.rotulo, linhas: [{ rotulo: c.rotulo, valor: texto }] });
         ctx.eventos.on(item, 'click', (ev) => ctx.cliqueNoItem(ev, celula, conteudo()));
         if (tooltip) {
@@ -542,6 +554,27 @@ function htmlDoCampo(ctx, celula) {
   } catch (e) {
     return { html: '', origem: 'nenhuma (erro)' };
   }
+}
+
+/**
+ * Links relativos do Looker no HTML (`<a data-mv-looker>`): o clique abre
+ * pelo menu do Looker (openDrillMenu, com um link do tipo url), como os
+ * links do `html:` nas visualizações nativas. Nunca lança.
+ */
+function ligarLinksDoLooker(ctx, valorEl) {
+  ctx.eventos.on(valorEl, 'click', (ev) => {
+    try {
+      const alvo = ev.target && typeof ev.target.closest === 'function' ? ev.target.closest('a[data-mv-looker]') : null;
+      if (!alvo || !valorEl.contains(alvo)) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      const url = alvo.getAttribute('href');
+      const label = String(alvo.textContent || '').trim().slice(0, 80) || url;
+      ctx.ponte.abrirDrill({ links: [{ label, url, type: 'url' }] }, ev);
+    } catch (_) {
+      /* sem drill: o link fica parado */
+    }
+  });
 }
 
 /** Tipos de medida do LookML cujo valor é texto (nunca número). */

@@ -210,7 +210,7 @@ test('3.3 — o perigoso some: script, iframe, on*, javascript:, position:fixed,
   const r = sanitizar(
     '<div onclick="alert(1)" style="position:fixed;top:0;z-index:99;color:red">a</div><script>alert(1)</script>' +
       '<iframe src="https://exemplo.com"></iframe><img src=x onerror=alert(1)><a href="javascript:alert(1)">b</a>' +
-      '<object data="x"></object><embed src="x"><form><input value="1"></form><link rel="stylesheet" href="https://exemplo.com/a.css">'
+      '<object data="x"></object><embed src="x"><form>f</form><input value="1"><link rel="stylesheet" href="https://exemplo.com/a.css">'
   );
   assert.equal(r.ok, true);
   assert.doesNotMatch(r.html, /script|iframe|onclick|onerror|javascript|position|z-index|object|embed|form|input|link/i);

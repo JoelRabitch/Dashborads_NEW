@@ -160,7 +160,7 @@ function fixtureDoCartao({ status = celula('Ativo'), tipoStatus = 'string', comN
       receita: comHtml(
         celula(1500, '$1,500'),
         '<span style="color: green; background: url(x.png)" onclick="alert(1)">$1,500</span><script>alert(1)</script>' +
-          '<a href="javascript:alert(1)">ruim</a><a href="https://exemplo.com/x">bom</a><table><tr><td>dentro</td></tr></table>'
+          '<a href="javascript:alert(1)">ruim</a><a href="https://exemplo.com/x">bom</a><section><article>dentro</article></section>'
       ),
     },
   ];
@@ -250,7 +250,7 @@ test('C — HTML do LookML por campo, sanitizado, mantendo style', () => {
     assert.equal(span.getAttribute('style').includes('url('), false);
     assert.equal(span.getAttribute('onclick'), null);
     assert.equal(el.querySelector('script'), null);
-    assert.equal(el.querySelector('table'), null);
+    assert.equal(el.querySelector('section, article'), null);
     assert.ok(el.textContent.includes('dentro'), 'texto de tag não permitida fica');
     const [ruim, bom] = el.querySelectorAll('a');
     assert.equal(ruim.getAttribute('href'), null);
@@ -346,9 +346,11 @@ test('C/sanitizador — javascript: em href e em outros atributos', () => {
   assert.equal(a.getAttribute('title'), null);
 });
 
-test('C/sanitizador — <table> some, texto fica', () => {
-  const r = sanitizar('<table><tr><td>dentro</td></tr></table>');
+test('C/sanitizador — tag fora da lista some, texto fica (v3.5: <table> passou a ser aceita)', () => {
+  const r = sanitizar('<section><article>dentro</article></section>');
   assert.equal(r.html, 'dentro');
+  const t = sanitizar('<table><tr><td>dentro</td></tr></table>');
+  assert.equal(t.html, '<table><tbody><tr><td>dentro</td></tr></tbody></table>');
 });
 
 test('C/sanitizador — link https com target e rel', () => {

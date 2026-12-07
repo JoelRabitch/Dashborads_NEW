@@ -4103,24 +4103,249 @@
   }
 
   // src/core/html-seguro.js
-  var TAGS_PERMITIDAS = /* @__PURE__ */ new Set(["span", "div", "b", "strong", "i", "em", "u", "small", "br", "p", "sup", "sub", "img", "a"]);
-  var TAGS_PROIBIDAS = /* @__PURE__ */ new Set(["script", "iframe", "object", "embed", "style", "link", "form", "input"]);
-  var ATRIBUTOS_GERAIS = /* @__PURE__ */ new Set(["style", "title", "class"]);
-  var ATRIBUTOS_POR_TAG = { img: /* @__PURE__ */ new Set(["src", "alt"]), a: /* @__PURE__ */ new Set(["href"]) };
-  var CSS_PERIGOSO = /url\s*\(|expression\s*\(|javascript\s*:|\\|behavior\s*:|-moz-binding|image-set\s*\(|-webkit-image-set\s*\(|\bsrc\s*\(|position\s*:\s*(fixed|absolute)|z-index/i;
+  var TAGS_PERMITIDAS = /* @__PURE__ */ new Set([
+    // v3.4
+    "span",
+    "div",
+    "b",
+    "strong",
+    "i",
+    "em",
+    "u",
+    "small",
+    "br",
+    "p",
+    "sup",
+    "sub",
+    "img",
+    "a",
+    // v3.5 (o que o Looker nativo aceita no `html:`)
+    "table",
+    "thead",
+    "tbody",
+    "tfoot",
+    "tr",
+    "td",
+    "th",
+    "caption",
+    "ul",
+    "ol",
+    "li",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "hr",
+    "center",
+    "font",
+    "s",
+    "strike",
+    "del",
+    "ins",
+    "mark",
+    "code",
+    "pre",
+    "blockquote",
+    "abbr",
+    "wbr"
+  ]);
+  var TAGS_PROIBIDAS = /* @__PURE__ */ new Set([
+    "script",
+    "iframe",
+    "object",
+    "embed",
+    "style",
+    "link",
+    "form",
+    "input",
+    "frame",
+    "frameset",
+    "applet",
+    "base",
+    "meta",
+    "textarea",
+    "select",
+    "button",
+    "svg",
+    "math",
+    "template",
+    "noscript"
+  ]);
+  var ATRIBUTOS_GERAIS = /* @__PURE__ */ new Set(["style", "title", "class", "align", "valign", "width", "height"]);
+  var ATRIBUTOS_POR_TAG = {
+    img: /* @__PURE__ */ new Set(["src", "alt"]),
+    a: /* @__PURE__ */ new Set(["href"]),
+    font: /* @__PURE__ */ new Set(["color", "size", "face"]),
+    td: /* @__PURE__ */ new Set(["colspan", "rowspan"]),
+    th: /* @__PURE__ */ new Set(["colspan", "rowspan"]),
+    abbr: /* @__PURE__ */ new Set(["title"])
+  };
+  var CSS_PERIGOSO = /expression\s*\(|javascript\s*:|vbscript\s*:|\\|behavior\s*:|-moz-binding|image-set\s*\(|\bsrc\s*\(|position\s*:\s*(fixed|absolute)|z-index|@\s*import/i;
+  var CSS_URL = /url\s*\(/i;
+  var PROPRIEDADES_COM_IMAGEM = /* @__PURE__ */ new Set(["background", "background-image"]);
+  var DATA_IMAGEM = /^data:image\/(png|jpe?g|gif|webp);base64,[a-z0-9+/=\s]+$/i;
   function urlSegura(valor) {
     const v = String(valor || "").trim();
     return /^https?:\/\/[^\s]+$/i.test(v) ? v : null;
   }
-  function estiloSeguro(estilo) {
-    return String(estilo || "").split(";").map((d) => d.trim()).filter((d) => d && !CSS_PERIGOSO.test(d)).join("; ");
+  function hrefRelativo(valor) {
+    const v = String(valor || "").trim();
+    return /^\/(?![/\\])[^\s\\]*$/.test(v) ? v : null;
   }
-  function inserirHtmlSeguro(pai, html) {
+  function srcDeImagem(valor, imagensExternas) {
+    const absoluta = urlSegura(valor);
+    if (absoluta) return absoluta;
+    const v = String(valor || "").trim();
+    return imagensExternas && DATA_IMAGEM.test(v) ? v : null;
+  }
+  function dividirDeclaracoes(estilo) {
+    const saida = [];
+    let atual = "";
+    let parenteses = 0;
+    let aspas = "";
+    for (const ch of String(estilo || "")) {
+      if (aspas) {
+        if (ch === aspas) aspas = "";
+      } else if (ch === '"' || ch === "'") aspas = ch;
+      else if (ch === "(") parenteses += 1;
+      else if (ch === ")") parenteses = Math.max(0, parenteses - 1);
+      else if (ch === ";" && parenteses === 0) {
+        saida.push(atual);
+        atual = "";
+        continue;
+      }
+      atual += ch;
+    }
+    saida.push(atual);
+    return saida;
+  }
+  function urlsAceitas(propriedade, declaracao, imagensExternas) {
+    if (!imagensExternas || !PROPRIEDADES_COM_IMAGEM.has(propriedade)) return false;
+    const urls = declaracao.match(/url\s*\(([^)]*)\)/gi) || [];
+    if (!urls.length) return false;
+    if ((declaracao.match(/url\s*\(/gi) || []).length !== urls.length) return false;
+    return urls.every((u) => {
+      const dentro = u.replace(/^url\s*\(/i, "").replace(/\)$/, "").trim().replace(/^(['"])(.*)\1$/, "$2").trim();
+      return /^https:\/\/[^\s'"()]+$/i.test(dentro) || DATA_IMAGEM.test(dentro);
+    });
+  }
+  function anotar(relatorio, chave, valor) {
+    if (!relatorio || !Array.isArray(relatorio[chave])) return;
+    if (!relatorio[chave].includes(valor)) relatorio[chave].push(valor);
+  }
+  function estiloSeguro(estilo, opcoes) {
+    const imagensExternas = !!(opcoes && opcoes.imagensExternas === true);
+    const relatorio = opcoes && opcoes.relatorio;
+    return dividirDeclaracoes(estilo).map((d) => d.trim()).filter((d) => {
+      if (!d) return false;
+      const propriedade = d.split(":")[0].trim().toLowerCase();
+      let ok = !CSS_PERIGOSO.test(d);
+      if (ok && CSS_URL.test(d)) ok = urlsAceitas(propriedade, d, imagensExternas);
+      if (!ok) anotar(relatorio, "cssDescartado", propriedade.slice(0, 40));
+      return ok;
+    }).join("; ");
+  }
+  function valorDoAtributo(tag, nome, valor, opcoes) {
+    const v = String(valor == null ? "" : valor);
+    if (/javascript\s*:|vbscript\s*:/i.test(v)) return null;
+    switch (nome) {
+      case "style":
+        return estiloSeguro(v, opcoes) || null;
+      case "href":
+        return urlSegura(v) || (opcoes.linkRelativo ? hrefRelativo(v) : null);
+      case "src":
+        return srcDeImagem(v, opcoes.imagensExternas);
+      case "class":
+        return /^[\w\s-]*$/.test(v) && v.trim() ? v.trim() : null;
+      case "align":
+        return /^(left|right|center|justify)$/i.test(v.trim()) ? v.trim() : null;
+      case "valign":
+        return /^(top|middle|bottom|baseline)$/i.test(v.trim()) ? v.trim() : null;
+      case "width":
+      case "height":
+        return /^\d{1,5}(\.\d+)?%?$/.test(v.trim()) ? v.trim() : null;
+      case "colspan":
+      case "rowspan":
+        return /^\d{1,3}$/.test(v.trim()) ? v.trim() : null;
+      case "color":
+        return /^(#[0-9a-f]{3,8}|[a-z]{3,30}|rgba?\(\s*[\d.,%\s]+\))$/i.test(v.trim()) ? v.trim() : null;
+      case "size":
+        return /^[+-]?[1-7]$/.test(v.trim()) ? v.trim() : null;
+      case "face":
+        return /^[\w\s,'"-]{1,120}$/.test(v) ? v : null;
+      default:
+        return v;
+    }
+  }
+  var SELETOR_SIMPLES = /^(?:[a-z][a-z0-9]*)?(?:\.[a-z_-][\w-]*)*$/i;
+  function regrasDosEstilos(doc, relatorio) {
+    const saida = [];
+    for (const bloco of Array.from(doc.querySelectorAll("style"))) {
+      const css = String(bloco.textContent || "").replace(/\/\*[\s\S]*?\*\//g, "");
+      let i = 0;
+      while (i < css.length) {
+        const abre = css.indexOf("{", i);
+        if (abre < 0) break;
+        const seletor = css.slice(i, abre).trim();
+        let nivel = 1;
+        let j = abre + 1;
+        while (j < css.length && nivel > 0) {
+          if (css[j] === "{") nivel += 1;
+          else if (css[j] === "}") nivel -= 1;
+          j += 1;
+        }
+        const corpo = css.slice(abre + 1, j - 1);
+        i = j;
+        const semAt = seletor.replace(/^(\s*@[^;{]*;)+/, "").trim();
+        if (!semAt) continue;
+        if (semAt.startsWith("@") || corpo.includes("{")) {
+          anotar(relatorio, "seletoresIgnorados", semAt.slice(0, 60));
+          continue;
+        }
+        for (const s of semAt.split(",").map((x) => x.trim()).filter(Boolean)) {
+          if (!SELETOR_SIMPLES.test(s)) {
+            anotar(relatorio, "seletoresIgnorados", s.slice(0, 60));
+            continue;
+          }
+          let alvos = [];
+          try {
+            alvos = Array.from(doc.body.querySelectorAll(s));
+          } catch (_) {
+            anotar(relatorio, "seletoresIgnorados", s.slice(0, 60));
+            continue;
+          }
+          for (const el of alvos) saida.push([el, corpo]);
+        }
+      }
+    }
+    return saida;
+  }
+  function novoRelatorio() {
+    return { tags: [], tagsDescartadas: [], atributosDescartados: [], cssDescartado: [], seletoresIgnorados: [], motivo: "" };
+  }
+  function inserirHtmlSeguro(pai, html, opcoesCruas) {
+    let relatorio = null;
     try {
-      if (!pai || typeof html !== "string" || !html.trim()) return false;
-      if (typeof DOMParser === "undefined") return false;
+      const bruto = opcoesCruas && typeof opcoesCruas === "object" ? opcoesCruas : {};
+      if (bruto.relatorio && typeof bruto.relatorio === "object") {
+        relatorio = Object.assign(bruto.relatorio, novoRelatorio(), { motivo: "" });
+      }
+      const opcoes = { imagensExternas: bruto.imagensExternas === true, linkRelativo: bruto.linkRelativo === true, relatorio };
+      const sair = (motivo) => {
+        if (relatorio) relatorio.motivo = motivo;
+        return false;
+      };
+      if (!pai) return sair("false: sem elemento de destino");
+      if (typeof html !== "string" || !html.trim()) return sair("false: HTML vazio");
+      if (typeof DOMParser === "undefined") return sair("false: sem DOMParser");
       const doc = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
-      if (!doc || !doc.body) return false;
+      if (!doc || !doc.body) return sair("false: HTML n\xE3o p\xF4de ser lido");
+      const doStyle = /* @__PURE__ */ new Map();
+      for (const [el, corpo] of regrasDosEstilos(doc, relatorio)) {
+        doStyle.set(el, (doStyle.has(el) ? `${doStyle.get(el)}; ` : "") + corpo);
+      }
       const destinoDoc = pai.ownerDocument || document;
       const frag = destinoDoc.createDocumentFragment();
       const copiar2 = (origem, destino) => {
@@ -4131,26 +4356,35 @@
           }
           if (no.nodeType !== 1) continue;
           const nome = String(no.tagName || "").toLowerCase();
-          if (TAGS_PROIBIDAS.has(nome)) continue;
+          anotar(relatorio, "tags", nome);
+          if (TAGS_PROIBIDAS.has(nome)) {
+            anotar(relatorio, "tagsDescartadas", nome);
+            continue;
+          }
           if (!TAGS_PERMITIDAS.has(nome)) {
+            anotar(relatorio, "tagsDescartadas", nome);
             copiar2(no, destino);
             continue;
           }
           const novo = destinoDoc.createElement(nome);
           const extras = ATRIBUTOS_POR_TAG[nome];
-          for (const attr of Array.from(no.attributes)) {
-            const a = attr.name.toLowerCase();
-            if (a.startsWith("on")) continue;
-            if (!ATRIBUTOS_GERAIS.has(a) && !(extras && extras.has(a))) continue;
-            let valor = attr.value;
-            if (a === "style") {
-              valor = estiloSeguro(valor);
-              if (!valor) continue;
-            } else if (a === "href" || a === "src") {
-              valor = urlSegura(valor);
-              if (!valor) continue;
-            } else if (/javascript\s*:/i.test(valor)) continue;
+          const atributos = Array.from(no.attributes).map((a) => [a.name.toLowerCase(), a.value]);
+          if (doStyle.has(no)) {
+            const inline = atributos.find(([a]) => a === "style");
+            const junto = doStyle.get(no) + (inline ? `; ${inline[1]}` : "");
+            if (inline) inline[1] = junto;
+            else atributos.push(["style", junto]);
+          }
+          for (const [a, valorCru] of atributos) {
+            if (a === "target" || a === "rel") continue;
+            const permitido = !a.startsWith("on") && (ATRIBUTOS_GERAIS.has(a) || extras && extras.has(a));
+            const valor = permitido ? valorDoAtributo(nome, a, valorCru, opcoes) : null;
+            if (valor === null) {
+              if (a !== "style") anotar(relatorio, "atributosDescartados", `${nome}[${a.slice(0, 30)}]`);
+              continue;
+            }
             novo.setAttribute(a, valor);
+            if (a === "href" && !urlSegura(valor)) novo.setAttribute("data-mv-looker", "1");
           }
           if (nome === "a") {
             novo.setAttribute("target", "_blank");
@@ -4167,10 +4401,12 @@
       copiar2(doc.body, frag);
       const temTexto = String(frag.textContent || "").trim() !== "";
       const temImagem = Array.from(frag.querySelectorAll("img")).some((img) => img.hasAttribute("src"));
-      if (!temTexto && !temImagem) return false;
+      if (!temTexto && !temImagem) return sair("false: sem conte\xFAdo vis\xEDvel depois da limpeza");
       pai.appendChild(frag);
+      if (relatorio) relatorio.motivo = "inseriu";
       return true;
     } catch (e) {
+      if (relatorio) relatorio.motivo = `false: erro (${String(e && e.message || e).slice(0, 80)})`;
       return false;
     }
   }
@@ -4791,6 +5027,9 @@
       divisoriasMV: s("Cart\xE3o", "boolean", "Divis\xF3rias entre blocos", true),
       secoesRecolhiveisMV: s("Cart\xE3o", "boolean", "Se\xE7\xF5es recolh\xEDveis", false),
       usarHtmlDoLookerMV: s("Cart\xE3o", "boolean", "HTML do LookML (todos)", false),
+      // v3.5: url(https)/data:image em background(-image) e data:image em
+      // <img> no HTML do LookML. Desligada: essas declarações são removidas.
+      imagensExternas: s("Avan\xE7ado", "boolean", "Imagens externas", false),
       // Cabeçalho calculado
       valorDoCabecalho: s("Cabe\xE7alho", "string", "Valor do topo", "soma", {
         display: "select",
@@ -4961,6 +5200,10 @@
       const fonte = FONTES2[config.fonteMV] || tema.fonte;
       estiloDosIcones = config.estiloDoIcone === "preenchido" ? "preenchido" : "contorno";
       const iconePorValor = criarIconePorValor(config);
+      const opcoesDoHtml = {
+        imagensExternas: config.imagensExternas === true,
+        linkRelativo: !!(ctx.recursosDoLooker && ctx.recursosDoLooker.openDrillMenu)
+      };
       const container = criarEl("div", { classe: "mv-raiz", pai: raiz });
       container.style.fontFamily = fonte;
       container.style.color = tema.texto;
@@ -5059,14 +5302,16 @@
           valorEl.style.fontSize = `${tamanhoValor}px`;
           if (c.corValor) valorEl.style.color = c.corValor;
           const html = c.usarHtml || config.usarHtmlDoLookerMV === true ? htmlDoCampo(ctx, celula).html : "";
-          if (html && inserirHtmlSeguro(valorEl, html)) {
+          const comHtml = !!html && inserirHtmlSeguro(valorEl, html, opcoesDoHtml);
+          if (comHtml) {
             valorEl.classList.add("mv-com-html");
+            if (opcoesDoHtml.linkRelativo) ligarLinksDoLooker(ctx, valorEl);
           } else {
             desenharValor({ el: valorEl, c: cc, texto, bruto, celula, tema, paleta, faixas, anim, config, modelo, linha, ctx, anteriores, chave });
             destacarMudanca(valorEl, anteriores.get(chave), bruto, config, anim);
           }
           const temLink = celula && Array.isArray(celula.links) && celula.links.length > 0;
-          if (temLink) valorEl.classList.add("mv-link");
+          if (temLink) valorEl.classList.add(comHtml ? "mv-link-html" : "mv-link");
           const conteudo = () => ({ titulo: c.rotulo, linhas: [{ rotulo: c.rotulo, valor: texto }] });
           ctx.eventos.on(item, "click", (ev) => ctx.cliqueNoItem(ev, celula, conteudo()));
           if (tooltip) {
@@ -5111,6 +5356,20 @@
     } catch (e) {
       return { html: "", origem: "nenhuma (erro)" };
     }
+  }
+  function ligarLinksDoLooker(ctx, valorEl) {
+    ctx.eventos.on(valorEl, "click", (ev) => {
+      try {
+        const alvo = ev.target && typeof ev.target.closest === "function" ? ev.target.closest("a[data-mv-looker]") : null;
+        if (!alvo || !valorEl.contains(alvo)) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        const url = alvo.getAttribute("href");
+        const label = String(alvo.textContent || "").trim().slice(0, 80) || url;
+        ctx.ponte.abrirDrill({ links: [{ label, url, type: "url" }] }, ev);
+      } catch (_) {
+      }
+    });
   }
   var TIPOS_DE_MEDIDA_TEXTO = /* @__PURE__ */ new Set(["string", "list", "yesno", "date", "time"]);
   function medidaDeTexto(c, valorCru) {
