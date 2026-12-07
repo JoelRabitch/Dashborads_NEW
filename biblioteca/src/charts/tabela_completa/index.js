@@ -368,7 +368,8 @@ export default defineViz({
         `A tabela tem ${colunas.length} colunas; só as ${MAXIMO_DE_COLUNAS_CONFIGURAVEIS} primeiras têm opções próprias no painel.`
       );
     }
-    if (config.mostrarTotais !== false && !modelo.totais.encontrados) {
+    // "Mostrar aviso de totais" (v3.7) desligada: a linha de totais fica, o aviso não.
+    if (config.mostrarTotais !== false && !modelo.totais.encontrados && config.mostrarAvisoDeTotais !== false) {
       ctx.avisar('O Looker não enviou os totais; a linha de totais é calculada pela visualização.');
     }
 

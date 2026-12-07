@@ -177,7 +177,10 @@ export function desenharLayoutAlternativo(params) {
     botao.type = 'button';
     ctx.eventos.on(botao, 'click', () => aoExportar());
   }
-  const resumo = criarEl('div', { classe: 'tc-resumo', pai: barra });
+  // "Mostrar contagem de linhas" (v3.7) desligada: sem o resumo; barra que
+  // ficaria vazia sai do DOM (a área do layout cresce).
+  const resumo = config.mostrarResumoDeLinhas !== false ? criarEl('div', { classe: 'tc-resumo', pai: barra }) : null;
+  if (!barra.firstChild) barra.parentNode.removeChild(barra);
 
   const nulo = config.textoParaNulo || '∅';
   const linhasDeDados = () => itens.filter((i) => i.tipo !== 'grupo');
@@ -205,6 +208,7 @@ export function desenharLayoutAlternativo(params) {
   }
 
   function atualizarResumo() {
+    if (!resumo) return;
     const n = linhasDeDados().length;
     const b = String(estado.busca || '').trim();
     const partes = [b ? `${n.toLocaleString('pt-BR')} resultado(s) para "${b}"` : `${n.toLocaleString('pt-BR')} linha(s)`];

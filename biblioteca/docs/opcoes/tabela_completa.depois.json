@@ -108,6 +108,15 @@
     "dinamica": false
   },
   {
+    "id": "mostrarAvisoDeTotais",
+    "label": "Mostrar aviso de totais",
+    "rotuloCompleto": "Mostrar aviso de totais",
+    "section": "Dados",
+    "type": "boolean",
+    "default": true,
+    "dinamica": false
+  },
+  {
     "id": "respeitarOcultosDoLooker",
     "label": "Respeitar ocultos do Looker",
     "rotuloCompleto": "Respeitar ocultos do Looker",
@@ -1113,6 +1122,15 @@
     "section": "Estilo",
     "type": "string",
     "default": "esquerda",
+    "dinamica": false
+  },
+  {
+    "id": "mostrarResumoDeLinhas",
+    "label": "Mostrar contagem de linhas",
+    "rotuloCompleto": "Mostrar contagem de linhas",
+    "section": "Estilo",
+    "type": "boolean",
+    "default": true,
     "dinamica": false
   },
   {

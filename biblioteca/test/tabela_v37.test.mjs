@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { FIXTURES } from './fixtures/index.mjs';
+import { semPivo, comPivo, duasDimensoes } from './fixtures/index.mjs';
 import { TEXTO_CRU, consultaDeCards } from './fixtures/cards_html.mjs';
 import { montarAmbiente, criarInstancia, configPadrao } from './ambiente.mjs';
 
@@ -72,7 +72,7 @@ const linhasDeDados = (palco) =>
 /* ---------------------------------- 3.1 ---------------------------------- */
 
 test('3.1 — opção respeitarOcultosDoLooker: ligada por padrão, aba Dados, rótulo curto', async () => {
-  const r = await rodar(FIXTURES.semPivo({ linhas: 3 }));
+  const r = await rodar(semPivo({ linhas: 3 }));
   const op = r.definicao.options.respeitarOcultosDoLooker;
   assert.ok(op, 'existe');
   assert.equal(op.type, 'boolean');
@@ -83,7 +83,7 @@ test('3.1 — opção respeitarOcultosDoLooker: ligada por padrão, aba Dados, r
 });
 
 test('3.1 — sem pivô: hidden_fields tira a coluna, a busca e o rodapé', async () => {
-  const f = FIXTURES.semPivo({ linhas: 6, comNulos: false });
+  const f = semPivo({ linhas: 6, comNulos: false });
   const valorDeVendas = f.data[0].vendas.rendered;
   const r = await rodar(f, { hidden_fields: ['vendas'] });
   assert.equal(r.dones, 1);
@@ -106,14 +106,14 @@ test('3.1 — sem pivô: hidden_fields tira a coluna, a busca e o rodapé', asyn
 });
 
 test('3.1 — com pivô: medida oculta some em TODAS as chaves do pivô (e no total de linha)', async () => {
-  const r = await rodar(FIXTURES.comPivo({ linhas: 4 }), { hidden_fields: ['receita'] });
+  const r = await rodar(comPivo({ linhas: 4 }), { hidden_fields: ['receita'] });
   const rs = rotulos(r.palco);
   assert.ok(!rs.includes('Receita'), rs.join('|'));
   assert.ok(rs.filter((x) => x === 'Itens').length >= 5, rs.join('|'));
 });
 
 test('3.1 — pivô oculto (hidden_pivots): some só aquela coluna pivotada', async () => {
-  const f = () => FIXTURES.comPivo({ linhas: 4 });
+  const f = () => comPivo({ linhas: 4 });
   const base = await rodar(f());
   const nBase = rotulos(base.palco).length;
   // Só a Receita do pivô "Sul".
@@ -135,7 +135,7 @@ test('3.1 — pivô oculto (hidden_pivots): some só aquela coluna pivotada', as
 });
 
 test('3.1 — lista vazia, ausente, nula, texto ou nome inexistente: nada quebra', async () => {
-  const f = () => FIXTURES.semPivo({ linhas: 3 });
+  const f = () => semPivo({ linhas: 3 });
   for (const valor of [[], undefined, null, ['nao_existe'], 'nao_existe', 42, {}]) {
     const r = await rodar(f(), { hidden_fields: valor, hidden_pivots: valor });
     assert.equal(r.erros.length, 0, String(valor));
@@ -147,17 +147,17 @@ test('3.1 — lista vazia, ausente, nula, texto ou nome inexistente: nada quebra
 });
 
 test('3.1 — opção desligada: o oculto do Looker é ignorado (coluna aparece)', async () => {
-  const r = await rodar(FIXTURES.semPivo({ linhas: 3 }), { hidden_fields: ['vendas'], respeitarOcultosDoLooker: false });
+  const r = await rodar(semPivo({ linhas: 3 }), { hidden_fields: ['vendas'], respeitarOcultosDoLooker: false });
   assert.deepEqual(rotulos(r.palco), ['Loja', 'Vendas', 'Pedidos']);
-  const p = await rodar(FIXTURES.comPivo({ linhas: 3 }), { hidden_pivots: { Sul: true }, respeitarOcultosDoLooker: false });
-  const base = await rodar(FIXTURES.comPivo({ linhas: 3 }));
+  const p = await rodar(comPivo({ linhas: 3 }), { hidden_pivots: { Sul: true }, respeitarOcultosDoLooker: false });
+  const base = await rodar(comPivo({ linhas: 3 }));
   assert.equal(rotulos(p.palco).length, rotulos(base.palco).length);
 });
 
 test('3.1 — col_<id>_visivel desligada continua escondendo; o oculto nunca reexibe', async () => {
-  const r = await rodar(FIXTURES.semPivo({ linhas: 3 }), { hidden_fields: ['vendas'], col_med_pedidos_visivel: false });
+  const r = await rodar(semPivo({ linhas: 3 }), { hidden_fields: ['vendas'], col_med_pedidos_visivel: false });
   assert.deepEqual(rotulos(r.palco), ['Loja']);
-  const d = await rodar(FIXTURES.semPivo({ linhas: 3 }), {
+  const d = await rodar(semPivo({ linhas: 3 }), {
     hidden_fields: ['vendas'],
     respeitarOcultosDoLooker: false,
     col_med_vendas_visivel: false,
@@ -166,7 +166,7 @@ test('3.1 — col_<id>_visivel desligada continua escondendo; o oculto nunca ree
 });
 
 test('3.1 — fórmula que cita um campo oculto continua LENDO o valor; calculada não some', async () => {
-  const f = FIXTURES.semPivo({ linhas: 4, comNulos: false });
+  const f = semPivo({ linhas: 4, comNulos: false });
   const r = await rodar(f, { hidden_fields: ['vendas'], calc1Nome: 'Dobro', calc1Formula: '${vendas} * 2', calc1Casas: 0 });
   assert.deepEqual(rotulos(r.palco), ['Loja', 'Pedidos', 'Dobro']);
   const td = linhasDeDados(r.palco)[0].querySelectorAll('td')[2];
@@ -176,7 +176,7 @@ test('3.1 — fórmula que cita um campo oculto continua LENDO o valor; calculad
 });
 
 test('3.1 — grupos e totais coerentes depois de tirar a coluna', async () => {
-  const f = FIXTURES.duasDimensoes({ linhas: 12 });
+  const f = duasDimensoes({ linhas: 12 });
   const r = await rodar(f, { hidden_fields: ['margem'], agruparPor: '1' });
   assert.equal(r.erros.length, 0);
   const n = rotulos(r.palco).length;
@@ -189,7 +189,7 @@ test('3.1 — grupos e totais coerentes depois de tirar a coluna', async () => {
 });
 
 test('3.1 — Modo debug: lista as chaves com "hidden" (só nomes) e as usadas', async () => {
-  const r = await rodar(FIXTURES.semPivo({ linhas: 3 }), {
+  const r = await rodar(semPivo({ linhas: 3 }), {
     modoDebug: true,
     hidden_fields: ['vendas'],
     hidden_pivots: { Sul: { measure_names: ['receita'] } },
@@ -320,4 +320,95 @@ test('3.2 — diagnóstico do HTML aparece em todos os layouts', async () => {
     const r = await rodar(consultaDeCards(), Object.assign({ layoutDaTabela: layout, diagnosticoDoHtmlTab: true }, LIGAR_HTML));
     assert.ok(r.palco.querySelector('.tc-diagnostico'), layout);
   }
+});
+
+/* ---------------------------------- 3.3 ---------------------------------- */
+
+const resumoDe = (palco) => palco.querySelector('.tc-resumo');
+const avisoVisivel = (palco) => {
+  const el = palco.querySelector('.bl-aviso');
+  return !!(el && el.style.display !== 'none' && /totais/.test(el.textContent));
+};
+// Nos layouts alternativos o "Ordenar por" também fica na barra.
+const SEM_BARRA = { mostrarBusca: false, permitirExportarCsv: false, permitirOrdenar: false };
+
+test('3.3 — opções mostrarResumoDeLinhas e mostrarAvisoDeTotais: ligadas, rótulo curto, abas existentes', async () => {
+  const r = await rodar(semPivo({ linhas: 3 }));
+  for (const id of ['mostrarResumoDeLinhas', 'mostrarAvisoDeTotais']) {
+    const op = r.definicao.options[id];
+    assert.ok(op, id);
+    assert.equal(op.type, 'boolean');
+    assert.equal(op.default, true);
+    assert.ok(op.label.length <= 30, op.label);
+    assert.ok(['Dados', 'Estilo', 'Texto', 'Mais'].includes(op.section), op.section);
+  }
+  assert.match(r.definicao.options.mostrarResumoDeLinhas.label, /contagem de linhas/i);
+  assert.match(r.definicao.options.mostrarAvisoDeTotais.label, /aviso de totais/i);
+});
+
+for (const layout of LAYOUTS) {
+  test(`3.3 — layout "${layout}": contagem ligada como hoje; desligada some e libera a faixa`, async () => {
+    const f = () => semPivo({ linhas: 5 });
+    const ligado = await rodar(f(), { layoutDaTabela: layout });
+    assert.match(resumoDe(ligado.palco).textContent, /5 linha\(s\)/);
+    const desligado = await rodar(f(), { layoutDaTabela: layout, mostrarResumoDeLinhas: false });
+    assert.equal(desligado.erros.length, 0);
+    assert.equal(desligado.dones, 1);
+    assert.equal(resumoDe(desligado.palco), null, 'sem o elemento do resumo');
+    assert.ok(!/linha\(s\)|resultado\(s\)|selecionada/.test(desligado.palco.textContent));
+    // Sem busca e sem exportar, a barra inteira some (nenhuma faixa vazia).
+    const vazio = await rodar(f(), Object.assign({ layoutDaTabela: layout, mostrarResumoDeLinhas: false }, SEM_BARRA));
+    assert.equal(vazio.palco.querySelector('.tc-barra'), null, 'sem faixa vazia');
+    // Ligado e sem busca/exportar: a barra continua (com o resumo), como hoje.
+    const so = await rodar(f(), Object.assign({ layoutDaTabela: layout }, SEM_BARRA));
+    assert.ok(so.palco.querySelector('.tc-barra .tc-resumo'));
+  });
+}
+
+test('3.3 — sem o resumo, busca e seleção continuam funcionando', async () => {
+  const f = semPivo({ linhas: 6, comNulos: false });
+  const alvo = f.data[2].loja.rendered;
+  const r = await rodar(f, { mostrarResumoDeLinhas: false }, {
+    agir: async (palco, amb) => {
+      const input = palco.querySelector('.tc-barra input[type=search]');
+      input.value = `"${alvo}"`;
+      input.dispatchEvent(new amb.window.Event('input', { bubbles: true }));
+      await new Promise((ok) => setTimeout(ok, 300));
+      const n = linhasDeDados(palco).length;
+      linhasDeDados(palco)[0].dispatchEvent(new amb.window.MouseEvent('click', { bubbles: true }));
+      await new Promise((ok) => setTimeout(ok, 20));
+      return { n, selecionadas: palco.querySelectorAll('.tc-selecionada, tr[aria-selected="true"]').length };
+    },
+  });
+  assert.equal(r.erros.length, 0);
+  assert.equal(r.extra.n, 1);
+  assert.equal(resumoDe(r.palco), null);
+});
+
+test('3.3 — zero linhas depois da busca, com e sem resumo', async () => {
+  for (const mostrar of [true, false]) {
+    const r = await rodar(semPivo({ linhas: 4 }), { mostrarResumoDeLinhas: mostrar }, {
+      agir: async (palco, amb) => {
+        const input = palco.querySelector('.tc-barra input[type=search]');
+        input.value = 'zzz-nada';
+        input.dispatchEvent(new amb.window.Event('input', { bubbles: true }));
+        await new Promise((ok) => setTimeout(ok, 300));
+        return resumoDe(palco) ? resumoDe(palco).textContent : null;
+      },
+    });
+    assert.equal(r.erros.length, 0);
+    if (mostrar) assert.match(r.extra, /0 resultado\(s\)/);
+    else assert.equal(r.extra, null);
+  }
+});
+
+test('3.3 — aviso de totais: ligado como hoje; desligado some (e não ocupa espaço)', async () => {
+  const ligado = await rodar(semPivo({ linhas: 3 }));
+  assert.ok(avisoVisivel(ligado.palco), 'aviso aparece como hoje');
+  const desligado = await rodar(semPivo({ linhas: 3 }), { mostrarAvisoDeTotais: false });
+  assert.equal(avisoVisivel(desligado.palco), false);
+  const el = desligado.palco.querySelector('.bl-aviso');
+  assert.ok(!el || el.style.display === 'none', 'o aviso não ocupa espaço');
+  // A linha de totais continua (só o aviso some).
+  assert.ok(desligado.palco.querySelector('.tc-tabela tfoot td'));
 });

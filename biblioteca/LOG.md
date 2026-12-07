@@ -3912,3 +3912,11 @@ próxima livre: v3.7. Tamanho antes: tabela_completa 359273 bytes.
   layout (virtualização intacta). Transposta: grade de altura fixa da v3.6
   (`alturaDaLinhaComHtml`, `corteDoHtml`). Sem realce na célula HTML;
   `<a>` não seleciona; diagnóstico já aparecia em todos.
+- 3.3 feito: `mostrarResumoDeLinhas` ("Mostrar contagem de linhas",
+  Estilo) e `mostrarAvisoDeTotais` ("Mostrar aviso de totais", Dados),
+  ligadas por padrão. Desligada, a contagem não é criada (nem
+  "resultado(s)", nem "selecionada(s)", nem a soma da seleção); se a barra
+  ficaria vazia ela não entra no DOM (tabela: sem busca/CSV; alternativos:
+  sem busca/CSV/"Ordenar por"), e a área rolável ocupa o espaço. Aviso de
+  totais desligado: `ctx.avisar` não é chamado → o aviso fica display:none;
+  a linha de totais continua.

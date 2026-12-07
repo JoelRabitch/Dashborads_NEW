@@ -30,6 +30,7 @@ Ids marcados com ★ são novos (não existiam antes).
 | `mostrarTotais` | Dados | Dados | Mostrar linha de totais |  |
 | `agregacaoDoTotal` | Dados | Dados | Como calcular os totais | Como calcular os totais (quando o Looker não envia) |
 | `rotuloDoTotal` | Dados | Dados | Rótulo da linha de totais |  |
+| `mostrarAvisoDeTotais` ★ | — | Dados | Mostrar aviso de totais |  |
 | `respeitarOcultosDoLooker` ★ | — | Dados | Respeitar ocultos do Looker |  |
 | `calc1Nome` ★ | — | Dados | Fórmula 1 · Nome da coluna |  |
 | `calc2Nome` ★ | — | Dados | Fórmula 2 · Nome da coluna |  |
@@ -142,6 +143,7 @@ Ids marcados com ★ são novos (não existiam antes).
 | `alturaDaLinhaComHtml` ★ | — | Estilo | Altura da linha (HTML) |  |
 | `corteDoHtml` ★ | — | Estilo | HTML maior que a linha |  |
 | `alinhamentoDoHtmlTab` ★ | — | Estilo | Alinhar HTML |  |
+| `mostrarResumoDeLinhas` ★ | — | Estilo | Mostrar contagem de linhas |  |
 | `tema` | Visual | Estilo | Tema · Tema |  |
 | `corDeFundo` | Visual | Estilo | Cor · Cor de fundo (vazio = do tema) |  |
 | `corDoTexto` | Visual | Estilo | Cor · Cor do texto (tema personalizado) |  |

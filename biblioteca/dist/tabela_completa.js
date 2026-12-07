@@ -4849,7 +4849,8 @@
       botao.type = "button";
       ctx.eventos.on(botao, "click", () => aoExportar());
     }
-    const resumo = criarEl("div", { classe: "tc-resumo", pai: barra });
+    const resumo = config.mostrarResumoDeLinhas !== false ? criarEl("div", { classe: "tc-resumo", pai: barra }) : null;
+    if (!barra.firstChild) barra.parentNode.removeChild(barra);
     const nulo = config.textoParaNulo || "\u2205";
     const linhasDeDados = () => itens.filter((i) => i.tipo !== "grupo");
     const realce = () => {
@@ -4871,6 +4872,7 @@
       }
     }
     function atualizarResumo2() {
+      if (!resumo) return;
       const n = linhasDeDados().length;
       const b = String(estado.busca || "").trim();
       const partes = [b ? `${n.toLocaleString("pt-BR")} resultado(s) para "${b}"` : `${n.toLocaleString("pt-BR")} linha(s)`];
@@ -5352,7 +5354,8 @@
       container.style.boxShadow = tema.sombra;
       container.style.borderRadius = `${Math.max(4, visual.raio)}px`;
     }
-    const mostrarBarra = config.mostrarBusca !== false || config.permitirExportarCsv !== false || config.permitirSelecionarLinhas !== false;
+    const mostrarResumo = config.mostrarResumoDeLinhas !== false;
+    const mostrarBarra = config.mostrarBusca !== false || config.permitirExportarCsv !== false || config.permitirSelecionarLinhas !== false && mostrarResumo;
     let resumoEl = null;
     if (mostrarBarra) {
       const barra = criarEl("div", { classe: "tc-barra", pai: container });
@@ -5373,7 +5376,7 @@
         botao.style.color = visual.texto;
         ctx.eventos.on(botao, "click", () => aoExportar());
       }
-      resumoEl = criarEl("div", { classe: "tc-resumo", pai: barra });
+      if (mostrarResumo) resumoEl = criarEl("div", { classe: "tc-resumo", pai: barra });
     }
     const rolagem = criarEl("div", { classe: "tc-rolagem", pai: container });
     const tabela = criarEl("table", {
@@ -7208,6 +7211,20 @@
           section: "Avan\xE7ado",
           default: false
         },
+        // ---------- Contagem de linhas e aviso de totais (v3.7) ----------
+        // Ligadas = como sempre. Desligadas: o texto some e o espaço é liberado.
+        mostrarResumoDeLinhas: {
+          type: "boolean",
+          label: "Mostrar contagem de linhas",
+          section: "Formato",
+          default: true
+        },
+        mostrarAvisoDeTotais: {
+          type: "boolean",
+          label: "Mostrar aviso de totais",
+          section: "Dados",
+          default: true
+        },
         // ---------- Campos ocultos pelo Looker (v3.7) ----------
         // Ligada: campo em `hidden_fields` (e pivô em `hidden_pivots`) não vira
         // coluna. Desligada: todas as colunas aparecem (ver ocultos.js).
@@ -8640,7 +8657,7 @@
           `A tabela tem ${colunas.length} colunas; s\xF3 as ${MAXIMO_DE_COLUNAS_CONFIGURAVEIS} primeiras t\xEAm op\xE7\xF5es pr\xF3prias no painel.`
         );
       }
-      if (config.mostrarTotais !== false && !modelo.totais.encontrados) {
+      if (config.mostrarTotais !== false && !modelo.totais.encontrados && config.mostrarAvisoDeTotais !== false) {
         ctx.avisar("O Looker n\xE3o enviou os totais; a linha de totais \xE9 calculada pela visualiza\xE7\xE3o.");
       }
       prepararEstado(estado, config, colunas);

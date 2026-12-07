@@ -303,8 +303,13 @@ export function desenharTabela(params) {
   }
 
   // ---------------- Barra superior ----------------
+  // "Mostrar contagem de linhas" (v3.7) desligada: sem o resumo; se a barra
+  // ficaria vazia, ela nem é criada (a área da tabela cresce).
+  const mostrarResumo = config.mostrarResumoDeLinhas !== false;
   const mostrarBarra =
-    config.mostrarBusca !== false || config.permitirExportarCsv !== false || config.permitirSelecionarLinhas !== false;
+    config.mostrarBusca !== false ||
+    config.permitirExportarCsv !== false ||
+    (config.permitirSelecionarLinhas !== false && mostrarResumo);
   let resumoEl = null;
   if (mostrarBarra) {
     const barra = criarEl('div', { classe: 'tc-barra', pai: container });
@@ -328,7 +333,7 @@ export function desenharTabela(params) {
       ctx.eventos.on(botao, 'click', () => aoExportar());
     }
 
-    resumoEl = criarEl('div', { classe: 'tc-resumo', pai: barra });
+    if (mostrarResumo) resumoEl = criarEl('div', { classe: 'tc-resumo', pai: barra });
   }
 
   // ---------------- Área de rolagem + tabela ----------------

@@ -496,6 +496,21 @@ export function opcoesEstaticas() {
         default: false,
       },
 
+      // ---------- Contagem de linhas e aviso de totais (v3.7) ----------
+      // Ligadas = como sempre. Desligadas: o texto some e o espaço é liberado.
+      mostrarResumoDeLinhas: {
+        type: 'boolean',
+        label: 'Mostrar contagem de linhas',
+        section: 'Formato',
+        default: true,
+      },
+      mostrarAvisoDeTotais: {
+        type: 'boolean',
+        label: 'Mostrar aviso de totais',
+        section: 'Dados',
+        default: true,
+      },
+
       // ---------- Campos ocultos pelo Looker (v3.7) ----------
       // Ligada: campo em `hidden_fields` (e pivô em `hidden_pivots`) não vira
       // coluna. Desligada: todas as colunas aparecem (ver ocultos.js).
