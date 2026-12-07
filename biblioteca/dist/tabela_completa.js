@@ -8148,9 +8148,13 @@
   }
   function construirColunas(modelo, config) {
     const primeira = construirColunasComChaves(modelo, config, null);
-    const { mapa, colisoes } = mapaDeChaves(primeira.colunas.map((c) => c.id));
-    if (!colisoes.length) return Object.assign(primeira, { colisoesDeChaves: [] });
-    return Object.assign(construirColunasComChaves(modelo, config, mapa), { colisoesDeChaves: colisoes });
+    try {
+      const { mapa, colisoes } = mapaDeChaves(primeira.colunas.map((c) => c.id));
+      if (!colisoes.length) return Object.assign(primeira, { colisoesDeChaves: [] });
+      return Object.assign(construirColunasComChaves(modelo, config, mapa), { colisoesDeChaves: colisoes });
+    } catch (_) {
+      return Object.assign(primeira, { colisoesDeChaves: [] });
+    }
   }
   function construirColunasComChaves(modelo, config, chaves) {
     const colunas = [];

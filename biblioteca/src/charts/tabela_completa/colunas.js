@@ -110,10 +110,15 @@ function lerRegras(config, idColuna, chaves) {
  */
 export function construirColunas(modelo, config) {
   const primeira = construirColunasComChaves(modelo, config, null);
-  const { mapa, colisoes } = mapaDeChaves(primeira.colunas.map((c) => c.id));
-  if (!colisoes.length) return Object.assign(primeira, { colisoesDeChaves: [] });
-  // Houve colisão: monta de novo, cada coluna lendo a SUA chave.
-  return Object.assign(construirColunasComChaves(modelo, config, mapa), { colisoesDeChaves: colisoes });
+  try {
+    const { mapa, colisoes } = mapaDeChaves(primeira.colunas.map((c) => c.id));
+    if (!colisoes.length) return Object.assign(primeira, { colisoesDeChaves: [] });
+    // Houve colisão: monta de novo, cada coluna lendo a SUA chave.
+    return Object.assign(construirColunasComChaves(modelo, config, mapa), { colisoesDeChaves: colisoes });
+  } catch (_) {
+    // Se algo falhar, as chaves de sempre (v3.7).
+    return Object.assign(primeira, { colisoesDeChaves: [] });
+  }
 }
 
 function construirColunasComChaves(modelo, config, chaves) {
