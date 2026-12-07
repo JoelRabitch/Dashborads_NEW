@@ -1,21 +1,43 @@
-# Guia do HTML do LookML no Cartão Multi-Valores
+# Guia do HTML do LookML no Cartão Multi-Valores e na Tabela Completa
 
 Como fazer o `html:` de um campo do LookML aparecer no `cartao_multivalor`
-como nas visualizações nativas do Looker. Vale a partir da **v3.5**. Tudo
-aqui foi conferido no código (`src/core/html-seguro.js`,
-`src/charts/cartao_multivalor/index.js`). O comportamento é coberto por
-`test/html_nativo_looker.test.mjs`.
+(desde a **v3.5**) e na `tabela_completa` (desde a **v3.6**) como nas
+visualizações nativas do Looker. Tudo aqui foi conferido no código
+(`src/core/html-seguro.js`, `src/core/diagnostico-html.js`,
+`src/charts/cartao_multivalor/index.js`, `src/charts/tabela_completa/html.js`).
+Testes: `test/html_nativo_looker.test.mjs`, `test/cartao_html_v36.test.mjs`,
+`test/tabela_html_v36.test.mjs` e `test/garantias_html_v36.test.mjs`.
 
-## 1. Ligar no painel
+Os dois gráficos usam o MESMO sanitizador (seções 3 a 5) e o MESMO formato
+de diagnóstico (seção 6). O cartão está na seção 1; a tabela, na seção 7.
+
+## 1. Cartão: ligar no painel
 
 | Opção (aba) | O que faz | Padrão |
 |---|---|---|
 | **Cartão · HTML do LookML** (Estilo) | usa o `html:` em TODOS os campos | desligada |
 | **Campo X · Usar HTML do LookML** (Estilo) | usa o `html:` só no campo X | desligada |
+| **Cartão · Alinhar HTML** (Estilo) | Esquerda / Centro / Direita, só para valores em HTML (v3.6) | Esquerda |
+| **Tooltip com HTML** (Mais) | o tooltip do campo em HTML mostra o HTML sanitizado (v3.6) | desligada |
 | **Imagens externas** (Mais) | libera imagens de fundo `url(https://…)` e `data:image` | desligada |
 | **Diagnóstico do HTML** (Mais) | mostra no cartão o que aconteceu com o HTML de cada campo | desligada |
 
-Com tudo desligado, o cartão fica exatamente igual à v3.4.
+Com "HTML do LookML" desligado, o cartão fica exatamente igual à v3.5 (que
+já era igual à v3.4).
+
+**Como o valor em HTML aparece no cartão (v3.6):**
+
+- **Sublinhado:** o cartão não sublinha o valor em HTML, nem quando o campo
+  tem `links` de drill. Quem decide o sublinhado é o `<a>` do próprio HTML.
+  O clique no valor continua abrindo o drill (cursor de mãozinha).
+- **Alinhamento:** à esquerda, como no Looker nativo, mesmo que o item do
+  cartão esteja centralizado. "Alinhar HTML" muda isso. Valores sem HTML
+  seguem o alinhamento do campo, como antes.
+- **Tooltip:** nunca mostra o texto cru do campo (por exemplo,
+  `12|8|7.8|…`). Com "Tooltip com HTML" desligada, mostra só o rótulo do
+  campo. Ligada, mostra o rótulo e o HTML sanitizado; se o HTML ficar vazio
+  depois da limpeza, só o rótulo. Os links relativos não ficam clicáveis no
+  tooltip. Campo sem HTML: tooltip igual ao de antes (rótulo e valor).
 
 ## 2. Escrever o `html:` no LookML
 
@@ -59,7 +81,8 @@ cartão usa esse HTML direto. Só quando a célula não tem `html` e o
 
 O cartão de mais de uma linha ("Um cartão por linha"), o layout "Destaque
 grande + lista" e as medidas de texto (`type: string`) usam o HTML do mesmo
-jeito. Consultas com pivô não são aceitas pelo cartão.
+jeito. Consultas com pivô não são aceitas pelo cartão (a tabela aceita: ver
+seção 7).
 
 ## 3. O que é aceito
 
@@ -134,9 +157,10 @@ imagem não aparece nem no tile nativo, o problema não é o cartão.
 
 ## 6. "Diagnóstico do HTML"
 
-Ligue **Diagnóstico do HTML** (aba Mais). O cartão mostra no topo um quadro
-pequeno com rolagem e um botão **copiar**. Para cada campo da primeira
-linha aparecem:
+Ligue **Diagnóstico do HTML** (aba Mais; no cartão é `diagnosticoDoHtmlMV`,
+na tabela `diagnosticoDoHtmlTab`). O gráfico mostra no topo um quadro
+pequeno com rolagem e um botão **copiar**. Para cada campo (cartão) ou
+coluna visível (tabela, até 20) da primeira linha aparecem:
 
 - se o HTML está ligado para o campo;
 - se a célula trouxe `html` (e o tamanho);
@@ -160,3 +184,100 @@ Como ler:
 
 Com o **Modo debug** também ligado, o mesmo texto vai para o console do
 navegador. Desligue o diagnóstico depois: ele é só para conferir.
+
+## 7. Tabela Completa (v3.6)
+
+### Ligar
+
+| Opção (aba) | O que faz | Padrão |
+|---|---|---|
+| **HTML do LookML (todas)** (Estilo) | usa o `html:` em TODAS as colunas | desligada |
+| **Coluna X · HTML do LookML** (Estilo) | usa o `html:` só na coluna X (`col_<id>_usarHtml`) | desligada |
+| **Altura da linha (HTML)** (Estilo) | altura das linhas quando há HTML; 0 = automática | 0 |
+| **HTML maior que a linha** (Estilo) | Cortar / Rolar dentro da célula | Cortar |
+| **Alinhar HTML** (Estilo) | Esquerda / Centro / Direita, só nas células em HTML | Esquerda |
+| **Diagnóstico do HTML** (Mais) | quadro no topo da tabela (seção 6) | desligada |
+
+A coluna mostra HTML se a opção global OU a dela estiver ligada E a célula
+trouxer `html`. A coluna só conta como "com HTML" se alguma célula dela
+trouxer `html`. Sem nenhuma coluna assim, a tabela é exatamente a da v3.5,
+inclusive a altura das linhas.
+
+Vale nos layouts de tabela. Nos layouts alternativos (cartões, lista…), as
+células seguem em texto.
+
+### O que muda na célula
+
+- Mostra o HTML reconstruído pelo mesmo sanitizador do cartão. Se nada
+  visível sobrar depois da limpeza, ou se algo falhar, a célula mostra o
+  texto de sempre.
+- Busca, ordenação, filtros por coluna, seleção, cópia (Ctrl+C e menu),
+  exportação CSV e soma da seleção continuam usando o **texto puro**
+  (`value`/`rendered`), nunca o HTML. Buscar uma palavra que só existe no
+  HTML não acha nada, e o realce da busca não entra nas células em HTML.
+- As células em HTML não piscam quando o valor muda, e as linhas entram sem
+  animação quando há HTML na tabela.
+- O `title` da célula (dica do navegador) é o texto já limpo do HTML, sem o
+  texto cru.
+- Um `<a>` dentro da célula não seleciona a linha nem abre o drill da
+  célula. Link relativo do Looker abre pelo menu do Looker; `https://` abre
+  em nova aba. Clicar fora do `<a>` abre o drill da célula, como antes.
+- **Alinhamento:** à esquerda por padrão, mesmo em coluna de medida (sem a
+  fonte de números alinhados das medidas). "Alinhar HTML" muda isso.
+  Colunas sem HTML seguem como antes.
+
+### Altura da linha
+
+A tabela desenha só as linhas visíveis (virtualização) e, para isso, todas
+as linhas precisam ter a MESMA altura. Por isso:
+
+- com "Altura da linha (HTML)" maior que 0, todas as linhas (e as de
+  grupo) ficam com essa altura;
+- com 0 (automática), a altura é medida UMA vez a cada atualização: o HTML
+  das 4 primeiras linhas é desenhado fora da tela e vale o maior, com teto
+  de 240 px. Se o navegador não conseguir medir (por exemplo, tile oculto),
+  vale 110 px;
+- o conteúdo que não cabe é cortado ("Cortar") ou ganha rolagem própria
+  ("Rolar dentro da célula");
+- as células em HTML ficam alinhadas ao topo; as outras continuam
+  centralizadas na vertical;
+- cabeçalho, linha de totais e colunas congeladas não mudam de altura.
+
+Dica: para cards de altura conhecida (por exemplo, ~110 px), defina a
+altura fixa. É mais rápido (nada é medido) e não depende das primeiras
+linhas.
+
+### Pivô
+
+Cada célula pivotada é lida na própria coluna do pivô
+(`linha[campo][chave do pivô]`): com `html`, mostra o HTML; sem, texto. A
+opção da coluna usa o id com a chave do pivô (ex.:
+`col_med_campo_A_usarHtml`). A coluna de **total de linha** não tem célula do
+Looker e fica sempre em texto.
+
+### Desempenho
+
+- Só as linhas visíveis, mais cerca de 120 px de margem, são sanitizadas.
+- Cada célula sanitizada fica num cache por (coluna, linha, hash do HTML),
+  com no máximo 1.500 células, refeito a cada atualização de dados. Rolar
+  de volta só copia do cache.
+
+Medido no Chrome com 5.000 linhas × 8 colunas de cards
+(`node test/desempenho_tabela_html.mjs`, só o JS do `updateAsync`):
+
+- desligado: cerca de 11 ms;
+- ligado: de 18 a 23 ms (de 1,4× a 2,0×, variando entre execuções);
+- cada salto grande de rolagem: cerca de 50 ms de JS (55 cards novos).
+
+O critério de 1,5× não é atingido de forma estável (ver LOG/TAREFAS). O
+custo vem de reconstruir cerca de 56 cards visíveis (aproximadamente 0,1 ms
+cada).
+
+### Limitações
+
+- **Altura da linha:** é uma só para a tabela inteira. Um card muito mais
+  alto que os das primeiras linhas é cortado (ou rola, com "Rolar dentro da
+  célula").
+- **Layouts:** o HTML vale só nos layouts de tabela.
+- **Texto puro:** a busca, a ordenação e o CSV não veem o texto que só
+  existe no HTML.
