@@ -295,6 +295,9 @@ cada).
 
 ## 8. Outras opções da Tabela Completa (v3.7)
 
+Larguras de coluna, arrastar com o mouse, "Se não couber" e o layout Super
+compacto (v3.8): ver `docs/GUIA_LARGURAS_TABELA.md`.
+
 ### Campos ocultos pelo Looker
 
 | Opção (aba) | O que faz | Padrão |

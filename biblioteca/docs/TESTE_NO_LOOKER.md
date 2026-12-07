@@ -189,3 +189,18 @@ linha de diagnóstico ligada).
 - [ ] Fonte real × estimada: se algum rótulo ainda encostar na borda, aumente "Árvore · Folga do texto (%)" (padrão 10) e anote o valor que resolveu.
 - [ ] org_chart estreito (esquerda → direita e de cima para baixo): o cartão cresce até o maior nome; se não cabe, fonte, quebra e escala; nenhum texto sai do cartão nem fica cortado na borda da área.
 - [ ] dot_plot_denso e os outros gráficos: sem mudança visual.
+
+## v3.8 — tabela_completa: larguras, arraste, "se não couber" e super compacto
+
+Guia: `docs/GUIA_LARGURAS_TABELA.md`. Troque só o Main da `tabela_completa`
+pela URL da v3.8.
+
+- [ ] Sem mexer em nada: a tabela de um dashboard existente está igual à de antes.
+- [ ] "Coluna X · Largura (px)" = 300 num tile largo: a coluna X fica com 300 px (as outras pegam a sobra). Mude para 80: a coluna fica estreita, com "…" e o texto inteiro ao passar o mouse.
+- [ ] Ligue "Usar largura exata das colunas": a tabela para de esticar e sobra espaço à direita.
+- [ ] Arraste a borda direita de um cabeçalho: a coluna acompanha o mouse, e soltar NÃO ordena. Duplo clique na borda: volta à largura da opção. Depois de arrastar, mude a "Largura (px)" no painel: vale a do painel.
+- [ ] Arraste com colunas congeladas e numa tabela com pivô; repita em Planilha, Relatório financeiro e Ranking.
+- [ ] "Largura máx. das colunas de texto (px)" = 150: as dimensões longas ficam com no máximo 150 px. "Coluna X · Largura máxima" numa coluna de número muito estreita: os números que não cabem aparecem como 1.2M, nunca com "…".
+- [ ] "Coluna X · Se não couber" = Quebrar linha: todas as linhas ficam mais altas (× "Linhas máx. ao quebrar") e o texto passa a ter até N linhas; role a tabela inteira e confira que nada se sobrepõe. Teste também "Só o início do texto".
+- [ ] "Layout" = Super compacto com 3, 8 e 20 colunas: tudo cabe sem rolagem horizontal. Redimensione o tile (modo de edição) e confira que as colunas se refazem. Com "Altura da linha" ≠ 0, vale a sua altura.
+- [ ] Ligue "Modo debug" e procure `[tabela_completa] debug — larguras` no console (F12): uma linha por coluna com a largura configurada, a efetiva e a origem. Se algo não bater no Looker real, mande essa saída.
