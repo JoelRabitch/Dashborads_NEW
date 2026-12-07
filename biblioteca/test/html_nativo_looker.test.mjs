@@ -279,7 +279,7 @@ async function rodar({ data, queryResponse }, ajustar = (c) => c, { utils, agir 
     inst.create(palco, configPadrao(definicao));
     let dones = 0;
     inst.updateAsync(data, palco, configPadrao(definicao), queryResponse, {}, () => dones++);
-    const config = ajustar(Object.assign(configPadrao(definicao), { animacoes: false }));
+    const config = ajustar(Object.assign(configPadrao(definicao), { animacaoAtiva: false }));
     inst.updateAsync(data, palco, config, queryResponse, {}, () => dones++);
     await new Promise((r) => setTimeout(r, 20));
     const extra = agir ? await agir(palco, amb) : null;
