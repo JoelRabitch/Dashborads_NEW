@@ -3890,3 +3890,15 @@ próxima livre: v3.7. Tamanho antes: tabela_completa 359273 bytes.
   falso/nulo), nada some.
 - Não mexer em `core/` (mudaria os outros 22 bundles): tudo dentro da
   tabela (`tabela_completa/ocultos.js`).
+- 3.1 feito: `tabela_completa/ocultos.js`. Com ocultos presentes, remonta o
+  modelo SEM o filtro do núcleo: colunas só com os visíveis, fórmulas com
+  todos (`camposDasFormulas`), `pivoOculto(chave, nome)` nas colunas
+  pivotadas e no total de linha (grupo vazio some). Sem ocultos: o mesmo
+  objeto de modelo de antes (config antiga idêntica). Opção
+  `respeitarOcultosDoLooker` ("Respeitar ocultos do Looker", Dados, ligada;
+  o rótulo pedido tinha 34 caracteres, acima do limite de 30). Desligada:
+  NENHUM oculto do Looker é aplicado (todas as colunas aparecem, como hoje no
+  Looker real); o aviso amarelo do núcleo "N campo(s) ocultos ... ignorados"
+  continua vindo do core quando `config.hidden_fields` existe (não mexemos
+  no core). Modo debug: `[tabela_completa] debug — ocultos do Looker` com as
+  chaves "hidden" de config/queryResponse/fields (só nomes e chaves de pivô).

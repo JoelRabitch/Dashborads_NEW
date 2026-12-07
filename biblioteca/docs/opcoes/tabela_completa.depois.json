@@ -108,6 +108,15 @@
     "dinamica": false
   },
   {
+    "id": "respeitarOcultosDoLooker",
+    "label": "Respeitar ocultos do Looker",
+    "rotuloCompleto": "Respeitar ocultos do Looker",
+    "section": "Dados",
+    "type": "boolean",
+    "default": true,
+    "dinamica": false
+  },
+  {
     "id": "calc1Nome",
     "label": "Fórmula 1 · Nome da coluna",
     "rotuloCompleto": "Fórmula 1 · Nome da coluna",

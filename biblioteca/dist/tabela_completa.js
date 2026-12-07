@@ -6559,9 +6559,13 @@
     return espacos;
   }
   var semView = (nome) => String(nome).split(".").pop();
+  function camposDasFormulas(modelo) {
+    return modelo.camposDasFormulas || modelo;
+  }
   function resolvedorDaLinha(modelo, linha, { chave = null, semPivo = false } = {}) {
     const campos = [];
-    for (const c of modelo.dimensoes) {
+    const todos = camposDasFormulas(modelo);
+    for (const c of todos.dimensoes) {
       campos.push({
         nomes: [c.nome, semView(c.nome), c.rotuloCurto, c.rotulo],
         valor: () => {
@@ -6570,7 +6574,7 @@
         }
       });
     }
-    for (const c of modelo.medidas) {
+    for (const c of todos.medidas) {
       campos.push({
         nomes: [c.nome, semView(c.nome), c.rotuloCurto, c.rotulo],
         valor: () => {
@@ -6599,7 +6603,7 @@
     };
   }
   function totalDoCampo(modelo, nome, chave, indicesVisiveis, agregar2, tipoDeAgregacao) {
-    const ehMedida = modelo.medidas.some((m) => m.nome === nome);
+    const ehMedida = camposDasFormulas(modelo).medidas.some((m) => m.nome === nome);
     if (!ehMedida) return { tem: false };
     const t = modelo.totais && modelo.totais.encontrados ? modelo.totais.porCampo[nome] : null;
     if (t) {
@@ -6688,7 +6692,8 @@
         if (e.total === "vazio" || !e.compilada.ok) return "";
         const campos = [];
         for (const nome of e.compilada.campos) {
-          const alvo = [...modelo.dimensoes, ...modelo.medidas].find(
+          const todos = camposDasFormulas(modelo);
+          const alvo = [...todos.dimensoes, ...todos.medidas].find(
             (c) => [c.nome, semView(c.nome), c.rotuloCurto, c.rotulo].some((n) => n && n.toLowerCase() === nome.toLowerCase())
           );
           if (!alvo) return "";
@@ -7181,6 +7186,15 @@
           label: "Diagn\xF3stico do HTML",
           section: "Avan\xE7ado",
           default: false
+        },
+        // ---------- Campos ocultos pelo Looker (v3.7) ----------
+        // Ligada: campo em `hidden_fields` (e pivô em `hidden_pivots`) não vira
+        // coluna. Desligada: todas as colunas aparecem (ver ocultos.js).
+        respeitarOcultosDoLooker: {
+          type: "boolean",
+          label: "Respeitar ocultos do Looker",
+          section: "Dados",
+          default: true
         }
       }
     );
@@ -7459,6 +7473,7 @@
         colunas.push(...doPivo.inicio);
         colunasDoGrupo.push(...doPivo.inicio);
         for (const campo of modelo.medidas) {
+          if (modelo.pivoOculto && modelo.pivoOculto(pivo.chave, campo.nome)) continue;
           const id = `med__${campo.nome}__${pivo.chave}`;
           const coluna = montarColuna({
             id,
@@ -7476,11 +7491,13 @@
         }
         colunas.push(...doPivo.fim);
         colunasDoGrupo.push(...doPivo.fim);
+        if (!colunasDoGrupo.length) continue;
         gruposDePivo.push({ rotulo: pivo.rotulo, chave: pivo.chave, colunas: colunasDoGrupo, ehTotal: false });
       }
       if (config.mostrarTotalDeLinha !== false) {
         const colunasDoGrupo = [];
         for (const campo of modelo.medidas) {
+          if (modelo.pivoOculto && modelo.pivoDeTotal && modelo.pivoOculto(modelo.pivoDeTotal.chave, campo.nome)) continue;
           const id = `tot__${campo.nome}`;
           const coluna = montarColuna({
             id,
@@ -7496,7 +7513,7 @@
           colunas.push(coluna);
           colunasDoGrupo.push(coluna);
         }
-        gruposDePivo.push({
+        if (colunasDoGrupo.length) gruposDePivo.push({
           rotulo: config.rotuloDoTotal || "Total",
           chave: "__total__",
           colunas: colunasDoGrupo,
@@ -8212,6 +8229,145 @@
     }
   }
 
+  // src/charts/tabela_completa/ocultos.js
+  function fontesDeCampos(config, queryResponse) {
+    const qr = queryResponse || {};
+    return [
+      config && config.hidden_fields,
+      qr.hidden_fields,
+      qr.fields && qr.fields.hidden_fields,
+      config && config.query_fields_hidden
+    ];
+  }
+  function talvezJson(v) {
+    if (typeof v !== "string") return v;
+    const t = v.trim();
+    if (!t || !/^[[{"]/.test(t)) return v;
+    try {
+      return JSON.parse(t);
+    } catch (_) {
+      return v;
+    }
+  }
+  function listaDeNomes(valor) {
+    const v = talvezJson(valor);
+    if (Array.isArray(v)) return v.filter((n) => typeof n === "string" && n.trim()).map((n) => n.trim());
+    if (typeof v === "string") {
+      return v.split(",").map((n) => n.trim()).filter(Boolean);
+    }
+    return [];
+  }
+  function lerPivosOcultos(config) {
+    const saida = /* @__PURE__ */ new Map();
+    const v = talvezJson(config && config.hidden_pivots);
+    if (Array.isArray(v)) {
+      for (const chave of v) if (typeof chave === "string" && chave) saida.set(chave, null);
+      return saida;
+    }
+    if (!v || typeof v !== "object") return saida;
+    for (const [chave, valor] of Object.entries(v)) {
+      if (valor === false || valor === null || valor === void 0 || valor === 0 || valor === "") continue;
+      let nomes = null;
+      if (Array.isArray(valor)) nomes = listaDeNomes(valor);
+      else if (valor && typeof valor === "object" && Array.isArray(valor.measure_names)) nomes = listaDeNomes(valor.measure_names);
+      saida.set(chave, nomes && nomes.length ? new Set(nomes) : null);
+    }
+    return saida;
+  }
+  function lerOcultos(config, queryResponse) {
+    const campos = /* @__PURE__ */ new Set();
+    let pivos = /* @__PURE__ */ new Map();
+    try {
+      for (const fonte of fontesDeCampos(config, queryResponse)) {
+        for (const nome of listaDeNomes(fonte)) campos.add(nome);
+      }
+      pivos = lerPivosOcultos(config);
+    } catch (_) {
+    }
+    return { campos, pivos };
+  }
+  function semOcultos(config) {
+    const c = Object.assign({}, config);
+    c.hidden_fields = null;
+    c.query_fields_hidden = null;
+    return c;
+  }
+  function respostaSemOcultos(qr) {
+    if (!qr || typeof qr !== "object") return qr;
+    const r = Object.assign({}, qr);
+    if ("hidden_fields" in r) r.hidden_fields = null;
+    if (r.fields && typeof r.fields === "object" && "hidden_fields" in r.fields) {
+      r.fields = Object.assign({}, r.fields, { hidden_fields: null });
+    }
+    return r;
+  }
+  function modeloDaTabela(modelo, config, ponte) {
+    try {
+      if (!modelo || !config) return modelo;
+      const qr = modelo.queryResponseBruto;
+      const { campos, pivos } = lerOcultos(config, qr);
+      if (!campos.size && !pivos.size) return modelo;
+      const completo = construirModelo(modelo.linhas, respostaSemOcultos(qr), semOcultos(config), ponte || null);
+      const respeitar = config.respeitarOcultosDoLooker !== false;
+      if (!respeitar) return completo;
+      const visivel = (c) => !campos.has(c.nome);
+      return Object.assign({}, completo, {
+        dimensoes: completo.dimensoes.filter(visivel),
+        medidas: completo.medidas.filter(visivel),
+        camposDasFormulas: { dimensoes: completo.dimensoes, medidas: completo.medidas },
+        pivoOculto(chave, nome) {
+          if (!pivos.has(chave)) return false;
+          const so = pivos.get(chave);
+          return so === null || so.has(nome);
+        }
+      });
+    } catch (_) {
+      return modelo;
+    }
+  }
+  function soNomes(valor) {
+    const v = talvezJson(valor);
+    if (Array.isArray(v)) return v.filter((n) => typeof n === "string");
+    if (typeof v === "string") return listaDeNomes(v);
+    if (v && typeof v === "object") {
+      const saida = {};
+      for (const [chave, item] of Object.entries(v)) {
+        if (Array.isArray(item)) saida[chave] = item.filter((n) => typeof n === "string");
+        else if (item && typeof item === "object" && Array.isArray(item.measure_names)) {
+          saida[chave] = item.measure_names.filter((n) => typeof n === "string");
+        } else saida[chave] = !!item;
+      }
+      return saida;
+    }
+    return v === void 0 ? null : typeof v;
+  }
+  function chavesHidden(obj) {
+    const saida = {};
+    if (!obj || typeof obj !== "object") return saida;
+    for (const chave of Object.keys(obj)) {
+      if (/hidden/i.test(chave)) saida[chave] = soNomes(obj[chave]);
+    }
+    return saida;
+  }
+  function escreverDebugDosOcultos(config, modelo) {
+    try {
+      if (!config || config.modoDebug !== true || typeof console === "undefined" || !console.log) return;
+      const qr = modelo && modelo.queryResponseBruto || {};
+      const { campos, pivos } = lerOcultos(config, qr);
+      const pivosLegiveis = {};
+      for (const [chave, so] of pivos) pivosLegiveis[chave] = so === null ? "todas" : Array.from(so);
+      console.log("[tabela_completa] debug \u2014 ocultos do Looker", {
+        config: chavesHidden(config),
+        queryResponse: chavesHidden(qr),
+        queryResponseFields: chavesHidden(qr.fields),
+        camposOcultos: Array.from(campos),
+        pivosOcultos: pivosLegiveis,
+        respeitar: config.respeitarOcultosDoLooker !== false
+      });
+    } catch (_) {
+    }
+  }
+
   // src/charts/tabela_completa/index.js
   var ESPERA_DO_FILTRO = 150;
   function ordenacaoInicial(config, colunas) {
@@ -8434,10 +8590,12 @@
     // virtualização redesenha ao rolar: a animação genérica não entra.
     animacaoPropria: true,
     opcoesDinamicas({ modelo, config }) {
-      const { colunas } = construirColunas(modelo, config);
+      const { colunas } = construirColunas(modeloDaTabela(modelo, config), config);
       return opcoesPorColuna(resumoDeColunas(colunas), colunasNumericasParaOpcoes(colunas));
     },
     render(ctx) {
+      escreverDebugDosOcultos(ctx.config, ctx.modelo);
+      ctx.modelo = modeloDaTabela(ctx.modelo, ctx.config, ctx.ponte);
       const { modelo, config, tema, estado } = ctx;
       if (!modelo.quantidadeDeLinhas) {
         ctx.mostrarVazio();

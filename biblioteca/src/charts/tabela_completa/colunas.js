@@ -98,6 +98,8 @@ export function construirColunas(modelo, config) {
       colunas.push(...doPivo.inicio);
       colunasDoGrupo.push(...doPivo.inicio);
       for (const campo of modelo.medidas) {
+        // Pivô oculto pelo Looker (v3.7): some só esta coluna pivotada.
+        if (modelo.pivoOculto && modelo.pivoOculto(pivo.chave, campo.nome)) continue;
         const id = `med__${campo.nome}__${pivo.chave}`;
         const coluna = montarColuna({
           id,
@@ -115,6 +117,7 @@ export function construirColunas(modelo, config) {
       }
       colunas.push(...doPivo.fim);
       colunasDoGrupo.push(...doPivo.fim);
+      if (!colunasDoGrupo.length) continue;
       gruposDePivo.push({ rotulo: pivo.rotulo, chave: pivo.chave, colunas: colunasDoGrupo, ehTotal: false });
     }
 
@@ -122,6 +125,7 @@ export function construirColunas(modelo, config) {
     if (config.mostrarTotalDeLinha !== false) {
       const colunasDoGrupo = [];
       for (const campo of modelo.medidas) {
+        if (modelo.pivoOculto && modelo.pivoDeTotal && modelo.pivoOculto(modelo.pivoDeTotal.chave, campo.nome)) continue;
         const id = `tot__${campo.nome}`;
         const coluna = montarColuna({
           id,
@@ -137,7 +141,7 @@ export function construirColunas(modelo, config) {
         colunas.push(coluna);
         colunasDoGrupo.push(coluna);
       }
-      gruposDePivo.push({
+      if (colunasDoGrupo.length) gruposDePivo.push({
         rotulo: config.rotuloDoTotal || 'Total',
         chave: '__total__',
         colunas: colunasDoGrupo,

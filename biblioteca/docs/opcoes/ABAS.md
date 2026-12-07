@@ -30,6 +30,7 @@ Ids marcados com ★ são novos (não existiam antes).
 | `mostrarTotais` | Dados | Dados | Mostrar linha de totais |  |
 | `agregacaoDoTotal` | Dados | Dados | Como calcular os totais | Como calcular os totais (quando o Looker não envia) |
 | `rotuloDoTotal` | Dados | Dados | Rótulo da linha de totais |  |
+| `respeitarOcultosDoLooker` ★ | — | Dados | Respeitar ocultos do Looker |  |
 | `calc1Nome` ★ | — | Dados | Fórmula 1 · Nome da coluna |  |
 | `calc2Nome` ★ | — | Dados | Fórmula 2 · Nome da coluna |  |
 | `calc3Nome` ★ | — | Dados | Fórmula 3 · Nome da coluna |  |

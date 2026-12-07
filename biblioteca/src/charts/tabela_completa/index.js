@@ -30,6 +30,7 @@ import {
 import { regrasDeFormula } from './calculadas.js';
 import { layoutEscolhido, LAYOUTS_DE_TABELA, desenharLayoutAlternativo } from './layouts.js';
 import { prepararHtmlDaTabela, dadosDoDiagnostico, colocarDiagnostico } from './html.js';
+import { modeloDaTabela, escreverDebugDosOcultos } from './ocultos.js';
 
 /** Espera depois da última tecla antes de filtrar (ms). */
 // Espera curta depois da última tecla (5.3, v3: "debounce curto").
@@ -337,11 +338,15 @@ export default defineViz({
   animacaoPropria: true,
 
   opcoesDinamicas({ modelo, config }) {
-    const { colunas } = construirColunas(modelo, config);
+    // Mesmas colunas do render: sem as ocultas pelo Looker (v3.7).
+    const { colunas } = construirColunas(modeloDaTabela(modelo, config), config);
     return opcoesPorColuna(resumoDeColunas(colunas), colunasNumericasParaOpcoes(colunas));
   },
 
   render(ctx) {
+    // Campos/pivôs ocultos pelo Looker (v3.7): sem ocultos, o mesmo modelo.
+    escreverDebugDosOcultos(ctx.config, ctx.modelo);
+    ctx.modelo = modeloDaTabela(ctx.modelo, ctx.config, ctx.ponte);
     const { modelo, config, tema, estado } = ctx;
 
     if (!modelo.quantidadeDeLinhas) {

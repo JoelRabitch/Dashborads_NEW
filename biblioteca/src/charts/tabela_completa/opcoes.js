@@ -495,6 +495,16 @@ export function opcoesEstaticas() {
         section: 'Avançado',
         default: false,
       },
+
+      // ---------- Campos ocultos pelo Looker (v3.7) ----------
+      // Ligada: campo em `hidden_fields` (e pivô em `hidden_pivots`) não vira
+      // coluna. Desligada: todas as colunas aparecem (ver ocultos.js).
+      respeitarOcultosDoLooker: {
+        type: 'boolean',
+        label: 'Respeitar ocultos do Looker',
+        section: 'Dados',
+        default: true,
+      },
     }
   );
 }
