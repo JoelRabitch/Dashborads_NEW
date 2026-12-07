@@ -5058,7 +5058,7 @@
           const tamanhoValor = c.tamanhoValor || (layout === "destaque" && i === 0 ? base * 2 : base * 1.25);
           valorEl.style.fontSize = `${tamanhoValor}px`;
           if (c.corValor) valorEl.style.color = c.corValor;
-          const html = c.usarHtml || config.usarHtmlDoLookerMV === true ? htmlDoCampo(ctx, celula) : "";
+          const html = c.usarHtml || config.usarHtmlDoLookerMV === true ? htmlDoCampo(ctx, celula).html : "";
           if (html && inserirHtmlSeguro(valorEl, html)) {
             valorEl.classList.add("mv-com-html");
           } else {
@@ -5100,11 +5100,16 @@
   });
   function htmlDoCampo(ctx, celula) {
     try {
-      if (!celula || typeof celula.html !== "string" || !celula.html.trim()) return "";
-      const doLooker = ctx && ctx.ponte ? ctx.ponte.htmlDaCelula(celula, { permitido: true }) : null;
-      return typeof doLooker === "string" && doLooker.trim() ? doLooker : celula.html;
+      if (!celula || typeof celula !== "object") return { html: "", origem: "nenhuma (c\xE9lula ausente)" };
+      if (typeof celula.html === "string" && celula.html.trim()) return { html: celula.html, origem: "celula.html" };
+      const r = celula.rendered;
+      if (typeof r === "string" && r.includes("<") && ctx && ctx.ponte) {
+        const doLooker = ctx.ponte.htmlDaCelula(celula, { permitido: true });
+        if (typeof doLooker === "string" && doLooker.includes("<")) return { html: doLooker, origem: "ponte (htmlForCell)" };
+      }
+      return { html: "", origem: "nenhuma (sem html na c\xE9lula)" };
     } catch (e) {
-      return "";
+      return { html: "", origem: "nenhuma (erro)" };
     }
   }
   var TIPOS_DE_MEDIDA_TEXTO = /* @__PURE__ */ new Set(["string", "list", "yesno", "date", "time"]);

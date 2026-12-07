@@ -469,7 +469,7 @@ export default defineViz({
         if (c.corValor) valorEl.style.color = c.corValor;
         // HTML do LookML (parâmetro `html:`), se ligado e se a célula tiver.
         // Se nada visível sobrar (ou algo falhar), segue o texto normal.
-        const html = c.usarHtml || config.usarHtmlDoLookerMV === true ? htmlDoCampo(ctx, celula) : '';
+        const html = c.usarHtml || config.usarHtmlDoLookerMV === true ? htmlDoCampo(ctx, celula).html : '';
         if (html && inserirHtmlSeguro(valorEl, html)) {
           valorEl.classList.add('mv-com-html');
         } else {
@@ -519,17 +519,28 @@ export default defineViz({
 /* ------------------------------------------------------------------ */
 
 /**
- * HTML do LookML de uma célula, ou '' se o campo não tem `html:`.
- * `htmlForCell` devolve o texto escapado quando não há HTML; por isso só
- * consideramos HTML quando a própria célula traz `html`. Nunca lança.
+ * HTML do LookML de uma célula: `{ html, origem }`; `html` = '' se não há.
+ *  1. `celula.html` (o `html:` do LookML já renderizado pelo Looker) vem
+ *     SEMPRE primeiro. Até a v3.4 o retorno de `htmlForCell` tinha
+ *     prioridade, e em alguns Lookers ele devolve só o texto do valor: o
+ *     HTML era trocado por texto puro (causa raiz da v3.5).
+ *  2. Sem `celula.html`, só quando o `rendered` já traz HTML, pergunta à
+ *     ponte (`LookerCharts.Utils.htmlForCell`, como o Looker faz) e usa o
+ *     retorno SÓ se ele tiver HTML de fato (contém `<`).
+ * Nunca lança.
  */
 function htmlDoCampo(ctx, celula) {
   try {
-    if (!celula || typeof celula.html !== 'string' || !celula.html.trim()) return '';
-    const doLooker = ctx && ctx.ponte ? ctx.ponte.htmlDaCelula(celula, { permitido: true }) : null;
-    return typeof doLooker === 'string' && doLooker.trim() ? doLooker : celula.html;
+    if (!celula || typeof celula !== 'object') return { html: '', origem: 'nenhuma (célula ausente)' };
+    if (typeof celula.html === 'string' && celula.html.trim()) return { html: celula.html, origem: 'celula.html' };
+    const r = celula.rendered;
+    if (typeof r === 'string' && r.includes('<') && ctx && ctx.ponte) {
+      const doLooker = ctx.ponte.htmlDaCelula(celula, { permitido: true });
+      if (typeof doLooker === 'string' && doLooker.includes('<')) return { html: doLooker, origem: 'ponte (htmlForCell)' };
+    }
+    return { html: '', origem: 'nenhuma (sem html na célula)' };
   } catch (e) {
-    return '';
+    return { html: '', origem: 'nenhuma (erro)' };
   }
 }
 
