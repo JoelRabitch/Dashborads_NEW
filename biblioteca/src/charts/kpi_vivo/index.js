@@ -49,6 +49,21 @@
  *     com linha separadora) e "Esconder rótulos que se sobrepõem" (corta o
  *     texto que não cabe na largura e esconde base/variação/título, nessa
  *     ordem, se não couberem na altura).
+ *
+ * v3.9 (2.4), tudo desligado por padrão:
+ *   - "HTML do LookML (KPI)" (`usarHtmlDoLookerKpi`): o valor principal
+ *     mostra o `celula.html` da medida, sanitizado (`core/html-seguro.js`),
+ *     ESTÁTICO (sem contagem); variação, meta e sparkline continuam
+ *     calculadas dos números. Só quando o período atual tem UMA linha (um
+ *     valor somado de várias linhas não tem um HTML só). Sanitizador
+ *     devolveu false: texto normal;
+ *   - imagem ao lado do título (`core/imagem-do-item.js`): "URL de um
+ *     campo" (1ª linha da consulta) ou "URL por modelo" ({iso}/{valor} pelo
+ *     título), com "Imagens externas".
+ *   FICOU DE FORA: HTML no TÍTULO (o título não vem de uma célula: é o
+ *   rótulo da medida ou a opção "Título"); o modo "HTML do campo" da
+ *   imagem; imagem por linha (a grade é um cartão por MEDIDA, não por
+ *   linha, então todos os cartões usam a 1ª linha no modo campo); tooltip.
  */
 
 import { defineViz } from '../../core/define-viz.js';
@@ -75,6 +90,8 @@ import {
   blocoDeTema,
   blocoAvancado,
 } from '../../core/options-kit.js';
+import { inserirHtmlSeguro } from '../../core/html-seguro.js';
+import { opcoesDeImagem, lerOpcoesDeImagem, resolverImagem, criarCacheDeImagens, dimensoesDaImagem, acharCelula } from '../../core/imagem-do-item.js';
 
 const CSS = `
 .kv-grade{position:relative;width:100%;height:100%;display:grid;gap:8px;padding:4px 4px 16px;box-sizing:border-box;}
@@ -342,7 +359,16 @@ export default defineViz({
           section: 'Animação',
           default: true,
         },
-      }
+        // v3.9 (2.4): HTML do LookML no valor principal (desligado).
+        usarHtmlDoLookerKpi: {
+          type: 'boolean',
+          label: 'HTML do LookML (KPI)',
+          section: 'Formato',
+          default: false,
+        },
+      },
+      // v3.9 (2.4): imagem ao lado do título (sem o modo HTML nem posição).
+      opcoesDeImagem({ modos: ['nenhuma', 'campo', 'modelo'], comPosicao: false })
     ),
     {}
   ),
@@ -544,6 +570,8 @@ function desenharCartao({ ctx, pai, medida, campoDoPeriodo, largura, altura, emG
     if (!rot.mostrar || nomeNoNumero) return;
     const el = criarEl('div', { classe: 'kv-titulo', pai: texto });
     definirTexto(el, ajustarTexto(textoDoTitulo, rot.tamanho));
+    // v3.9 (2.4): imagem ao lado do título (desligada = nada muda).
+    colocarImagemNoTitulo({ ctx, el, nome: textoDoTitulo, tamanho: rot.tamanho });
     estilizarRotulo(el, rot, { corAutomatica: tema.textoSuave });
     if (!aplicarOpcoesDoComponente(el, 'titulo')) el.style.display = 'none';
     if (rot.posicao === 'foraComLinha') {
@@ -581,7 +609,11 @@ function desenharCartao({ ctx, pai, medida, campoDoPeriodo, largura, altura, emG
   // O texto final entra JÁ: a contagem é assíncrona e o número nunca pode
   // ficar vazio (nem para quem lê o DOM antes do primeiro quadro).
   definirTexto(numero, textoFinal);
-  if (textoFinal === formatar(atual) && Number.isFinite(atual)) {
+  // v3.9 (2.4): HTML do LookML no valor (estático, sem contagem). Só quando
+  // o valor é UMA célula (o período atual tem uma linha). Falhou ou sobrou
+  // vazio: o texto normal acima continua.
+  const comHtml = config.usarHtmlDoLookerKpi === true && colocarHtmlNoValor({ ctx, numero, medida, campoDoPeriodo });
+  if (!comHtml && textoFinal === formatar(atual) && Number.isFinite(atual)) {
     const anterior = ctx.estado.ultimosValores && ctx.estado.ultimosValores[medida.nome];
     animarContador({ elemento: numero, de: Number.isFinite(anterior) ? anterior : 0, para: atual, formatar, animacao });
   }
@@ -1007,4 +1039,68 @@ function desenharSparkline({ pai, valores, largura, altura, cor, tema, tipo = 'a
       'stroke-width': 1,
     },
   });
+}
+
+/* ------------------------------------------------------------------ */
+/* v3.9 (2.4): HTML do LookML no valor e imagem ao lado do título       */
+/* ------------------------------------------------------------------ */
+
+/** Linhas do período atual (o último, na ordem da consulta); sem tempo, todas. */
+function linhasDoAtual(modelo, campoDoPeriodo) {
+  if (!campoDoPeriodo) return modelo.linhas.slice();
+  let ultima = null;
+  for (const linha of modelo.linhas) ultima = String(modelo.valorBruto(linha, campoDoPeriodo.nome));
+  return modelo.linhas.filter((l) => String(modelo.valorBruto(l, campoDoPeriodo.nome)) === ultima);
+}
+
+/**
+ * Põe o `celula.html` (sanitizado) da medida no número. Só com UMA linha
+ * no período atual: valor somado de várias linhas não tem um HTML só.
+ * @returns {boolean} true se o HTML entrou
+ */
+function colocarHtmlNoValor({ ctx, numero, medida, campoDoPeriodo }) {
+  try {
+    const linhas = linhasDoAtual(ctx.modelo, campoDoPeriodo);
+    if (linhas.length !== 1) return false;
+    const celula = ctx.modelo.celula(linhas[0], medida.nome);
+    const html = celula && typeof celula.html === 'string' ? celula.html : '';
+    if (!html.trim()) return false;
+    const caixa = document.createElement('span');
+    const ok = inserirHtmlSeguro(caixa, html, { imagensExternas: ctx.config.imagensExternas === true, linkRelativo: false });
+    if (!ok) return false;
+    while (numero.firstChild) numero.removeChild(numero.firstChild);
+    numero.appendChild(caixa);
+    numero.classList.add('kv-com-html');
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+/**
+ * Imagem antes do texto do título. Campo: o valor do "Campo com a URL" na
+ * 1ª linha da consulta (na grade, que é um cartão por MEDIDA, vale a mesma
+ * linha); modelo: `{iso}`/`{valor}` pelo título do cartão.
+ */
+function colocarImagemNoTitulo({ ctx, el, nome, tamanho }) {
+  try {
+    const opcoes = lerOpcoesDeImagem(ctx.config);
+    if (opcoes.modo === 'nenhuma') return;
+    const primeira = ctx.modelo.linhas[0];
+    const celulaDoCampo = opcoes.campo ? acharCelula(primeira, opcoes.campo) : undefined;
+    const valorDoCampo = celulaDoCampo && typeof celulaDoCampo === 'object' ? celulaDoCampo.value : celulaDoCampo;
+    const dados = resolverImagem({ nome, valor: nome, valorDoCampo }, opcoes);
+    if (!dados) return;
+    if (!ctx.estado.cacheDeImagens) ctx.estado.cacheDeImagens = criarCacheDeImagens();
+    const medida = dimensoesDaImagem(opcoes, Math.max(12, Math.round((Number(tamanho) || 12) * 1.4)));
+    const img = ctx.estado.cacheDeImagens.elemento(`kpi-${nome}`, dados, {
+      alt: nome, largura: medida.largura, altura: medida.altura, forma: opcoes.forma, imagensExternas: opcoes.imagensExternas,
+    });
+    if (!img) return;
+    img.style.verticalAlign = 'middle';
+    img.style.marginRight = `${opcoes.folga}px`;
+    el.insertBefore(img, el.firstChild);
+  } catch (_) {
+    /* sem imagem: o título continua */
+  }
 }

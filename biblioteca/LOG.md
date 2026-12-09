@@ -4262,3 +4262,18 @@ docs/TESTE_NO_LOOKER.md, seção v3.8).
   v3.8 (4 fixtures × 5 variações), tooltip padrão com o mesmo texto,
   imagem só nas linhas visíveis (2.000 linhas), posições, tooltip rico,
   regra de ouro, fumaça.
+
+### 2.4 feito — kpi_vivo
+- DIVERGÊNCIA com o pedido (registrada): no kpi_vivo a "grade" é um
+  cartão por MEDIDA (não por linha) e o título não vem de célula (é o
+  rótulo da medida ou a opção "Título"). Então: HTML do LookML só no
+  VALOR, e a imagem do título usa a 1ª linha (modo campo) ou o título
+  (modo modelo) — igual em todos os cartões da grade no modo campo.
+- `usarHtmlDoLookerKpi` ("HTML do LookML (KPI)", Estilo): com UMA linha
+  no período atual, o número vira o `celula.html` sanitizado, estático
+  (sem contagem); variação, meta e sparkline seguem dos números. Várias
+  linhas (valor somado), sem html ou sanitizador false: texto normal.
+- Imagem: `opcoesDeImagem({modos: nenhuma|campo|modelo, sem posição})`,
+  antes do texto do título. Sem tooltip (fora do escopo).
+- test/kpi_vivo_v39 (bundle): config antiga igual à v3.8 (4 fixtures × 5
+  variações), HTML estático, imagem, regra de ouro, fumaça.

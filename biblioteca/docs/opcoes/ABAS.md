@@ -2788,6 +2788,15 @@ Ids marcados com ★ são novos (não existiam antes).
 | `progressoEmXicara` ★ | — | Dados | KPI · Meta em xícara | KPI · Meta em xícara (pacote Café) |
 | `colunasDoKpi` | Dados | Dados | KPI · Colunas da grade (0 = automático) |  |
 | `linhasDoKpi` | Dados | Dados | KPI · Linhas da grade (0 = automático) |  |
+| `usarHtmlDoLookerKpi` ★ | — | Estilo | HTML do LookML (KPI) |  |
+| `imagemDaSerie` ★ | — | Estilo | Imagem ao lado do nome |  |
+| `campoDaImagem` ★ | — | Estilo | Campo com a URL da imagem |  |
+| `modeloDaImagem` ★ | — | Estilo | Modelo da URL ({iso}, {valor}) |  |
+| `usarTabelaDePaises` ★ | — | Estilo | Tabela de países ({iso}) |  |
+| `mapaDeCodigos` ★ | — | Estilo | Códigos: Nome=cod; Nome=cod |  |
+| `alturaDaImagem` ★ | — | Estilo | Altura da imagem (px, 0 = linha) |  |
+| `formaDaImagem` ★ | — | Estilo | Forma da imagem |  |
+| `folgaDaImagem` ★ | — | Estilo | Folga da imagem (px) |  |
 | `tema` | Visual | Estilo | Tema · Tema |  |
 | `corDeFundo` | Visual | Estilo | Cor · Cor de fundo (vazio = do tema) |  |
 | `corDoTexto` | Visual | Estilo | Cor · Cor do texto (tema personalizado) |  |
@@ -2859,6 +2868,7 @@ Ids marcados com ★ são novos (não existiam antes).
 | `modoDebug` | Avançado | Mais | Modo debug | Modo debug (escreve no console a estrutura dos dados) |
 | `configuracaoJson` | Avançado | Mais | Configuração em JSON | Configuração em JSON (cole aqui para importar) |
 | `aplicarConfiguracaoJson` | Avançado | Mais | Aplicar o JSON acima | Aplicar o JSON acima por cima das opções |
+| `imagensExternas` ★ | — | Mais | Imagens externas |  |
 | `animacaoAtiva` | Interação | Mais | Animação · Ativar animações |  |
 | `duracaoDaAnimacao` | Interação | Mais | Animação · Duração (ms) |  |
 | `atrasoDaAnimacao` | Interação | Mais | Animação · Atraso inicial (ms) |  |
