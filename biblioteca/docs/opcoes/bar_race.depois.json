@@ -873,6 +873,24 @@
     "dinamica": false
   },
   {
+    "id": "tooltipHtmlRico",
+    "label": "Tooltip com HTML completo",
+    "rotuloCompleto": "Tooltip · Tooltip com HTML completo",
+    "section": "Mais",
+    "type": "boolean",
+    "default": false,
+    "dinamica": false
+  },
+  {
+    "id": "campoDoTooltipHtml",
+    "label": "Tooltip · Campo do tooltip (HTML)",
+    "rotuloCompleto": "Tooltip · Campo do tooltip (HTML)",
+    "section": "Mais",
+    "type": "string",
+    "default": "",
+    "dinamica": false
+  },
+  {
     "id": "modoDebug",
     "label": "Modo debug",
     "rotuloCompleto": "Modo debug (escreve no console a estrutura dos dados)",

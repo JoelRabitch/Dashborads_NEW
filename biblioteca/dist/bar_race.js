@@ -5574,6 +5574,128 @@
     return saida;
   }
 
+  // src/core/tooltip-rico.js
+  function opcoesDoTooltipRico(secao = "Intera\xE7\xE3o") {
+    return {
+      tooltipHtmlRico: {
+        type: "boolean",
+        label: "Tooltip com HTML completo",
+        section: secao,
+        default: false
+      },
+      campoDoTooltipHtml: {
+        type: "string",
+        label: "Campo do tooltip (HTML)",
+        section: secao,
+        default: "",
+        placeholder: "view.campo"
+      }
+    };
+  }
+  function textoDoCampoHtml(c) {
+    return c && typeof c.campoDoTooltipHtml === "string" ? c.campoDoTooltipHtml.trim() : "";
+  }
+  function tooltipRicoLigado(config, conteudo) {
+    return !!(conteudo && conteudo.dados && config && (config.tooltipHtmlRico === true || textoDoCampoHtml(config)));
+  }
+  function normalizarNome3(texto) {
+    return String(texto).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  }
+  function acharCampoDoModelo(modelo, nome) {
+    const alvo = String(nome || "").trim().toLowerCase();
+    if (!alvo || !modelo) return null;
+    const campos = (modelo.dimensoes || []).concat(modelo.medidas || []);
+    const testes = [
+      (c) => c.nome.toLowerCase() === alvo,
+      (c) => c.nome.toLowerCase().split(".").pop() === alvo,
+      (c) => String(c.rotuloCurto || "").toLowerCase() === alvo,
+      (c) => String(c.rotulo || "").toLowerCase() === alvo
+    ];
+    for (const t of testes) {
+      const achado = campos.find(t);
+      if (achado) return achado;
+    }
+    return null;
+  }
+  function valorDaVariavel(chave, variaveis, dados) {
+    var _a, _b;
+    const k = chave.trim();
+    const atual = (_b = (_a = variaveis[k]) != null ? _a : variaveis[k.toLowerCase()]) != null ? _b : variaveis[normalizarNome3(k)];
+    if (atual !== void 0 && atual !== null && typeof atual !== "object") return String(atual);
+    const m = /^(.*?)\._(value|rendered_value)$/i.exec(k);
+    const campo = acharCampoDoModelo(dados.modelo, m ? m[1] : k);
+    if (!campo || !dados.linha) return "";
+    if (m && m[2].toLowerCase() === "value") {
+      const bruto = dados.modelo.valorBruto(dados.linha, campo.nome, dados.chaveDoPivo);
+      return bruto === null || bruto === void 0 ? "" : String(bruto);
+    }
+    return dados.modelo.texto(dados.linha, campo.nome, dados.chaveDoPivo, "");
+  }
+  function trocarVariaveis(texto, variaveis, dados) {
+    return String(texto).replace(/\{\{\s*([^}]+?)\s*\}\}/g, (_, chave) => valorDaVariavel(chave, variaveis, dados));
+  }
+  function montarConteudoRico(conteudo, config) {
+    try {
+      if (!tooltipRicoLigado(config, conteudo) || typeof document === "undefined") return null;
+      const dados = conteudo.dados;
+      const opcoes = { imagensExternas: config.imagensExternas === true, linkRelativo: false };
+      const nomeDoCampo = textoDoCampoHtml(config);
+      if (nomeDoCampo && dados.modelo && dados.linha) {
+        const campo = acharCampoDoModelo(dados.modelo, nomeDoCampo);
+        const celula = campo ? dados.modelo.celula(dados.linha, campo.nome, dados.chaveDoPivo) : null;
+        const html = celula && typeof celula.html === "string" ? celula.html : "";
+        const caixa = document.createElement("div");
+        caixa.className = "bl-tooltip-rico";
+        if (html.trim() && inserirHtmlSeguro(caixa, html, opcoes)) return caixa;
+      }
+      const modelo = typeof config.modeloDeTooltip === "string" ? config.modeloDeTooltip.trim() : "";
+      if (config.tooltipHtmlRico === true && modelo) {
+        const caixa = document.createElement("div");
+        caixa.className = "bl-tooltip-rico";
+        if (!inserirHtmlSeguro(caixa, modelo, opcoes)) return null;
+        for (const i of Array.from(caixa.querySelectorAll("img"))) {
+          if (!i.getAttribute("src") && i.parentNode) i.parentNode.removeChild(i);
+        }
+        const variaveis = variaveisDoConteudo(conteudo);
+        const textos = [];
+        const andar = (no) => {
+          for (const filho of Array.from(no.childNodes)) {
+            if (filho.nodeType === 3) textos.push(filho);
+            else if (filho.nodeType === 1) {
+              if (filho.hasAttribute("title")) filho.setAttribute("title", trocarVariaveis(filho.getAttribute("title"), variaveis, dados));
+              andar(filho);
+            }
+          }
+        };
+        andar(caixa);
+        for (const t of textos) t.nodeValue = trocarVariaveis(t.nodeValue, variaveis, dados);
+        if (!caixa.textContent.trim() && !caixa.querySelector("img")) return null;
+        return caixa;
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+  function mostrarTooltipRico(tooltip, conteudo, config, x, y) {
+    if (!tooltip) return false;
+    tooltip.mostrar(conteudo, x, y);
+    try {
+      if (!tooltip.visivel || tooltip.fixo || !tooltipRicoLigado(config, conteudo)) return false;
+      const rico = montarConteudoRico(conteudo, config);
+      if (!rico) return false;
+      const el = tooltip.elemento;
+      const fechar = el.querySelector(".bl-tooltip-fechar");
+      for (const filho of Array.from(el.childNodes)) if (filho !== fechar) el.removeChild(filho);
+      if (fechar) el.insertBefore(rico, fechar);
+      else el.appendChild(rico);
+      tooltip.mover(x, y);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   // src/charts/_animacao/index.js
   var CSS_ANIMACAO = `
 .an-controles{display:flex;align-items:center;gap:8px;padding:4px 8px;flex:0 0 auto;}
@@ -5830,7 +5952,8 @@
         },
         OPCOES_DO_ACUMULO,
         opcoesDoTooltip(),
-        opcoesDeImagem()
+        opcoesDeImagem(),
+        opcoesDoTooltipRico()
       ),
       // v3.9: tooltip novo neste gráfico, desligado (config antiga = igual).
       { limiteDeSeries: 60, mostrarTooltip: false }
@@ -6032,11 +6155,12 @@
             linhas.push({ rotulo: nomeDaMedida, valor: texto(s.valores[k]), cor: cores.get(s.chave) });
             variaveis.valor = texto(s.valores[k]);
           }
-          return { titulo: s.rotulo, linhas, variaveis };
+          const dados = s.ehOutros ? null : linhaDoItem(modelo, matriz, periodos[k], s);
+          return { titulo: s.rotulo, linhas, variaveis, dados };
         };
         ctx.eventos.on(pista, "pointermove", (ev) => {
           const conteudo = conteudoDe(ev.target);
-          if (conteudo) tooltip.mostrar(conteudo, ev.clientX, ev.clientY);
+          if (conteudo) mostrarTooltipRico(tooltip, conteudo, config, ev.clientX, ev.clientY);
           else tooltip.esconder();
         });
         ctx.eventos.on(pista, "pointerleave", () => tooltip.esconder());
@@ -6289,6 +6413,30 @@
       }
       barra.imagem = caixa;
     } catch (_) {
+    }
+  }
+  var indicesDeLinhas = /* @__PURE__ */ new WeakMap();
+  function linhaDoItem(modelo, matriz, periodo, serie) {
+    try {
+      if (!modelo || !matriz || !periodo || !serie || !matriz.campoDaCategoria) return null;
+      let indice = indicesDeLinhas.get(matriz);
+      if (!indice) {
+        indice = /* @__PURE__ */ new Map();
+        const cat = matriz.campoDaCategoria.nome;
+        const campoDaSerie = matriz.origem === "dimensao" ? modelo.dimensoes.find((d) => d.nome !== cat) : null;
+        const chave = (v) => v === null || v === void 0 ? "\u2205" : String(v);
+        for (const linha2 of modelo.linhas) {
+          const k2 = chave(modelo.valorBruto(linha2, cat)) + (campoDaSerie ? `|${chave(modelo.valorBruto(linha2, campoDaSerie.nome))}` : "");
+          if (!indice.has(k2)) indice.set(k2, linha2);
+        }
+        indicesDeLinhas.set(matriz, indice);
+      }
+      const k = matriz.origem === "dimensao" ? `${periodo.chave}|${serie.chave}` : periodo.chave;
+      const linha = indice.get(k);
+      if (!linha) return null;
+      return { modelo, linha, chaveDoPivo: matriz.origem === "pivo" ? serie.chave : void 0 };
+    } catch (_) {
+      return null;
     }
   }
 })();

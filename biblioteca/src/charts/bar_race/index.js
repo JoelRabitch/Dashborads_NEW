@@ -70,6 +70,7 @@ import {
   acharCelula,
   descreverEstrutura,
 } from '../../core/imagem-do-item.js';
+import { opcoesDoTooltipRico, mostrarTooltipRico } from '../../core/tooltip-rico.js';
 import {
   CSS_ANIMACAO,
   opcoesDeAnimacao,
@@ -220,7 +221,8 @@ export default defineViz({
       },
       OPCOES_DO_ACUMULO,
       opcoesDoTooltip(),
-      opcoesDeImagem()
+      opcoesDeImagem(),
+      opcoesDoTooltipRico()
     ),
     // v3.9: tooltip novo neste gráfico, desligado (config antiga = igual).
     { limiteDeSeries: 60, mostrarTooltip: false }
@@ -475,11 +477,14 @@ export default defineViz({
           linhas.push({ rotulo: nomeDaMedida, valor: texto(s.valores[k]), cor: cores.get(s.chave) });
           variaveis.valor = texto(s.valores[k]);
         }
-        return { titulo: s.rotulo, linhas, variaveis };
+        // v3.9 (2.3): a linha de dados do item (período × série) para o
+        // tooltip rico; "Outros" é agregado e fica no padrão.
+        const dados = s.ehOutros ? null : linhaDoItem(modelo, matriz, periodos[k], s);
+        return { titulo: s.rotulo, linhas, variaveis, dados };
       };
       ctx.eventos.on(pista, 'pointermove', (ev) => {
         const conteudo = conteudoDe(ev.target);
-        if (conteudo) tooltip.mostrar(conteudo, ev.clientX, ev.clientY);
+        if (conteudo) mostrarTooltipRico(tooltip, conteudo, config, ev.clientX, ev.clientY);
         else tooltip.esconder();
       });
       ctx.eventos.on(pista, 'pointerleave', () => tooltip.esconder());
@@ -818,5 +823,36 @@ function colocarImagem(barra, imagem, item, medida) {
     barra.imagem = caixa;
   } catch (_) {
     /* sem imagem: o nome e a barra continuam */
+  }
+}
+
+/**
+ * v3.9 (2.3): a linha de dados de (período, série), para o tooltip rico.
+ * Pivô: a linha do período e a chave do pivô; 2ª dimensão: a 1ª linha com
+ * esse período e essa série; uma série por medida: a linha do período.
+ * Várias linhas para o mesmo par (somadas na matriz): vale a primeira.
+ */
+const indicesDeLinhas = new WeakMap();
+export function linhaDoItem(modelo, matriz, periodo, serie) {
+  try {
+    if (!modelo || !matriz || !periodo || !serie || !matriz.campoDaCategoria) return null;
+    let indice = indicesDeLinhas.get(matriz);
+    if (!indice) {
+      indice = new Map();
+      const cat = matriz.campoDaCategoria.nome;
+      const campoDaSerie = matriz.origem === 'dimensao' ? modelo.dimensoes.find((d) => d.nome !== cat) : null;
+      const chave = (v) => (v === null || v === undefined ? '∅' : String(v));
+      for (const linha of modelo.linhas) {
+        const k = chave(modelo.valorBruto(linha, cat)) + (campoDaSerie ? `|${chave(modelo.valorBruto(linha, campoDaSerie.nome))}` : '');
+        if (!indice.has(k)) indice.set(k, linha);
+      }
+      indicesDeLinhas.set(matriz, indice);
+    }
+    const k = matriz.origem === 'dimensao' ? `${periodo.chave}|${serie.chave}` : periodo.chave;
+    const linha = indice.get(k);
+    if (!linha) return null;
+    return { modelo, linha, chaveDoPivo: matriz.origem === 'pivo' ? serie.chave : undefined };
+  } catch (_) {
+    return null;
   }
 }
