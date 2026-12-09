@@ -4292,3 +4292,10 @@ docs/TESTE_NO_LOOKER.md, seção v3.8).
   (sem duplicar comportamento).
 - test/cartao_v39 (6): config antiga igual à v3.8 (4 fixtures × 5),
   opções, modos de imagem, erro da imagem, tooltip rico + v3.6, fumaça.
+
+### 2.6 feito — docs/GUIA_HTML_E_IMAGENS.md
+- Modos de imagem, bandeiras no bar_race com e sem pivô, "Imagens
+  externas" e a política de conteúdo do Looker (domínio liberado pelo
+  administrador), tooltip rico com `html:`, tags/atributos aceitos (da
+  lista do html-seguro.js), limites por gráfico e o que NÃO dá (HTML em
+  SVG, Liquid no modelo). Exemplos genéricos (img.example.com, Série A).
