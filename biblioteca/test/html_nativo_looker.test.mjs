@@ -418,7 +418,7 @@ test('3.1 — opção "Diagnóstico do HTML": liga/desliga, desligada, aba Mais'
 });
 
 test('3.1 — ligada: painel por campo, com origem, tags, descartes e resultado', async () => {
-  const html = '<span class="x" onclick="a()" style="z-index:3;color:red">Cliente 12345 a.b@exemplo.com</span><script>x</script><style>p > b{color:red}</style>';
+  const html = '<span class="x" onclick="a()" style="z-index:3;color:red">Cliente 12345 a.b@example.com</span><script>x</script><style>p > b{color:red}</style>';
   const r = await rodar(fixture({ html }), (c) => Object.assign(LIGAR(c), { diagnosticoDoHtmlMV: true }));
   assert.equal(r.erros.length, 0);
   const p = r.palco.querySelector('.mv-diagnostico');
@@ -427,7 +427,7 @@ test('3.1 — ligada: painel por campo, com origem, tags, descartes e resultado'
   for (const s of ['status', 'visitas', 'cliente', 'celula.html', 'span', 'script', 'span[onclick]', 'z-index', 'p > b', 'inseriu']) {
     assert.ok(t.includes(s), `${s} no diagnóstico:\n${t}`);
   }
-  assert.doesNotMatch(t, /12345|a\.b@exemplo\.com/, 'dígitos e e-mails mascarados');
+  assert.doesNotMatch(t, /12345|a\.b@example\.com/,'dígitos e e-mails mascarados');
   const botao = p.querySelector('button');
   assert.ok(botao && /copiar/i.test(botao.textContent));
   assert.equal(p.querySelector('script, style, [onclick]'), null);

@@ -544,7 +544,7 @@ test('C — diagnosticoDoHtmlTab desligada: sem painel', async () => {
 
 test('C — ligada: por coluna, html chegou, tamanho, tags, descartes e resultado (sem valores)', async () => {
   const f = consultaDeCards();
-  f.data[0].card2.html = '<span onclick="a()" style="z-index:3;color:red">Cliente 12345 a.b@exemplo.com</span><script>x</script>';
+  f.data[0].card2.html = '<span onclick="a()" style="z-index:3;color:red">Cliente 12345 a.b@example.com</span><script>x</script>';
   const r = await rodar(f, (c) => Object.assign(LIGAR(c), { diagnosticoDoHtmlTab: true }), {
     agir: (palco) => {
       const antes = palco.querySelector('.tc-diagnostico');
@@ -560,7 +560,7 @@ test('C — ligada: por coluna, html chegou, tamanho, tags, descartes e resultad
   for (const s of ['card1', 'card2', 'celula.html presente: sim', 'caracteres', 'span', 'script', 'span[onclick]', 'z-index', 'inseriu']) {
     assert.ok(t.includes(s), `${s} no diagnóstico:\n${t}`);
   }
-  assert.doesNotMatch(t, /12345|a\.b@exemplo\.com/);
+  assert.doesNotMatch(t, /12345|a\.b@example\.com/);
   assert.ok(p.querySelector('button'));
   assert.equal(p.querySelector('script, [onclick]'), null);
   assert.ok(r.extra.antes && r.extra.depois);

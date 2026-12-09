@@ -4355,3 +4355,24 @@ docs/TESTE_NO_LOOKER.md, seção v3.8).
 - Tamanho (bytes, LF): diagrama_venn 267764 → 288757.
 - Tag v3.11 (anotada) em 68abc08; URLs (23 gráficos, `@v3.11` e hash)
   no commit 1d6f539.
+
+## Fase 4 — higiene do repositório e documentação (sem tag, sem dist)
+
+### 4.1 Auditoria de e-mail (sem reescrever o histórico)
+- `git log --all`, pares autor/committer: 127 commits com e-mail pessoal
+  (domínio gmail.com) como autor e committer, de 2026-10-21 a 2026-11-10;
+  63 com `@users.noreply.github.com` (2026-11-26 a 2026-12-09); 14 com
+  autor noreply e committer GitHub (web), 2026-10-21 a 2026-11-03.
+- Conteúdo dos arquivos versionados: nenhum e-mail pessoal. Achados por
+  arquivo: test/html_nativo_looker.test.mjs 1 (domínio exemplo.com),
+  test/tabela_html_v36.test.mjs 1 (domínio exemplo.com) — trocados por
+  example.com (só o texto do exemplo e a regex do teste; o gráfico
+  tabela_completa não foi tocado).
+- `npm run seguranca` ganhou a regra de e-mail (src/, docs/, test/, dist/,
+  README.md, package.json, LOG.md, TAREFAS.md; permitidos noreply do
+  GitHub e example.*; a saída mostra só o domínio). Primeira versão usava
+  uma regex global quadrática (236 s num texto de 400 KB sem "@"); agora
+  parte de cada "@" (1,5 s no repositório inteiro). Teste:
+  test/checagem_emails_v39.test.mjs.
+- docs/SEGURANCA_REPOSITORIO.md: por que o histórico não foi reescrito,
+  passos manuais no GitHub, opções avançadas NÃO executadas.
