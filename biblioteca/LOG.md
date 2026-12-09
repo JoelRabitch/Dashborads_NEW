@@ -4224,3 +4224,41 @@ docs/TESTE_NO_LOOKER.md, seção v3.8).
   Tamanho (bytes, LF): 209408 → 256519.
 - Tag **v3.9** em eba8dd3 (último commit de dist), enviada; 23 bundles; /*!.
   URLs: `npm run urls -- v3.9` (commit "docs: URLs da v3.9").
+
+## Fase 2 — imagem-do-item.js, barras_ranking_denso, tooltip rico, kpi_vivo, cartao_multivalor
+
+### 2.1 — módulo compartilhado
+- `src/core/imagem-do-item.js` já existe desde a Fase 1 (o bar_race nasceu
+  usando-o); nada a refatorar. Mesmos ids e rótulos em todos os gráficos.
+
+### 2.3 feito — tooltip rico
+- DECISÃO: o tooltip rico mora em `src/core/tooltip-rico.js`, NÃO dentro
+  de `core/tooltip.js`: o tooltip.js entra em quase todos os bundles, e
+  qualquer linha nova nele mudaria os bytes dos gráficos fora do escopo
+  (testado: mudou). A "flag" é o import: só bar_race, barras_ranking_denso
+  e cartao_multivalor registram `opcoesDoTooltipRico()` e chamam
+  `mostrarTooltipRico(tooltip, conteudo, config, x, y)`, que monta o
+  padrão e, se o rico se aplicar, TROCA o conteúdo (o "×" fica).
+- Opções (Mais, prefixo Tooltip): `tooltipHtmlRico` ("Tooltip com HTML
+  completo") e `campoDoTooltipHtml` ("Campo do tooltip (HTML)"), desligadas.
+- Regra de ouro: o modelo é sanitizado por `inserirHtmlSeguro` PRIMEIRO;
+  depois as variáveis são trocadas só nos nós de texto e no `title`.
+  Imagens que ficaram sem `src` são retiradas. Variáveis: as atuais e
+  `{{ view.campo }}`, `{{ view.campo._value }}`,
+  `{{ view.campo._rendered_value }}`, `{{ campo }}` (nome, sem view,
+  rótulo curto, rótulo; sem maiúsculas). Variável do tooltip vence campo.
+- Linha de dados entregue: bar_race = (período × série): pivô → linha do
+  período + chave do pivô; 2ª dimensão → 1ª linha do par; "Outros" é
+  agregado → padrão. Ranking → a linha do item.
+
+### 2.2 feito — barras_ranking_denso
+- Imagem com as opções do 1B, resolvida em `montarLinha` (só linhas
+  visíveis da lista virtual), cache por linha em `ctx.estado`. Antes do
+  nome (espaço vazio nas linhas sem imagem), dentro da barra (só se
+  couber) ou na ponta (o rótulo "fora" anda largura + folga).
+- Fonte: html = `celula.html` da dimensão do nome; campo = valor na linha;
+  modelo = `{iso}` pelo nome e `{valor}` = valor bruto do nome.
+- test/barras_ranking_v39 (bundle): config antiga com texto e DOM iguais à
+  v3.8 (4 fixtures × 5 variações), tooltip padrão com o mesmo texto,
+  imagem só nas linhas visíveis (2.000 linhas), posições, tooltip rico,
+  regra de ouro, fumaça.

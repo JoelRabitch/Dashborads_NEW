@@ -2185,6 +2185,15 @@ Ids marcados com ★ são novos (não existiam antes).
 | `larguraDoNome` | Visual | Estilo | Largura da coluna de nomes (px) |  |
 | `mostrarPosicao` | Visual | Estilo | Mostrar a posição no ranking |  |
 | `mostrarGrade` | Visual | Estilo | Linhas de grade verticais |  |
+| `imagemDaSerie` ★ | — | Estilo | Imagem ao lado do nome |  |
+| `campoDaImagem` ★ | — | Estilo | Campo com a URL da imagem |  |
+| `modeloDaImagem` ★ | — | Estilo | Modelo da URL ({iso}, {valor}) |  |
+| `usarTabelaDePaises` ★ | — | Estilo | Tabela de países ({iso}) |  |
+| `mapaDeCodigos` ★ | — | Estilo | Códigos: Nome=cod; Nome=cod |  |
+| `alturaDaImagem` ★ | — | Estilo | Altura da imagem (px, 0 = linha) |  |
+| `formaDaImagem` ★ | — | Estilo | Forma da imagem |  |
+| `posicaoDaImagem` ★ | — | Estilo | Posição da imagem |  |
+| `folgaDaImagem` ★ | — | Estilo | Folga da imagem (px) |  |
 | `paleta` | Visual | Estilo | Cor · Paleta de cores |  |
 | `inverterPaleta` | Visual | Estilo | Cor · Inverter ordem das cores |  |
 | `opacidade` | Visual | Estilo | Cor · Opacidade do preenchimento |  |
@@ -2262,9 +2271,12 @@ Ids marcados com ★ são novos (não existiam antes).
 | `corDaBordaDoTooltip` | Interação | Mais | Tooltip · Cor da borda do tooltip |  |
 | `corDoTextoDoTooltip` | Interação | Mais | Tooltip · Cor do texto do tooltip | Tooltip · Cor do texto do tooltip (vazio = do tema) |
 | `tamanhoDoTooltip` | Interação | Mais | Tooltip · Tamanho da fonte do tooltip | Tooltip · Tamanho da fonte do tooltip (px) |
+| `tooltipHtmlRico` ★ | — | Mais | Tooltip com HTML completo | Tooltip · Tooltip com HTML completo |
+| `campoDoTooltipHtml` ★ | — | Mais | Tooltip · Campo do tooltip (HTML) |  |
 | `modoDebug` | Avançado | Mais | Modo debug | Modo debug (escreve no console a estrutura dos dados) |
 | `configuracaoJson` | Avançado | Mais | Configuração em JSON | Configuração em JSON (cole aqui para importar) |
 | `aplicarConfiguracaoJson` | Avançado | Mais | Aplicar o JSON acima | Aplicar o JSON acima por cima das opções |
+| `imagensExternas` ★ | — | Mais | Imagens externas |  |
 | `mostrarBusca` | Interação | Mais | Ranking · Campo de busca | Ranking · Campo de busca por nome |
 | `animacaoAtiva` | Interação | Mais | Animação · Ativar animações |  |
 | `duracaoDaAnimacao` | Interação | Mais | Animação · Duração (ms) |  |
@@ -2732,6 +2744,8 @@ Ids marcados com ★ são novos (não existiam antes).
 | `corDaBordaDoTooltip` ★ | — | Mais | Tooltip · Cor da borda do tooltip |  |
 | `corDoTextoDoTooltip` ★ | — | Mais | Tooltip · Cor do texto do tooltip | Tooltip · Cor do texto do tooltip (vazio = do tema) |
 | `tamanhoDoTooltip` ★ | — | Mais | Tooltip · Tamanho da fonte do tooltip | Tooltip · Tamanho da fonte do tooltip (px) |
+| `tooltipHtmlRico` ★ | — | Mais | Tooltip com HTML completo | Tooltip · Tooltip com HTML completo |
+| `campoDoTooltipHtml` ★ | — | Mais | Tooltip · Campo do tooltip (HTML) |  |
 | `modoDebug` | Avançado | Mais | Modo debug | Modo debug (escreve no console a estrutura dos dados) |
 | `configuracaoJson` | Avançado | Mais | Configuração em JSON | Configuração em JSON (cole aqui para importar) |
 | `aplicarConfiguracaoJson` | Avançado | Mais | Aplicar o JSON acima | Aplicar o JSON acima por cima das opções |
