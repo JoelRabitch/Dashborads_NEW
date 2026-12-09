@@ -4164,3 +4164,61 @@ docs/TESTE_NO_LOOKER.md, seção v3.8).
   anterior; passaram a comparar o bundle PUBLICADO na própria tag (a
   garantia de cada release continua testada; mudanças posteriores de
   propósito não quebram mais o teste).
+
+### 1B — investigação: de onde vêm o nome e o HTML da série
+- `bar_race` → `extrairMatriz`: com pivô, série = `modelo.pivotsDeDados[i]`
+  (chave = `pivots[].key`, rótulo = `metadata[campo].rendered` ou
+  `data[campo]`); sem pivô, série = valor da 2ª dimensão na linha
+  (`row[campo].value`, rótulo pelo `textForCell`/`rendered`).
+- O data-model guarda o pivô cru em `pivotsDeDados[i].bruto` (`key`,
+  `is_total`, `data`, `metadata`, e o que mais o Looker mandar, ex.
+  `labels`); a célula da dimensão é `{value, rendered, html?, links?}`.
+- A documentação pública da API de visualização descreve `pivots[]` com
+  `key`, `is_total`, `data` e `metadata`, mas NÃO garante `html` no
+  `metadata` do cabeçalho do pivô (incerto; o `html:` do LookML chega com
+  certeza nas células de dimensão). Por isso a imagem não depende só do
+  `html:`: há os modos "URL de um campo" (lê `pivots[].data[campo]` ou a
+  linha) e "URL por modelo" (tabela de países + mapa do usuário).
+- Modo debug: `[bar_race] estrutura do pivô e da série` (só chaves e tipos
+  do 1º pivô e da célula da série, e a 1ª série) e `[bar_race] imagens`
+  (modo, quantas com imagem, as sem imagem). CONFERIR NO LOOKER REAL se o
+  `metadata` do pivô traz `html`.
+
+### 1B feito — imagem (bandeira) ao lado do nome
+- `src/core/imagem-do-item.js` criado JÁ NA FASE 1 (é o módulo que o 2.1
+  pede): assim o bar_race nasce usando o módulo compartilhado e não
+  precisa de refatoração na Fase 2. Tabela de 41 nomes → ISO, mapa do
+  usuário com prioridade, modelo `{iso}`/`{valor}` (só https, sem espaço),
+  validação (`data:image` raster sempre; http(s) só com "Imagens
+  externas"; svg e `javascript:` nunca), cache por série (mesmo elemento
+  quando a barra sai e volta ao top N; vive em `ctx.estado` entre
+  redesenhos), lista de URLs que falharam (não tenta de novo), listener
+  `error` remove a imagem.
+- Opções (ids novos; Estilo, sem prefixo; "Imagens externas" em Mais, com
+  o mesmo id/rótulo do cartão): `imagemDaSerie` ("Imagem ao lado do nome":
+  Nenhuma | HTML do campo da série | URL de um campo | URL por modelo),
+  `campoDaImagem`, `modeloDaImagem`, `usarTabelaDePaises` (ligada),
+  `mapaDeCodigos`, `alturaDaImagem` (0 = linha), `formaDaImagem`,
+  `posicaoDaImagem` (antes | dentro | ponta), `folgaDaImagem` (4),
+  `imagensExternas`.
+- DECISÃO: o rótulo de `imagemDaSerie` é "Imagem ao lado do nome" (serve
+  igual no kpi_vivo e no ranking, onde não há "série").
+- DECISÃO: no modo HTML, se o HTML sanitizado tiver <img>, só ela entra no
+  espaço da imagem (o nome já é escrito ao lado) e a URL dela segue a
+  mesma regra (https só com "Imagens externas"); sem <img>, o HTML
+  sanitizado inteiro, cortado no espaço.
+- Espaço reservado SÓ quando alguma série tem imagem: antes do nome, a
+  barra começa `largura + folga + 6` px depois; na ponta, a largura útil
+  encolhe o mesmo; dentro, a imagem só aparece se couber na barra. Séries
+  sem imagem ganham um espaço vazio do mesmo tamanho (nomes alinhados).
+  Nenhuma série com imagem (ou "Imagens externas" desligada com modelo
+  https): layout idêntico à v3.8.
+- Segurança: o módulo não tem URL literal; a checagem `npm run seguranca`
+  NÃO precisou de exceção (o modelo da URL é digitado pelo usuário).
+
+### Verificação da Fase 1
+- `npm run opcoes`: só ids novos no bar_race (acúmulo 4, tooltip 9, imagem 10); 111 opções em 4 abas.
+- `npm test`: 1410 testes, 1409 ok, 1 pulado (o de sempre), 0 falhas. `npm run seguranca`: sem violação.
+  Build 2x: a 2ª não altera nada.
+- dist/ alterado: só `bar_race.js` (os outros 22 byte a byte iguais à v3.8). node --check ok; id/label iguais.
+  Tamanho (bytes, LF): 209408 → 256519.

@@ -217,7 +217,7 @@ arquivados em `_arquivados/` e não devem ser retomados:
 Base: v3.8. Quatro fases; as três primeiras com tag própria (próximas livres).
 - [~] Fase 1 — bar_race
   - [x] 1A Acumular ao longo do tempo (`src/core/acumular-series.js`)
-  - [ ] 1B Imagem (bandeira) ao lado do nome da série + debug do pivô
+  - [x] 1B Imagem (bandeira) ao lado do nome da série + debug do pivô
   - [x] 1C Tooltip padrão no bar_race
   - [ ] 1D Testes, garantias, build, tag, URLs
 - [ ] Fase 2 — imagem-do-item.js, barras_ranking_denso, tooltip rico, kpi_vivo, cartao_multivalor, GUIA_HTML_E_IMAGENS.md
