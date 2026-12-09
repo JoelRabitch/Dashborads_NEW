@@ -251,3 +251,33 @@ Looker entrega ao iframe:
 - **Impressão/PDF/entrega agendada:** supomos que o renderizador do Looker
   responde `matchMedia('print')` como verdadeiro; se não responder, vale a
   opção salva (o padrão já é o ajuste automático).
+
+## v3.9 — bar_race: por que o `running_total` do Looker não serve
+
+Numa corrida de barras cada série precisa do SEU acumulado ao longo do
+tempo. O `running_total` (medida `type: running_total` ou o cálculo de
+tabela `running_total(...)`) não faz isso:
+
+- **Sem pivô** (mês e série como duas dimensões): ele soma linha a linha,
+  na ordem da tabela, ATRAVESSANDO as séries. O valor de uma série num mês
+  inclui o das outras séries das linhas anteriores.
+- **Com pivô** (séries no pivô): no caso relatado, a soma corria ENTRE as
+  colunas do pivô (o sentido depende de como a medida foi definida); e,
+  mesmo quando soma pelas linhas, depende da ordenação das linhas.
+- Nos dois casos a ordem das linhas manda; ordenar por outra coluna muda
+  o resultado. O efeito visto no dashboard: todas as séries empatadas (ou
+  quase) no último período.
+
+**O que fazer:** envie a medida MENSAL (ou do período: dia, trimestre,
+ano) e ligue "Acumular ao longo do tempo" (aba Dados). O gráfico acumula
+POR SÉRIE, em ordem cronológica (detecta `2026`, `2026-11`, `2026-11-03`,
+data e hora ISO e `2026-Q3`), sem depender da ordem das linhas nem do
+pivô (`src/core/acumular-series.js`). Período sem linha conta como 0 e o
+acumulado repete o anterior; negativos somam normalmente; o limite de
+séries e o "Outros" valem DEPOIS do acúmulo. Se os períodos não forem
+datas, acumula na ordem recebida e avisa na nota. Se os valores recebidos
+já parecerem acumulados (nunca diminuem), a nota sugere desligar a opção.
+
+Suposições (CONFERIR NO LOOKER REAL): a dimensão de tempo chega com o
+valor bruto em formato ISO (`2026-11`, `2026-11-03`); "Marcar período em
+curso" usa a data do NAVEGADOR de quem vê o dashboard.

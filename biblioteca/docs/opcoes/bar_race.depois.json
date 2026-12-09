@@ -27,6 +27,42 @@
     "dinamica": false
   },
   {
+    "id": "acumularAoLongoDoTempo",
+    "label": "Acumular ao longo do tempo",
+    "rotuloCompleto": "Acumular ao longo do tempo",
+    "section": "Dados",
+    "type": "boolean",
+    "default": false,
+    "dinamica": false
+  },
+  {
+    "id": "reiniciarAcumulado",
+    "label": "Reiniciar o acumulado",
+    "rotuloCompleto": "Reiniciar o acumulado",
+    "section": "Dados",
+    "type": "string",
+    "default": "nunca",
+    "dinamica": false
+  },
+  {
+    "id": "marcarPeriodoEmCurso",
+    "label": "Marcar período em curso",
+    "rotuloCompleto": "Marcar período em curso",
+    "section": "Dados",
+    "type": "boolean",
+    "default": true,
+    "dinamica": false
+  },
+  {
+    "id": "valorDoPeriodoNoTooltip",
+    "label": "Valor do período no tooltip",
+    "rotuloCompleto": "Valor do período no tooltip",
+    "section": "Dados",
+    "type": "boolean",
+    "default": true,
+    "dinamica": false
+  },
+  {
     "id": "barrasVisiveis",
     "label": "Corrida · Quantas barras mostrar",
     "rotuloCompleto": "Corrida · Quantas barras mostrar",
@@ -672,6 +708,87 @@
     "section": "Texto",
     "type": "string",
     "default": "",
+    "dinamica": false
+  },
+  {
+    "id": "mostrarTooltip",
+    "label": "Tooltip · Mostrar tooltip",
+    "rotuloCompleto": "Tooltip · Mostrar tooltip",
+    "section": "Mais",
+    "type": "boolean",
+    "default": false,
+    "dinamica": false
+  },
+  {
+    "id": "tooltipPersonalizado",
+    "label": "Tooltip · Personalizado",
+    "rotuloCompleto": "Tooltip · Usar tooltip personalizado",
+    "section": "Mais",
+    "type": "boolean",
+    "default": false,
+    "dinamica": false
+  },
+  {
+    "id": "modeloDeTooltip",
+    "label": "Tooltip · Modelo",
+    "rotuloCompleto": "Tooltip · Tooltip (HTML): {{categoria}} {{valor}} {{serie}} {{percentual}} ou {{campo}}; tags b, i, br, span; vazio = padrão",
+    "section": "Mais",
+    "type": "string",
+    "default": "",
+    "dinamica": false
+  },
+  {
+    "id": "tooltipComNomeCompleto",
+    "label": "Tooltip · Nome completo",
+    "rotuloCompleto": "Tooltip · Mostrar nome completo do campo no tooltip",
+    "section": "Mais",
+    "type": "boolean",
+    "default": false,
+    "dinamica": false
+  },
+  {
+    "id": "tooltipComValorBruto",
+    "label": "Tooltip · Valor sem formato",
+    "rotuloCompleto": "Tooltip · Mostrar também o valor sem formatação",
+    "section": "Mais",
+    "type": "boolean",
+    "default": false,
+    "dinamica": false
+  },
+  {
+    "id": "corDeFundoDoTooltip",
+    "label": "Tooltip · Cor de fundo do tooltip",
+    "rotuloCompleto": "Tooltip · Cor de fundo do tooltip (vazio = do tema)",
+    "section": "Mais",
+    "type": "string",
+    "default": "",
+    "dinamica": false
+  },
+  {
+    "id": "corDaBordaDoTooltip",
+    "label": "Tooltip · Cor da borda do tooltip",
+    "rotuloCompleto": "Tooltip · Cor da borda do tooltip",
+    "section": "Mais",
+    "type": "string",
+    "default": "",
+    "dinamica": false
+  },
+  {
+    "id": "corDoTextoDoTooltip",
+    "label": "Tooltip · Cor do texto do tooltip",
+    "rotuloCompleto": "Tooltip · Cor do texto do tooltip (vazio = do tema)",
+    "section": "Mais",
+    "type": "string",
+    "default": "",
+    "dinamica": false
+  },
+  {
+    "id": "tamanhoDoTooltip",
+    "label": "Tooltip · Tamanho da fonte do tooltip",
+    "rotuloCompleto": "Tooltip · Tamanho da fonte do tooltip (px)",
+    "section": "Mais",
+    "type": "number",
+    "default": 11,
     "dinamica": false
   },
   {

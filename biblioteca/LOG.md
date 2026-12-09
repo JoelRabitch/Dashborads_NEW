@@ -4096,3 +4096,71 @@ só por fim de linha (diff vazio): deixados como estão, sem versionar.
   URLs: 6e15c16.
 PRÓXIMA AÇÃO: nenhuma no agente; conferir no Looker real (roteiro em
 docs/TESTE_NO_LOOKER.md, seção v3.8).
+
+---
+
+## Sessão — 2026-12-08 — bar_race (acúmulo, bandeiras, tooltip), imagens e tooltip rico, estética do diagrama_venn, higiene
+
+### Início
+- Branch `agente/novas-viz`, remoto conferido, `git pull`: já
+  atualizado. `user.email` do repositório já é o `noreply`.
+- Alterações locais encontradas: `docs/opcoes/*.depois.json` (21 arquivos)
+  marcados como modificados, mas `git diff` vazio (só fim de linha LF/CRLF);
+  `.vscode/` e um arquivo solto na raiz (não versionados). Nada descartado.
+  Não é trabalho anterior incompleto.
+- `npm run build` limpo: 23/23 "[igual]"; nada versionado mudou.
+- Tags: última `v3.*` local e remota = **v3.8** → BASE desta tarefa.
+
+### Leitura do bar_race (antes do 1A)
+- Séries: `extrairMatriz` (core/series.js), origem por `origemDasSeries`
+  (auto → pivô se houver; senão 2ª dimensão; senão medidas). Períodos =
+  valores distintos da 1ª dimensão NA ORDEM DAS LINHAS (não ordena).
+  Valores somados por (série, período) com `acumular` (soma duplicatas).
+- `limiteDeSeries` (padrão 60 no bar_race) e `agruparRestoEmOutros` são
+  aplicados DENTRO do `extrairMatriz` (`aplicarLimite`): mantém as maiores
+  pela soma de |valores| e soma o resto em "Outros".
+- Cada período vira um quadro (`quadroDoPeriodo`): séries com valor nulo
+  ficam FORA do quadro (não aparecem); ordenado por valor desc e nome.
+  `interpolarQuadro` interpola valor e posição entre quadros.
+- Escala: "Escala fixa" usa o maior valor de todos os quadros; senão o
+  maior do quadro corrente. Percentual do rótulo = valor / total do quadro.
+  Rank = ordem visual no quadro.
+- Não havia tooltip nem hover no bar_race.
+
+### 1A feito — Acumular ao longo do tempo
+- `src/core/acumular-series.js`: `chaveDoPeriodo` (ano, ano-mês, data,
+  data e hora ISO, `2026-Q3`), `acumularSeries` (ordem cronológica estável;
+  fora de ordem → ordem recebida + nota), `limitarSeriesAcumuladas` (limite
+  DEPOIS do acúmulo: mantém as de maior |acumulado| em algum período; o
+  "Outros" soma acumulados e valores do período), `parecemJaAcumulados`
+  (≥ 2 séries com ≥ 6 pontos e ≥ 80% delas nunca diminuem e crescem em
+  metade dos passos), `periodoEmCurso` (data injetável) e
+  `prepararAcumulado` (tudo junto, com as notas).
+- DECISÃO: antes do primeiro valor de uma série o acumulado é null (a série
+  ainda não entrou na corrida, como antes); depois dele, período sem linha =
+  0 e o acumulado repete. No reinício, o acumulado volta a 0.
+- bar_race: opções na aba Dados `acumularAoLongoDoTempo` (desligada),
+  `reiniciarAcumulado` (nunca | ano | trimestre), `marcarPeriodoEmCurso`
+  (ligada) e `valorDoPeriodoNoTooltip` (ligada); as duas últimas só valem
+  com o acúmulo ligado (senão a config antiga mudaria). A matriz sai SEM
+  limite e o módulo aplica o limite depois. Falha no módulo → caminho antigo.
+  Debug: `[bar_race] acumulado` no console com o modo debug.
+- Teste do módulo (13) com a fixture sintética 30 séries × 54 meses
+  (test/fixtures/corrida.mjs) contra soma manual independente.
+
+### 1C feito — tooltip padrão no bar_race
+- Bloco de tooltip do kit (sem `acaoDoClique` e `permitirHtmlDoLooker`, que
+  não teriam efeito). DECISÃO: `mostrarTooltip` vem DESLIGADO no bar_race
+  (opção nova; regra "toda opção nova desligada"): o usuário liga em Mais.
+- Um listener delegado na pista (pointermove/pointerleave); conteúdo do
+  período inteiro corrente: período, valor (ou "Acumulado" e "No período").
+  Solta e esconde a cada troca de período; o updateAsync já esconde.
+- test/bar_race_v39.test.mjs (bundle): config antiga (ausentes, undefined,
+  null, false, padrão) com texto e DOM IDÊNTICOS ao bundle v3.8 em 4
+  fixtures, com e sem animação; ranking e valores do último período =
+  soma manual (pivô, sem pivô, embaralhado); "(parcial)"; reinício;
+  diagnóstico; "Outros"; tooltip; regra de ouro; fumaça.
+- Garantias antigas (v3.5–v3.8) comparavam o dist/ ATUAL com a tag
+  anterior; passaram a comparar o bundle PUBLICADO na própria tag (a
+  garantia de cada release continua testada; mudanças posteriores de
+  propósito não quebram mais o teste).

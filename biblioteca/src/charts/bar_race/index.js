@@ -35,6 +35,21 @@
  *
  * Campos: 1 dimensão de tempo (o eixo) + séries de um pivô, de uma
  * segunda dimensão ou de várias medidas.
+ *
+ * v3.9 — "Acumular ao longo do tempo" (aba Dados, desligado por padrão):
+ * use a medida MENSAL (ou do período). O gráfico acumula POR SÉRIE, em
+ * ordem cronológica, sem depender da ordem das linhas nem do pivô
+ * (`core/acumular-series.js`). NÃO use o `running_total` do Looker aqui:
+ * sem pivô ele soma atravessando as séries e, com pivô, entre as colunas
+ * do pivô (ver docs/COMPAT.md). Opções: reiniciar a cada ano/trimestre,
+ * marcar o período em curso ("(parcial)") e o valor do período no tooltip.
+ * Com o acúmulo, o limite de séries e o "Outros" valem sobre os
+ * acumulados; escala fixa, percentuais, posições e rank também.
+ *
+ * v3.9 — tooltip padrão (módulo compartilhado `core/tooltip.js`): série,
+ * período e valor (com o acúmulo: "Acumulado" e "No período"). "Mostrar
+ * tooltip" vem DESLIGADO neste gráfico (opção nova). Some a cada troca de
+ * período e a cada atualização.
  */
 
 import { defineViz } from '../../core/define-viz.js';
@@ -44,7 +59,8 @@ import { truncar } from '../../core/format.js';
 import { corDoItem, lerContorno, aplicarContorno, aplicarPreenchimento } from '../../core/cores.js';
 import { lerRotulos, textoDoRotulo, estilizarRotulo, lerNumero } from '../../core/rotulos.js';
 import { extrairMatriz, tratarNulos, opcaoDeOrigemDasSeries } from '../../core/series.js';
-import { formatarData } from '../../core/format.js';
+import { formatarData, formatadorDeValueFormat } from '../../core/format.js';
+import { prepararAcumulado } from '../../core/acumular-series.js';
 import {
   CSS_ANIMACAO,
   opcoesDeAnimacao,
@@ -59,6 +75,8 @@ import {
   blocoDeRotulos,
   blocoDeTema,
   blocoAvancado,
+  blocoDeTooltip,
+  listaDeValores,
 } from '../../core/options-kit.js';
 
 const CSS = `
@@ -75,6 +93,51 @@ const CSS = `
 
 /** Acima disso as barras ficam com menos de 10 px e nada é seguível. */
 const MAXIMO_DE_BARRAS = 25;
+
+/** v3.9 (1A): acúmulo por série. Tudo desligado = igual à v3.8. */
+const OPCOES_DO_ACUMULO = {
+  acumularAoLongoDoTempo: {
+    type: 'boolean',
+    label: 'Acumular ao longo do tempo',
+    section: 'Dados',
+    default: false,
+  },
+  reiniciarAcumulado: {
+    type: 'string',
+    label: 'Reiniciar o acumulado',
+    section: 'Dados',
+    display: 'select',
+    default: 'nunca',
+    values: listaDeValores([
+      { rotulo: 'Nunca (padrão)', valor: 'nunca' },
+      { rotulo: 'A cada ano', valor: 'ano' },
+      { rotulo: 'A cada trimestre', valor: 'trimestre' },
+    ]),
+  },
+  marcarPeriodoEmCurso: {
+    type: 'boolean',
+    label: 'Marcar período em curso',
+    section: 'Dados',
+    default: true,
+  },
+  valorDoPeriodoNoTooltip: {
+    type: 'boolean',
+    label: 'Valor do período no tooltip',
+    section: 'Dados',
+    default: true,
+  },
+};
+
+/**
+ * v3.9 (1C): o bloco de tooltip do kit, sem o que não tem efeito aqui (a
+ * corrida não tem drill nem células do Looker no tooltip).
+ */
+function opcoesDoTooltip() {
+  const bloco = blocoDeTooltip();
+  delete bloco.acaoDoClique;
+  delete bloco.permitirHtmlDoLooker;
+  return bloco;
+}
 
 export default defineViz({
   id: 'bar_race',
@@ -145,9 +208,12 @@ export default defineViz({
           section: 'Formato',
           default: true,
         },
-      }
+      },
+      OPCOES_DO_ACUMULO,
+      opcoesDoTooltip()
     ),
-    { limiteDeSeries: 60 }
+    // v3.9: tooltip novo neste gráfico, desligado (config antiga = igual).
+    { limiteDeSeries: 60, mostrarTooltip: false }
   ),
   exigencia: { dimensoesMin: 1, medidasMin: 1, aceitaPivo: true, exigeLinhas: true },
   // O bar_race anima os quadros sozinho: a animação genérica (2.7) não entra.
@@ -156,7 +222,34 @@ export default defineViz({
   render(ctx) {
     const { modelo, config, tema, raiz } = ctx;
 
-    const matriz = extrairMatriz(modelo, config);
+    // v3.9 (1A): com o acúmulo, o limite de séries vem DEPOIS (sobre os
+    // acumulados); por isso a matriz sai sem limite e o módulo aplica.
+    const acumular = config.acumularAoLongoDoTempo === true;
+    let matriz = extrairMatriz(modelo, acumular ? Object.assign({}, config, { limiteDeSeries: 0 }) : config);
+    let acumulado = null;
+    if (acumular) {
+      try {
+        acumulado = prepararAcumulado(matriz, config, { hoje: new Date() });
+        matriz = Object.assign({}, matriz, {
+          categorias: acumulado.categorias,
+          series: acumulado.series,
+          avisos: matriz.avisos.concat(acumulado.avisos),
+        });
+        if (config.modoDebug === true && typeof console !== 'undefined' && console.log) {
+          console.log('[bar_race] acumulado', {
+            ordenavel: acumulado.ordenavel,
+            reiniciar: acumulado.reiniciar,
+            jaAcumulados: acumulado.jaAcumulados,
+            parcial: acumulado.parcial,
+            notas: acumulado.notas,
+          });
+        }
+      } catch (_) {
+        // Falhou: comportamento anterior (sem acúmulo).
+        acumulado = null;
+        matriz = extrairMatriz(modelo, config);
+      }
+    }
     for (const aviso of matriz.avisos) ctx.avisar(aviso);
 
     if (matriz.categorias.length < 2 || matriz.series.length < 2) {
@@ -195,6 +288,9 @@ export default defineViz({
     const ehData = !!(matriz.campoDaCategoria && matriz.campoDaCategoria.ehData);
     const rotuloDoPeriodo = (categoria) =>
       ehData ? formatarData(categoria.valorBruto, config.formatoDeData || 'auto') : categoria.rotulo;
+    // v3.9: "(parcial)" só no último período, só se ele for o corrente.
+    const rotuloDoTempo = (i) =>
+      rotuloDoPeriodo(periodos[i]) + (acumulado && acumulado.parcial && i === periodos.length - 1 ? ' (parcial)' : '');
 
     const pista = criarEl('div', { classe: 'bc-pista', pai: caixa });
     const nota = ctx.nota; // 5.1c: texto automático da nota
@@ -230,7 +326,16 @@ export default defineViz({
             return g;
           });
 
+    // v3.9 (1C): tooltip padrão; solto a cada troca de período.
+    const tooltip = config.mostrarTooltip === true ? ctx.tooltip() : null;
+    let periodoAtual = -1;
+
     const desenhar = (instante) => {
+      const indiceDoPeriodo = Math.max(0, Math.min(periodos.length - 1, Math.round(instante)));
+      if (indiceDoPeriodo !== periodoAtual) {
+        if (tooltip && periodoAtual !== -1) tooltip.soltarEEsconder();
+        periodoAtual = indiceDoPeriodo;
+      }
       const alturaDisponivel = Math.max(20, pista.clientHeight || ctx.altura - 60);
       const alturaPedida = Number(config.alturaDaBarra) || 0;
       const alturaDaBarra =
@@ -303,7 +408,7 @@ export default defineViz({
       hospedeiro: caixa,
       quantidade: periodos.length,
       config,
-      rotuloDoPeriodo: (i) => rotuloDoPeriodo(periodos[i]),
+      rotuloDoPeriodo: (i) => rotuloDoTempo(i),
       aoQuadro: (t) => desenhar(t),
       chaveDoEstado: 'corrida',
     });
@@ -316,11 +421,48 @@ export default defineViz({
     tempo.barraDeTempo.classList.add('bc-tempo');
     tempo.rotulo.classList.add('bc-periodo');
 
+    if (tooltip) {
+      const seriePorChave = new Map(series.map((s) => [s.chave, s]));
+      const formatar = formatadorDeValueFormat(valueFormat, {});
+      const nomeDoPeriodo = (matriz.campoDaCategoria && matriz.campoDaCategoria.rotuloCurto) || 'Período';
+      const nomeDaMedida = (matriz.medida && matriz.medida.rotuloCurto) || 'Valor';
+      const texto = (v) => (v === null || v === undefined || !Number.isFinite(v) ? '∅' : formatar(v));
+      const conteudoDe = (alvo) => {
+        const el = alvo && alvo.closest ? alvo.closest('.bc-barra') : null;
+        if (!el) return null;
+        let chave = null;
+        for (const [k, b] of barras) if (b.raiz === el) chave = k;
+        const s = chave === null ? null : seriePorChave.get(chave);
+        if (!s) return null;
+        const k = periodoAtual < 0 ? 0 : periodoAtual;
+        const linhas = [{ rotulo: nomeDoPeriodo, valor: rotuloDoTempo(k) }];
+        const variaveis = { serie: s.rotulo, periodo: rotuloDoTempo(k) };
+        if (acumulado) {
+          linhas.push({ rotulo: 'Acumulado', valor: texto(s.valores[k]), cor: cores.get(s.chave) });
+          variaveis.valor = texto(s.valores[k]);
+          variaveis.acumulado = variaveis.valor;
+          variaveis.no_periodo = texto(s.valoresDoPeriodo ? s.valoresDoPeriodo[k] : null);
+          if (config.valorDoPeriodoNoTooltip !== false) linhas.push({ rotulo: 'No período', valor: variaveis.no_periodo });
+        } else {
+          linhas.push({ rotulo: nomeDaMedida, valor: texto(s.valores[k]), cor: cores.get(s.chave) });
+          variaveis.valor = texto(s.valores[k]);
+        }
+        return { titulo: s.rotulo, linhas, variaveis };
+      };
+      ctx.eventos.on(pista, 'pointermove', (ev) => {
+        const conteudo = conteudoDe(ev.target);
+        if (conteudo) tooltip.mostrar(conteudo, ev.clientX, ev.clientY);
+        else tooltip.esconder();
+      });
+      ctx.eventos.on(pista, 'pointerleave', () => tooltip.esconder());
+    }
+
     // ---------- Nota ----------
     definirTexto(
       nota,
       [
         `${series.length} séries · ${periodos.length} períodos · ${visiveis} barras por vez`,
+        ...(acumulado ? acumulado.notas : []),
         'a comparação só vale com o gráfico PARADO: o caminho entre dois períodos passa rápido demais para ser retido',
         config.escalaFixa === true
           ? 'escala fixa: as larguras são comparáveis entre períodos'

@@ -2224,6 +2224,91 @@
     }
     return bloco;
   }
+  function blocoDeTooltip(opcoes = {}) {
+    const { secao = "Intera\xE7\xE3o" } = opcoes;
+    return {
+      mostrarTooltip: { type: "boolean", label: "Mostrar tooltip", section: secao, default: true },
+      tooltipPersonalizado: {
+        type: "boolean",
+        label: "Usar tooltip personalizado",
+        section: secao,
+        default: false
+      },
+      modeloDeTooltip: {
+        type: "string",
+        label: "Tooltip (HTML): {{categoria}} {{valor}} {{serie}} {{percentual}} ou {{campo}}; tags b, i, br, span; vazio = padr\xE3o",
+        section: secao,
+        default: "",
+        placeholder: "<b>{{categoria}}</b><br>{{valor}}"
+      },
+      tooltipComNomeCompleto: {
+        type: "boolean",
+        label: "Mostrar nome completo do campo no tooltip",
+        section: secao,
+        default: false
+      },
+      tooltipComValorBruto: {
+        type: "boolean",
+        label: "Mostrar tamb\xE9m o valor sem formata\xE7\xE3o",
+        section: secao,
+        default: false
+      },
+      // Novas nas correções v2 (módulo 2.3).
+      acaoDoClique: {
+        type: "string",
+        label: "A\xE7\xE3o do clique (Shift+clique sempre fixa; Esc solta)",
+        section: secao,
+        display: "select",
+        default: "drill",
+        values: listaDeValores([
+          { rotulo: "Drill do Looker", valor: "drill" },
+          { rotulo: "Fixar tooltip", valor: "fixar" },
+          { rotulo: "Nenhuma", valor: "nenhuma" }
+        ])
+      },
+      permitirHtmlDoLooker: {
+        type: "boolean",
+        label: "Permitir HTML do Looker nas vari\xE1veis do tooltip",
+        section: secao,
+        default: false
+      },
+      corDeFundoDoTooltip: {
+        type: "string",
+        label: "Cor de fundo do tooltip (vazio = do tema)",
+        section: secao,
+        display: "color",
+        default: "",
+        display_size: "half"
+      },
+      corDaBordaDoTooltip: {
+        type: "string",
+        label: "Cor da borda do tooltip",
+        section: secao,
+        display: "color",
+        default: "",
+        display_size: "half"
+      },
+      corDoTextoDoTooltip: {
+        type: "string",
+        label: "Cor do texto do tooltip (vazio = do tema)",
+        section: secao,
+        display: "color",
+        default: "",
+        display_size: "half"
+      },
+      tamanhoDoTooltip: {
+        type: "number",
+        label: "Tamanho da fonte do tooltip (px)",
+        section: secao,
+        display: "range",
+        min: 9,
+        max: 20,
+        step: 1,
+        default: 11,
+        display_size: "half"
+      }
+    };
+  }
   function blocoDeAnimacao(opcoes = {}) {
     const { secao = "Anima\xE7\xE3o", padraoAtiva = true, duracaoPadrao = 600 } = opcoes;
     return {
@@ -4651,6 +4736,196 @@
     return (antes + depois) / 2;
   }
 
+  // src/core/acumular-series.js
+  var RE_ANO = /^(\d{4})$/;
+  var RE_TRIMESTRE = /^(\d{4})[-\s]?[Qq]([1-4])$/;
+  var RE_MES = /^(\d{4})-(\d{1,2})$/;
+  var RE_DIA = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T\s].*)?$/;
+  function chaveDoPeriodo(valor) {
+    if (valor === null || valor === void 0) return null;
+    if (valor instanceof Date) {
+      if (!Number.isFinite(valor.getTime())) return null;
+      return montar(valor.getFullYear(), valor.getMonth() + 1, valor.getDate(), "dia");
+    }
+    const texto = String(valor).trim();
+    let m = RE_ANO.exec(texto);
+    if (m) return montar(Number(m[1]), null, null, "ano");
+    m = RE_TRIMESTRE.exec(texto);
+    if (m) {
+      const ano = Number(m[1]);
+      const tri = Number(m[2]);
+      return { ordem: ano * 1e4 + (tri - 1) * 300 + 1, ano, trimestre: tri, mes: null, dia: null, granularidade: "trimestre" };
+    }
+    m = RE_MES.exec(texto);
+    if (m) return montar(Number(m[1]), Number(m[2]), null, "mes");
+    m = RE_DIA.exec(texto);
+    if (m) return montar(Number(m[1]), Number(m[2]), Number(m[3]), "dia");
+    return null;
+  }
+  function montar(ano, mes, dia, granularidade) {
+    if (!Number.isFinite(ano)) return null;
+    if (mes !== null && !(mes >= 1 && mes <= 12)) return null;
+    if (dia !== null && !(dia >= 1 && dia <= 31)) return null;
+    const ordem = ano * 1e4 + (mes === null ? 0 : mes * 100) + (dia === null ? 0 : dia);
+    return { ordem, ano, trimestre: mes === null ? null : Math.ceil(mes / 3), mes, dia, granularidade };
+  }
+  function chaveDaCategoria(categoria) {
+    if (!categoria) return null;
+    const candidatos = [categoria.valorBruto, categoria.chave];
+    for (const c of candidatos) {
+      const k = chaveDoPeriodo(c);
+      if (k) return k;
+    }
+    return categoria.data instanceof Date ? chaveDoPeriodo(categoria.data) : null;
+  }
+  function numero(v) {
+    return typeof v === "number" && Number.isFinite(v) ? v : null;
+  }
+  function acumularSeries(matriz, opcoes = {}) {
+    const avisos = [];
+    const categoriasEntrada = matriz && Array.isArray(matriz.categorias) ? matriz.categorias : [];
+    const seriesEntrada = matriz && Array.isArray(matriz.series) ? matriz.series : [];
+    const reiniciar = opcoes && (opcoes.reiniciar === "ano" || opcoes.reiniciar === "trimestre") ? opcoes.reiniciar : "nunca";
+    const chaves = categoriasEntrada.map(chaveDaCategoria);
+    const ordenavel = categoriasEntrada.length > 0 && chaves.every(Boolean);
+    let ordem = categoriasEntrada.map((_, i) => i);
+    if (ordenavel) {
+      ordem.sort((a, b) => chaves[a].ordem - chaves[b].ordem || a - b);
+    } else if (categoriasEntrada.length > 1) {
+      avisos.push("per\xEDodos fora de ordem cronol\xF3gica: acumulado na ordem recebida");
+    }
+    const categorias = ordem.map((i) => categoriasEntrada[i]);
+    const chavesOrdenadas = ordem.map((i) => chaves[i]);
+    const reinicia = (k) => {
+      if (reiniciar === "nunca" || !ordenavel || k === 0) return false;
+      const a = chavesOrdenadas[k - 1];
+      const b = chavesOrdenadas[k];
+      if (b.ano !== a.ano) return true;
+      if (reiniciar === "trimestre") return b.trimestre !== null && b.trimestre !== a.trimestre;
+      return false;
+    };
+    if (reiniciar !== "nunca" && !ordenavel && categoriasEntrada.length > 1) {
+      avisos.push("rein\xEDcio do acumulado ignorado: per\xEDodos sem data");
+    }
+    const series = seriesEntrada.map((s) => {
+      const entrada = Array.isArray(s && s.valores) ? s.valores : [];
+      const valores2 = new Array(categorias.length).fill(null);
+      const valoresDoPeriodo = new Array(categorias.length).fill(null);
+      const valoresRecebidos = new Array(categorias.length).fill(null);
+      let soma = 0;
+      let comecou = false;
+      for (let k = 0; k < categorias.length; k++) {
+        if (reinicia(k)) soma = 0;
+        const v = numero(entrada[ordem[k]]);
+        valoresRecebidos[k] = v;
+        if (v !== null) {
+          comecou = true;
+          soma += v;
+        }
+        if (comecou) {
+          valores2[k] = soma;
+          valoresDoPeriodo[k] = v === null ? 0 : v;
+        }
+      }
+      return Object.assign({}, s, { valores: valores2, valoresDoPeriodo, valoresRecebidos });
+    });
+    return { categorias, series, ordenavel, avisos };
+  }
+  function limitarSeriesAcumuladas(series, { limite, agruparEmOutros = true } = {}) {
+    const lista = Array.isArray(series) ? series : [];
+    const n = Number(limite);
+    if (!Number.isFinite(n) || n <= 0 || lista.length <= n) return { series: lista, aviso: null };
+    const tamanho = (s) => s.valores.reduce((a, v) => v === null ? a : Math.max(a, Math.abs(v)), 0);
+    const ordenadas = lista.map((s, i) => ({ s, i, t: tamanho(s) }));
+    ordenadas.sort((a, b) => b.t - a.t || a.i - b.i);
+    const mantidas = ordenadas.slice(0, n).sort((a, b) => a.i - b.i).map((x) => x.s);
+    const resto = ordenadas.slice(n).map((x) => x.s);
+    if (agruparEmOutros === false) {
+      return { series: mantidas, aviso: `${resto.length} s\xE9rie(s) al\xE9m do limite de ${n} foram escondidas.` };
+    }
+    const quantidade = lista[0].valores.length;
+    const somar = (campo) => {
+      const saida = new Array(quantidade).fill(null);
+      for (const s of resto) {
+        const valores2 = s[campo] || [];
+        for (let k = 0; k < quantidade; k++) {
+          const v = valores2[k];
+          if (v === null || v === void 0) continue;
+          saida[k] = (saida[k] === null ? 0 : saida[k]) + v;
+        }
+      }
+      return saida;
+    };
+    const outros = {
+      chave: "__outros__",
+      rotulo: "Outros",
+      ehOutros: true,
+      valores: somar("valores"),
+      valoresDoPeriodo: somar("valoresDoPeriodo")
+    };
+    return {
+      series: mantidas.concat([outros]),
+      aviso: `${resto.length} s\xE9rie(s) al\xE9m do limite de ${n} foram somadas em "Outros".`
+    };
+  }
+  function parecemJaAcumulados(series) {
+    const lista = Array.isArray(series) ? series : [];
+    let avaliadas = 0;
+    let monotonicas = 0;
+    for (const s of lista) {
+      const valores2 = (s && Array.isArray(s.valores) ? s.valores : []).filter((v) => numero(v) !== null);
+      if (valores2.length < 6) continue;
+      avaliadas += 1;
+      let cresceu = 0;
+      let caiu = false;
+      for (let k = 1; k < valores2.length; k++) {
+        if (valores2[k] < valores2[k - 1]) {
+          caiu = true;
+          break;
+        }
+        if (valores2[k] > valores2[k - 1]) cresceu += 1;
+      }
+      if (!caiu && cresceu >= (valores2.length - 1) / 2) monotonicas += 1;
+    }
+    return avaliadas >= 2 && monotonicas >= 2 && monotonicas / avaliadas >= 0.8;
+  }
+  function periodoEmCurso(categoria, hoje = /* @__PURE__ */ new Date()) {
+    const k = chaveDaCategoria(categoria);
+    if (!k || !(hoje instanceof Date) || !Number.isFinite(hoje.getTime())) return false;
+    const ano = hoje.getFullYear();
+    const mes = hoje.getMonth() + 1;
+    if (k.ano !== ano) return false;
+    if (k.granularidade === "ano") return true;
+    if (k.granularidade === "trimestre") return k.trimestre === Math.ceil(mes / 3);
+    if (k.mes !== mes) return false;
+    if (k.granularidade === "mes") return true;
+    return k.dia === hoje.getDate();
+  }
+  var TEXTO_DO_REINICIO = { ano: " (reinicia a cada ano)", trimestre: " (reinicia a cada trimestre)" };
+  function prepararAcumulado(matriz, config = {}, { hoje = /* @__PURE__ */ new Date() } = {}) {
+    const c = config || {};
+    const reiniciar = c.reiniciarAcumulado === "ano" || c.reiniciarAcumulado === "trimestre" ? c.reiniciarAcumulado : "nunca";
+    const r = acumularSeries(matriz, { reiniciar });
+    const limite = limitarSeriesAcumuladas(r.series, {
+      limite: c.limiteDeSeries,
+      agruparEmOutros: c.agruparRestoEmOutros !== false
+    });
+    const jaAcumulados = parecemJaAcumulados(r.series.map((s) => ({ valores: s.valoresRecebidos })));
+    const ultimo = r.categorias[r.categorias.length - 1];
+    const parcial = c.marcarPeriodoEmCurso !== false && r.ordenavel && !!ultimo && periodoEmCurso(ultimo, hoje);
+    const notas = [`valores acumulados ao longo do tempo, por s\xE9rie${TEXTO_DO_REINICIO[reiniciar] || ""}`].concat(r.avisos).concat(jaAcumulados ? ["os valores j\xE1 parecem acumulados: desligue esta op\xE7\xE3o"] : []).concat(parcial ? ["o \xFAltimo per\xEDodo est\xE1 em curso (parcial)"] : []);
+    return {
+      categorias: r.categorias,
+      series: limite.series,
+      avisos: limite.aviso ? [limite.aviso] : [],
+      notas,
+      parcial,
+      jaAcumulados,
+      ordenavel: r.ordenavel,
+      reiniciar
+    };
+  }
+
   // src/charts/_animacao/index.js
   var CSS_ANIMACAO = `
 .an-controles{display:flex;align-items:center;gap:8px;padding:4px 8px;flex:0 0 auto;}
@@ -4797,6 +5072,44 @@
 .bc-nota{flex:0 0 auto;padding:2px 8px 4px;font-size:10px;opacity:.75;}
 `;
   var MAXIMO_DE_BARRAS = 25;
+  var OPCOES_DO_ACUMULO = {
+    acumularAoLongoDoTempo: {
+      type: "boolean",
+      label: "Acumular ao longo do tempo",
+      section: "Dados",
+      default: false
+    },
+    reiniciarAcumulado: {
+      type: "string",
+      label: "Reiniciar o acumulado",
+      section: "Dados",
+      display: "select",
+      default: "nunca",
+      values: listaDeValores([
+        { rotulo: "Nunca (padr\xE3o)", valor: "nunca" },
+        { rotulo: "A cada ano", valor: "ano" },
+        { rotulo: "A cada trimestre", valor: "trimestre" }
+      ])
+    },
+    marcarPeriodoEmCurso: {
+      type: "boolean",
+      label: "Marcar per\xEDodo em curso",
+      section: "Dados",
+      default: true
+    },
+    valorDoPeriodoNoTooltip: {
+      type: "boolean",
+      label: "Valor do per\xEDodo no tooltip",
+      section: "Dados",
+      default: true
+    }
+  };
+  function opcoesDoTooltip() {
+    const bloco = blocoDeTooltip();
+    delete bloco.acaoDoClique;
+    delete bloco.permitirHtmlDoLooker;
+    return bloco;
+  }
   var index_default = defineViz({
     id: "bar_race",
     label: "Bar Chart Race",
@@ -4866,16 +5179,43 @@
             section: "Formato",
             default: true
           }
-        }
+        },
+        OPCOES_DO_ACUMULO,
+        opcoesDoTooltip()
       ),
-      { limiteDeSeries: 60 }
+      // v3.9: tooltip novo neste gráfico, desligado (config antiga = igual).
+      { limiteDeSeries: 60, mostrarTooltip: false }
     ),
     exigencia: { dimensoesMin: 1, medidasMin: 1, aceitaPivo: true, exigeLinhas: true },
     // O bar_race anima os quadros sozinho: a animação genérica (2.7) não entra.
     animacaoPropria: true,
     render(ctx) {
       const { modelo, config, tema, raiz } = ctx;
-      const matriz = extrairMatriz(modelo, config);
+      const acumular2 = config.acumularAoLongoDoTempo === true;
+      let matriz = extrairMatriz(modelo, acumular2 ? Object.assign({}, config, { limiteDeSeries: 0 }) : config);
+      let acumulado = null;
+      if (acumular2) {
+        try {
+          acumulado = prepararAcumulado(matriz, config, { hoje: /* @__PURE__ */ new Date() });
+          matriz = Object.assign({}, matriz, {
+            categorias: acumulado.categorias,
+            series: acumulado.series,
+            avisos: matriz.avisos.concat(acumulado.avisos)
+          });
+          if (config.modoDebug === true && typeof console !== "undefined" && console.log) {
+            console.log("[bar_race] acumulado", {
+              ordenavel: acumulado.ordenavel,
+              reiniciar: acumulado.reiniciar,
+              jaAcumulados: acumulado.jaAcumulados,
+              parcial: acumulado.parcial,
+              notas: acumulado.notas
+            });
+          }
+        } catch (_) {
+          acumulado = null;
+          matriz = extrairMatriz(modelo, config);
+        }
+      }
       for (const aviso of matriz.avisos) ctx.avisar(aviso);
       if (matriz.categorias.length < 2 || matriz.series.length < 2) {
         ctx.mostrarVazio(
@@ -4903,6 +5243,7 @@
       const valueFormat = matriz.medida && matriz.medida.valueFormat;
       const ehData = !!(matriz.campoDaCategoria && matriz.campoDaCategoria.ehData);
       const rotuloDoPeriodo = (categoria) => ehData ? formatarData(categoria.valorBruto, config.formatoDeData || "auto") : categoria.rotulo;
+      const rotuloDoTempo = (i) => rotuloDoPeriodo(periodos[i]) + (acumulado && acumulado.parcial && i === periodos.length - 1 ? " (parcial)" : "");
       const pista = criarEl("div", { classe: "bc-pista", pai: caixa });
       const nota = ctx.nota;
       nota.style.color = tema.textoSuave;
@@ -4924,7 +5265,14 @@
         g.style.background = tema.grade;
         return g;
       });
+      const tooltip = config.mostrarTooltip === true ? ctx.tooltip() : null;
+      let periodoAtual = -1;
       const desenhar = (instante) => {
+        const indiceDoPeriodo = Math.max(0, Math.min(periodos.length - 1, Math.round(instante)));
+        if (indiceDoPeriodo !== periodoAtual) {
+          if (tooltip && periodoAtual !== -1) tooltip.soltarEEsconder();
+          periodoAtual = indiceDoPeriodo;
+        }
         const alturaDisponivel = Math.max(20, pista.clientHeight || ctx.altura - 60);
         const alturaPedida = Number(config.alturaDaBarra) || 0;
         const alturaDaBarra = alturaPedida > 0 ? alturaPedida : Math.max(8, alturaDisponivel / visiveis - 4);
@@ -4987,7 +5335,7 @@
         hospedeiro: caixa,
         quantidade: periodos.length,
         config,
-        rotuloDoPeriodo: (i) => rotuloDoPeriodo(periodos[i]),
+        rotuloDoPeriodo: (i) => rotuloDoTempo(i),
         aoQuadro: (t) => desenhar(t),
         chaveDoEstado: "corrida"
       });
@@ -4996,10 +5344,46 @@
       tempo.botao.classList.add("bc-botao");
       tempo.barraDeTempo.classList.add("bc-tempo");
       tempo.rotulo.classList.add("bc-periodo");
+      if (tooltip) {
+        const seriePorChave = new Map(series.map((s) => [s.chave, s]));
+        const formatar = formatadorDeValueFormat(valueFormat, {});
+        const nomeDoPeriodo = matriz.campoDaCategoria && matriz.campoDaCategoria.rotuloCurto || "Per\xEDodo";
+        const nomeDaMedida = matriz.medida && matriz.medida.rotuloCurto || "Valor";
+        const texto = (v) => v === null || v === void 0 || !Number.isFinite(v) ? "\u2205" : formatar(v);
+        const conteudoDe = (alvo) => {
+          const el = alvo && alvo.closest ? alvo.closest(".bc-barra") : null;
+          if (!el) return null;
+          let chave = null;
+          for (const [k2, b] of barras) if (b.raiz === el) chave = k2;
+          const s = chave === null ? null : seriePorChave.get(chave);
+          if (!s) return null;
+          const k = periodoAtual < 0 ? 0 : periodoAtual;
+          const linhas = [{ rotulo: nomeDoPeriodo, valor: rotuloDoTempo(k) }];
+          const variaveis = { serie: s.rotulo, periodo: rotuloDoTempo(k) };
+          if (acumulado) {
+            linhas.push({ rotulo: "Acumulado", valor: texto(s.valores[k]), cor: cores.get(s.chave) });
+            variaveis.valor = texto(s.valores[k]);
+            variaveis.acumulado = variaveis.valor;
+            variaveis.no_periodo = texto(s.valoresDoPeriodo ? s.valoresDoPeriodo[k] : null);
+            if (config.valorDoPeriodoNoTooltip !== false) linhas.push({ rotulo: "No per\xEDodo", valor: variaveis.no_periodo });
+          } else {
+            linhas.push({ rotulo: nomeDaMedida, valor: texto(s.valores[k]), cor: cores.get(s.chave) });
+            variaveis.valor = texto(s.valores[k]);
+          }
+          return { titulo: s.rotulo, linhas, variaveis };
+        };
+        ctx.eventos.on(pista, "pointermove", (ev) => {
+          const conteudo = conteudoDe(ev.target);
+          if (conteudo) tooltip.mostrar(conteudo, ev.clientX, ev.clientY);
+          else tooltip.esconder();
+        });
+        ctx.eventos.on(pista, "pointerleave", () => tooltip.esconder());
+      }
       definirTexto(
         nota,
         [
           `${series.length} s\xE9ries \xB7 ${periodos.length} per\xEDodos \xB7 ${visiveis} barras por vez`,
+          ...acumulado ? acumulado.notas : [],
           "a compara\xE7\xE3o s\xF3 vale com o gr\xE1fico PARADO: o caminho entre dois per\xEDodos passa r\xE1pido demais para ser retido",
           config.escalaFixa === true ? "escala fixa: as larguras s\xE3o compar\xE1veis entre per\xEDodos" : "ATEN\xC7\xC3O: a escala acompanha o maior do per\xEDodo \u2014 as larguras N\xC3O s\xE3o compar\xE1veis entre per\xEDodos",
           notaDeMenosMovimento(tempo.menosMovimento)

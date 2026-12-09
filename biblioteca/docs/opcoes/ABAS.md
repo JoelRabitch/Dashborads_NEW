@@ -2638,6 +2638,10 @@ Ids marcados com ★ são novos (não existiam antes).
 | `origemDasSeries` | Dados | Dados | De onde vêm as séries |  |
 | `limiteDeSeries` | Dados | Dados | Máximo de séries | Máximo de séries (as demais viram "Outros") |
 | `agruparRestoEmOutros` | Dados | Dados | Agrupar o resto em Outros | Somar as séries que passaram do limite em "Outros" |
+| `acumularAoLongoDoTempo` ★ | — | Dados | Acumular ao longo do tempo |  |
+| `reiniciarAcumulado` ★ | — | Dados | Reiniciar o acumulado |  |
+| `marcarPeriodoEmCurso` ★ | — | Dados | Marcar período em curso |  |
+| `valorDoPeriodoNoTooltip` ★ | — | Dados | Valor do período no tooltip |  |
 | `barrasVisiveis` | Dados | Dados | Corrida · Quantas barras mostrar |  |
 | `alturaDaBarra` | Visual | Estilo | Altura de cada barra | Altura de cada barra (px, 0 = divide o espaço) |
 | `larguraDoNome` | Visual | Estilo | Largura da coluna de nomes (px) |  |
@@ -2710,6 +2714,15 @@ Ids marcados com ★ são novos (não existiam antes).
 | `linhasDaNota` ★ | — | Texto | Nota · Máximo de linhas (0 = sem) |  |
 | `textoDaNota` ★ | — | Texto | Nota · Texto |  |
 | `meuTextoDaNota` ★ | — | Texto | Nota · Meu texto |  |
+| `mostrarTooltip` ★ | — | Mais | Tooltip · Mostrar tooltip |  |
+| `tooltipPersonalizado` ★ | — | Mais | Tooltip · Personalizado | Tooltip · Usar tooltip personalizado |
+| `modeloDeTooltip` ★ | — | Mais | Tooltip · Modelo | Tooltip · Tooltip (HTML): {{categoria}} {{valor}} {{serie}} {{percentual}} ou {{campo}}; tags b, i, br, span; vazio = padrão |
+| `tooltipComNomeCompleto` ★ | — | Mais | Tooltip · Nome completo | Tooltip · Mostrar nome completo do campo no tooltip |
+| `tooltipComValorBruto` ★ | — | Mais | Tooltip · Valor sem formato | Tooltip · Mostrar também o valor sem formatação |
+| `corDeFundoDoTooltip` ★ | — | Mais | Tooltip · Cor de fundo do tooltip | Tooltip · Cor de fundo do tooltip (vazio = do tema) |
+| `corDaBordaDoTooltip` ★ | — | Mais | Tooltip · Cor da borda do tooltip |  |
+| `corDoTextoDoTooltip` ★ | — | Mais | Tooltip · Cor do texto do tooltip | Tooltip · Cor do texto do tooltip (vazio = do tema) |
+| `tamanhoDoTooltip` ★ | — | Mais | Tooltip · Tamanho da fonte do tooltip | Tooltip · Tamanho da fonte do tooltip (px) |
 | `modoDebug` | Avançado | Mais | Modo debug | Modo debug (escreve no console a estrutura dos dados) |
 | `configuracaoJson` | Avançado | Mais | Configuração em JSON | Configuração em JSON (cole aqui para importar) |
 | `aplicarConfiguracaoJson` | Avançado | Mais | Aplicar o JSON acima | Aplicar o JSON acima por cima das opções |
