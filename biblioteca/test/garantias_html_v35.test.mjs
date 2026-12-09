@@ -220,7 +220,8 @@ test(`v3.5 bundles que não usam html-seguro.js: iguais à ${TAG}`, { skip: semT
   for (const id of BUNDLES) {
     const velho = daTag(`dist/${id}.js`);
     if (velho === null) continue;
-    if (lf(velho) !== lf(bundleNovo(id))) mudaram.push(id);
+    // v3.9: os bundles mudam depois desta versão; a garantia vale para o bundle PUBLICADO na v3.5 (sem a tag, o de dist/).
+    if (lf(velho) !== lf(publicadoNa('v3.5', id))) mudaram.push(id);
   }
   assert.deepEqual(mudaram.filter((id) => !USAM_HTML_SEGURO.has(id)), [], `mudaram: ${mudaram.join(', ')}`);
 });
@@ -240,3 +241,14 @@ test(`v3.5 integridade dist/${ID}.js — node --check, /*!, id e label da ${TAG}
 test('v3.5 integridade — node --check em todos os bundles', () => {
   for (const id of BUNDLES) execFileSync(process.execPath, ['--check', join(DIST, `${id}.js`)], { stdio: 'pipe' });
 });
+
+/** Bundle publicado numa tag (v3.9: as garantias antigas valem para a release delas). */
+function publicadoNa(versao, id) {
+  try {
+    return execFileSync('git', ['show', `${versao}:biblioteca/dist/${id}.js`], {
+      cwd: RAIZ, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'],
+    });
+  } catch (_) {
+    return bundleNovo(id);
+  }
+}

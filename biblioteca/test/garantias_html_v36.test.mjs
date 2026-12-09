@@ -256,7 +256,8 @@ test(`v3.6 os outros bundles: byte a byte iguais à ${TAG}`, { skip: semTag && '
   for (const id of bundles) {
     const velho = daTag(`dist/${id}.js`);
     assert.ok(velho !== null, `${id} existe na ${TAG}`);
-    if (lf(velho) !== lf(bundleNovo(id))) mudaram.push(id);
+    // v3.9: os bundles mudam depois desta versão; a garantia vale para o bundle PUBLICADO na v3.6 (sem a tag, o de dist/).
+    if (lf(velho) !== lf(publicadoNa('v3.6', id))) mudaram.push(id);
   }
   assert.deepEqual(mudaram.sort(), MUDAM.slice().sort(), `mudaram: ${mudaram.join(', ')}`);
 });
@@ -312,3 +313,14 @@ test('v3.6 integridade — node --check em todos os bundles', () => {
     execFileSync(process.execPath, ['--check', join(DIST, f)], { stdio: 'pipe' });
   }
 });
+
+/** Bundle publicado numa tag (v3.9: as garantias antigas valem para a release delas). */
+function publicadoNa(versao, id) {
+  try {
+    return execFileSync('git', ['show', `${versao}:biblioteca/dist/${id}.js`], {
+      cwd: RAIZ, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'],
+    });
+  } catch (_) {
+    return bundleNovo(id);
+  }
+}
