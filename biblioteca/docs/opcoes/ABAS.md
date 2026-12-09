@@ -2646,6 +2646,15 @@ Ids marcados com ★ são novos (não existiam antes).
 | `alturaDaBarra` | Visual | Estilo | Altura de cada barra | Altura de cada barra (px, 0 = divide o espaço) |
 | `larguraDoNome` | Visual | Estilo | Largura da coluna de nomes (px) |  |
 | `mostrarGrade` | Visual | Estilo | Linhas de grade verticais |  |
+| `imagemDaSerie` ★ | — | Estilo | Imagem ao lado do nome |  |
+| `campoDaImagem` ★ | — | Estilo | Campo com a URL da imagem |  |
+| `modeloDaImagem` ★ | — | Estilo | Modelo da URL ({iso}, {valor}) |  |
+| `usarTabelaDePaises` ★ | — | Estilo | Tabela de países ({iso}) |  |
+| `mapaDeCodigos` ★ | — | Estilo | Códigos: Nome=cod; Nome=cod |  |
+| `alturaDaImagem` ★ | — | Estilo | Altura da imagem (px, 0 = linha) |  |
+| `formaDaImagem` ★ | — | Estilo | Forma da imagem |  |
+| `posicaoDaImagem` ★ | — | Estilo | Posição da imagem |  |
+| `folgaDaImagem` ★ | — | Estilo | Folga da imagem (px) |  |
 | `paleta` | Visual | Estilo | Cor · Paleta de cores |  |
 | `inverterPaleta` | Visual | Estilo | Cor · Inverter ordem das cores |  |
 | `opacidade` | Visual | Estilo | Cor · Opacidade do preenchimento |  |
@@ -2726,6 +2735,7 @@ Ids marcados com ★ são novos (não existiam antes).
 | `modoDebug` | Avançado | Mais | Modo debug | Modo debug (escreve no console a estrutura dos dados) |
 | `configuracaoJson` | Avançado | Mais | Configuração em JSON | Configuração em JSON (cole aqui para importar) |
 | `aplicarConfiguracaoJson` | Avançado | Mais | Aplicar o JSON acima | Aplicar o JSON acima por cima das opções |
+| `imagensExternas` ★ | — | Mais | Imagens externas |  |
 | `duracaoPorPeriodo` | Interação | Mais | Corrida · Duração de cada período (ms) |  |
 | `comecarTocando` | Interação | Mais | Corrida · Começar tocando |  |
 | `repetir` | Interação | Mais | Corrida · Repetir ao terminar | Corrida · Repetir do início ao terminar |

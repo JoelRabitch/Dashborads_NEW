@@ -204,3 +204,19 @@ pela URL da v3.8.
 - [ ] "Coluna X · Se não couber" = Quebrar linha: todas as linhas ficam mais altas (× "Linhas máx. ao quebrar") e o texto passa a ter até N linhas; role a tabela inteira e confira que nada se sobrepõe. Teste também "Só o início do texto".
 - [ ] "Layout" = Super compacto com 3, 8 e 20 colunas: tudo cabe sem rolagem horizontal. Redimensione o tile (modo de edição) e confira que as colunas se refazem. Com "Altura da linha" ≠ 0, vale a sua altura.
 - [ ] Ligue "Modo debug" e procure `[tabela_completa] debug — larguras` no console (F12): uma linha por coluna com a largura configurada, a efetiva e a origem. Se algo não bater no Looker real, mande essa saída.
+
+## v3.9 (Fase 1) — bar_race: acumulado, bandeiras e tooltip
+
+Troque só o Main do `bar_race` pela URL da tag da Fase 1 (ver
+`dist/URLS.md`). Use a medida MENSAL (não o `running_total`).
+
+- [ ] Sem mexer em nada: a corrida de um dashboard existente está igual à de antes (sem tooltip, sem imagem).
+- [ ] Ligue "Acumular ao longo do tempo" (Dados), com pivô por série e também sem pivô (mês + série como dimensões): no último período as séries NÃO ficam empatadas; a nota diz "valores acumulados ao longo do tempo, por série".
+- [ ] Ordene a consulta por outra coluna (ou inverta a ordem do mês): o resultado não muda.
+- [ ] "Reiniciar o acumulado" = A cada ano: em janeiro as barras recomeçam; a nota diz "(reinicia a cada ano)".
+- [ ] No mês corrente, o rótulo do período termina com "(parcial)" (só no último). Desligue "Marcar período em curso": some.
+- [ ] Mande de propósito uma medida já acumulada: a nota sugere "os valores já parecem acumulados: desligue esta opção".
+- [ ] Ligue "Tooltip · Mostrar tooltip" (Mais): ao passar o mouse aparecem série, período, "Acumulado" e "No período"; ao trocar de período (play ou arrastando) o tooltip some.
+- [ ] Bandeiras: "Imagem ao lado do nome" = URL por modelo, "Modelo da URL" com `{iso}` de um serviço de bandeiras liberado pelo administrador, e "Imagens externas" (Mais) ligada. As bandeiras aparecem antes do nome, acompanham a barra e não piscam na animação. Teste "Na ponta da barra" e "Dentro da barra".
+- [ ] A política de segurança (CSP) do Looker precisa permitir o domínio das imagens; se não aparecer nada, abra o console (F12) e procure bloqueio de `img-src`.
+- [ ] Ligue "Modo debug" e copie a saída `[bar_race] estrutura do pivô e da série`: ela mostra se o pivô traz `metadata.<campo>.html` (necessário para o modo "HTML do campo da série" com pivô).

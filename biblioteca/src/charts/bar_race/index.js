@@ -62,6 +62,15 @@ import { extrairMatriz, tratarNulos, opcaoDeOrigemDasSeries } from '../../core/s
 import { formatarData, formatadorDeValueFormat } from '../../core/format.js';
 import { prepararAcumulado } from '../../core/acumular-series.js';
 import {
+  opcoesDeImagem,
+  lerOpcoesDeImagem,
+  resolverImagem,
+  criarCacheDeImagens,
+  dimensoesDaImagem,
+  acharCelula,
+  descreverEstrutura,
+} from '../../core/imagem-do-item.js';
+import {
   CSS_ANIMACAO,
   opcoesDeAnimacao,
   criarControleDeTempo,
@@ -210,7 +219,8 @@ export default defineViz({
         },
       },
       OPCOES_DO_ACUMULO,
-      opcoesDoTooltip()
+      opcoesDoTooltip(),
+      opcoesDeImagem()
     ),
     // v3.9: tooltip novo neste gráfico, desligado (config antiga = igual).
     { limiteDeSeries: 60, mostrarTooltip: false }
@@ -313,6 +323,10 @@ export default defineViz({
     const inicioDaBarra = (mostrarRank ? larguraDoRank + 6 : 0) + larguraDoNome + 6;
     const barras = new Map();
 
+    // v3.9 (1B): imagem ao lado do nome. Desligada: nada muda no layout.
+    const imagem = prepararImagens({ ctx, modelo, matriz, config });
+    if (config.modoDebug === true) escreverEstruturaNoDebug(modelo, matriz);
+
     // Linhas de grade: criadas uma vez por desenho completo; cada quadro só
     // as reposiciona (a largura útil pode mudar com a pista).
     const fracoesDaGrade = [0.25, 0.5, 0.75, 1];
@@ -348,9 +362,17 @@ export default defineViz({
         : Math.max(...quadro.map((item) => item.valor), 0) || 1;
 
       const larguraDaPista = Math.max(60, pista.clientWidth || ctx.largura);
-      const larguraUtil = Math.max(20, larguraDaPista - inicioDaBarra - 64);
+      // v3.9 (1B): espaço da imagem SÓ com ela ligada (antes do nome: a
+      // barra começa depois; na ponta: a barra encolhe para caber).
+      const medidaDaImagem = imagem ? dimensoesDaImagem(imagem.opcoes, alturaDaBarra) : null;
+      const espacoDaImagem = medidaDaImagem ? medidaDaImagem.largura + imagem.opcoes.folga + 6 : 0;
+      const inicio = imagem && imagem.opcoes.posicao === 'antes' ? inicioDaBarra + espacoDaImagem : inicioDaBarra;
+      const larguraUtil = Math.max(
+        20,
+        larguraDaPista - inicio - 64 - (imagem && imagem.opcoes.posicao === 'ponta' ? espacoDaImagem : 0)
+      );
       guias.forEach((g, k) => {
-        g.style.left = `${inicioDaBarra + fracoesDaGrade[k] * larguraUtil}px`;
+        g.style.left = `${inicio + fracoesDaGrade[k] * larguraUtil}px`;
       });
       // Total do quadro: base do "percentual" no conteúdo do rótulo.
       const totalDoQuadro = quadro.reduce((a, item) => a + item.valor, 0);
@@ -372,6 +394,7 @@ export default defineViz({
           });
           pista.appendChild(barra.raiz);
           barras.set(item.chave, barra);
+          if (imagem) colocarImagem(barra, imagem, item, medidaDaImagem);
         }
 
         barra.raiz.style.top = `${item.posicao * passo}px`;
@@ -380,6 +403,11 @@ export default defineViz({
         barra.raiz.style.width = `${larguraDaPista}px`;
         const larguraDaBarra = Math.max(1, (item.valor / maior) * larguraUtil);
         barra.retangulo.style.width = `${larguraDaBarra}px`;
+        if (barra.imagem && imagem.opcoes.posicao === 'dentro') {
+          // Dentro da barra: só aparece se couber inteira.
+          const cabe = larguraDaBarra >= medidaDaImagem.largura + 2 * imagem.opcoes.folga;
+          barra.imagem.style.visibility = cabe ? '' : 'hidden';
+        }
         definirTexto(barra.nome, truncar(item.rotulo, Math.max(5, Math.floor(larguraDoNome / 7))));
         barra.nome.title = item.rotulo;
         if (barra.rank) definirTexto(barra.rank, String(rank));
@@ -388,7 +416,7 @@ export default defineViz({
             barra.valor,
             textoDoRotulo(rot, { valor: item.valor, nome: item.rotulo, total: totalDoQuadro, valueFormat })
           );
-          posicionarValor(barra, rot, larguraDaBarra);
+          posicionarValor(barra, rot, larguraDaBarra, barra.imagem && imagem.opcoes.posicao === 'ponta' ? espacoDaImagem : 0);
         }
       }
 
@@ -536,11 +564,12 @@ function montarBarra({
  * barra (o fluxo normal do flex); "dentro" volta para dentro da ponta;
  * "centro" vai para o meio da barra. A rotação do painel vem por último.
  */
-function posicionarValor(barra, rot, larguraDaBarra) {
+function posicionarValor(barra, rot, larguraDaBarra, extra = 0) {
   const posicao = barra.valor.dataset.posicao;
   let base = '';
-  if (posicao === 'dentro') base = 'translateX(calc(-100% - 10px))';
-  else if (posicao === 'centro') base = `translateX(calc(-50% - ${larguraDaBarra / 2 + 6}px))`;
+  // `extra` (v3.9): a imagem "na ponta" fica entre a barra e o valor.
+  if (posicao === 'dentro') base = extra > 0 ? `translateX(calc(-100% - ${10 + extra}px))` : 'translateX(calc(-100% - 10px))';
+  else if (posicao === 'centro') base = `translateX(calc(-50% - ${larguraDaBarra / 2 + 6 + extra}px))`;
   const giro = rot.rotacao ? `rotate(${rot.rotacao}deg)` : '';
   barra.valor.style.transform = `${base} ${giro}`.trim();
 }
@@ -620,4 +649,174 @@ export function interpolarQuadro({ quadros, tempo }) {
 
   saida.sort((x, y) => x.posicao - y.posicao);
   return saida;
+}
+
+/* ------------------------------------------------------------------ */
+/* v3.9 (1B): imagem (bandeira) ao lado do nome da série               */
+/* ------------------------------------------------------------------ */
+
+/** Valor de uma célula do Looker ou de um valor cru de `pivots[].data`. */
+function valorDe(x) {
+  if (x && typeof x === 'object' && !Array.isArray(x)) return x.value;
+  return x;
+}
+
+/**
+ * O que cada série traz para a imagem: o valor bruto (para `{valor}` e a
+ * tabela de países), o `html` do LookML e o valor do "Campo com a URL".
+ *  - pivô: `pivots[].data[campo]` e `pivots[].metadata[campo]` (o `html`,
+ *    se o Looker mandar ali; ver o modo debug);
+ *  - 2ª dimensão: a célula da série na 1ª linha em que ela aparece (e o
+ *    campo da URL nessa mesma linha);
+ *  - uma série por medida: só o nome.
+ */
+export function dadosDasSeries(modelo, matriz, campoDaImagem = '') {
+  const mapa = new Map();
+  if (!modelo || !matriz) return mapa;
+  if (matriz.origem === 'pivo') {
+    const campoDoPivo = modelo.camposDePivo && modelo.camposDePivo[0];
+    const nome = campoDoPivo && campoDoPivo.nome;
+    for (const p of modelo.pivotsDeDados || []) {
+      const bruto = p.bruto || {};
+      const meta = nome && bruto.metadata ? bruto.metadata[nome] : undefined;
+      const doCampo = campoDaImagem
+        ? (acharCelula(bruto.data, campoDaImagem) ?? acharCelula(bruto.metadata, campoDaImagem))
+        : undefined;
+      mapa.set(p.chave, {
+        valor: nome && bruto.data ? bruto.data[nome] : undefined,
+        html: meta && typeof meta.html === 'string' ? meta.html : '',
+        valorDoCampo: valorDe(doCampo),
+      });
+    }
+  } else if (matriz.origem === 'dimensao' && matriz.campoDaCategoria) {
+    const campoDaSerie = modelo.dimensoes.find((d) => d.nome !== matriz.campoDaCategoria.nome);
+    if (!campoDaSerie) return mapa;
+    for (const linha of modelo.linhas) {
+      const c = linha && linha[campoDaSerie.nome];
+      const bruto = c ? c.value : null;
+      const chave = bruto === null || bruto === undefined ? '∅' : String(bruto);
+      if (mapa.has(chave)) continue;
+      mapa.set(chave, {
+        valor: bruto,
+        html: c && typeof c.html === 'string' ? c.html : '',
+        valorDoCampo: campoDaImagem ? valorDe(acharCelula(linha, campoDaImagem)) : undefined,
+      });
+    }
+  }
+  return mapa;
+}
+
+/** Modo debug: estrutura do 1º pivô e da 1ª célula da série (chaves e tipos). */
+function escreverEstruturaNoDebug(modelo, matriz) {
+  try {
+    if (typeof console === 'undefined' || !console.log) return;
+    const primeiroPivo = (modelo.pivotsDeDados || [])[0];
+    let celulaDaSerie = null;
+    if (matriz.origem === 'dimensao' && matriz.campoDaCategoria) {
+      const campo = modelo.dimensoes.find((d) => d.nome !== matriz.campoDaCategoria.nome);
+      const linha = modelo.linhas[0];
+      celulaDaSerie = campo && linha ? linha[campo.nome] : null;
+    } else if (matriz.origem === 'pivo' && primeiroPivo && modelo.camposDePivo[0]) {
+      const meta = primeiroPivo.bruto && primeiroPivo.bruto.metadata;
+      celulaDaSerie = meta ? meta[modelo.camposDePivo[0].nome] : null;
+    }
+    const primeira = matriz.series[0];
+    console.log('[bar_race] estrutura do pivô e da série', {
+      origem: matriz.origem,
+      pivo: primeiroPivo ? descreverEstrutura(primeiroPivo.bruto) : null,
+      celulaDaSerie: celulaDaSerie ? descreverEstrutura(celulaDaSerie) : null,
+      primeiraSerie: primeira ? { chave: primeira.chave, rotulo: primeira.rotulo } : null,
+    });
+  } catch (_) {
+    /* o debug nunca derruba o gráfico */
+  }
+}
+
+/**
+ * Resolve a imagem de cada série uma vez por desenho. null = sem imagem
+ * (opção desligada, nenhuma série com imagem ou falha): layout de antes.
+ */
+function prepararImagens({ ctx, modelo, matriz, config }) {
+  try {
+    const opcoes = lerOpcoesDeImagem(config);
+    if (opcoes.modo === 'nenhuma') return null;
+    const dados = dadosDasSeries(modelo, matriz, opcoes.campo);
+    const porChave = new Map();
+    const semImagem = [];
+    for (const s of matriz.series) {
+      if (s.ehOutros) continue;
+      const d = dados.get(s.chave) || {};
+      const img = resolverImagem({ nome: s.rotulo, valor: d.valor, html: d.html, valorDoCampo: d.valorDoCampo }, opcoes);
+      if (img) porChave.set(s.chave, img);
+      else semImagem.push(s.rotulo);
+    }
+    if (config.modoDebug === true && typeof console !== 'undefined' && console.log) {
+      console.log('[bar_race] imagens', {
+        modo: opcoes.modo,
+        comImagem: porChave.size,
+        semImagem: semImagem.slice(0, 20),
+        motivo: opcoes.modo === 'html' && semImagem.length ? 'sem celula.html ou o sanitizador não deixou imagem/texto' : undefined,
+      });
+    }
+    if (!porChave.size) return null;
+    // Cache por série que sobrevive aos redesenhos: a barra que sai e
+    // volta ao top N (ou um redimensionamento) não recarrega a imagem.
+    if (!ctx.estado.cacheDeImagens) ctx.estado.cacheDeImagens = criarCacheDeImagens();
+    return { opcoes, porChave, cache: ctx.estado.cacheDeImagens };
+  } catch (_) {
+    return null;
+  }
+}
+
+/** Espaço vazio do mesmo tamanho (série sem imagem): os nomes alinham. */
+function espacador(medida) {
+  const el = document.createElement('span');
+  el.className = 'bl-imagem-item';
+  el.style.display = 'inline-block';
+  el.style.flex = '0 0 auto';
+  el.style.width = `${medida.largura}px`;
+  el.style.height = `${medida.altura}px`;
+  return el;
+}
+
+/** Põe a imagem na barra, na posição escolhida. Falhou: a barra fica como está. */
+function colocarImagem(barra, imagem, item, medida) {
+  try {
+    const { opcoes } = imagem;
+    const dados = imagem.porChave.get(item.chave);
+    const el = dados
+      ? imagem.cache.elemento(item.chave, dados, {
+        alt: item.rotulo,
+        largura: medida.largura,
+        altura: medida.altura,
+        forma: opcoes.forma,
+        imagensExternas: opcoes.imagensExternas,
+      })
+      : null;
+    if (opcoes.posicao === 'dentro') {
+      if (!el) return;
+      barra.retangulo.style.position = 'relative';
+      el.style.position = 'absolute';
+      el.style.left = `${opcoes.folga}px`;
+      el.style.top = '50%';
+      el.style.transform = 'translateY(-50%)';
+      el.style.margin = '';
+      barra.retangulo.appendChild(el);
+      barra.imagem = el;
+      return;
+    }
+    const caixa = el || espacador(medida);
+    caixa.style.position = '';
+    caixa.style.transform = '';
+    if (opcoes.posicao === 'ponta') {
+      caixa.style.marginLeft = `${opcoes.folga}px`;
+      barra.raiz.insertBefore(caixa, barra.valor);
+    } else {
+      caixa.style.marginRight = `${opcoes.folga}px`;
+      barra.raiz.insertBefore(caixa, barra.nome);
+    }
+    barra.imagem = caixa;
+  } catch (_) {
+    /* sem imagem: o nome e a barra continuam */
+  }
 }
