@@ -4299,3 +4299,19 @@ docs/TESTE_NO_LOOKER.md, seção v3.8).
   administrador), tooltip rico com `html:`, tags/atributos aceitos (da
   lista do html-seguro.js), limites por gráfico e o que NÃO dá (HTML em
   SVG, Liquid no modelo). Exemplos genéricos (img.example.com, Série A).
+
+### Fase 2 — verificação e publicação
+- `npm run opcoes` ok; `npm run build` duas vezes (a 2ª não mudou nada);
+  `npm run seguranca`: nenhuma violação.
+- `npm test`: 1437 testes, 1435 passam, 1 pulado, 1 falha de TEMPO:
+  "org_chart — volume grande (5.000 linhas)" (22 s com a suíte inteira
+  rodando). Sozinho passa em 5 s; o bundle do org_chart é byte a byte
+  igual ao da v3.9 (garantias_v39_fase2). Registrado como instabilidade
+  de carga da máquina, sem mudança de código.
+- Só 4 bundles mudaram em relação à v3.9: bar_race, barras_ranking_denso,
+  kpi_vivo, cartao_multivalor. node --check e `/*!` ok.
+- Tamanhos (bytes, LF), v3.9 → v3.10: bar_race 256519 → 263134;
+  barras_ranking_denso 207747 → 241182; kpi_vivo 263164 → 290160;
+  cartao_multivalor 246177 → 261776.
+- Tag v3.10 (anotada) em 0f51e14; URLs (23 gráficos, `@v3.10` e hash)
+  em commit separado.

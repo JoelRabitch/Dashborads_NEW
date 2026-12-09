@@ -220,3 +220,19 @@ Troque só o Main do `bar_race` pela URL da tag da Fase 1 (ver
 - [ ] Bandeiras: "Imagem ao lado do nome" = URL por modelo, "Modelo da URL" com `{iso}` de um serviço de bandeiras liberado pelo administrador, e "Imagens externas" (Mais) ligada. As bandeiras aparecem antes do nome, acompanham a barra e não piscam na animação. Teste "Na ponta da barra" e "Dentro da barra".
 - [ ] A política de segurança (CSP) do Looker precisa permitir o domínio das imagens; se não aparecer nada, abra o console (F12) e procure bloqueio de `img-src`.
 - [ ] Ligue "Modo debug" e copie a saída `[bar_race] estrutura do pivô e da série`: ela mostra se o pivô traz `metadata.<campo>.html` (necessário para o modo "HTML do campo da série" com pivô).
+
+## v3.9 (Fase 2) — imagens e tooltip rico
+
+Guia: `docs/GUIA_HTML_E_IMAGENS.md`. Troque o Main de `bar_race`,
+`barras_ranking_denso`, `kpi_vivo` e `cartao_multivalor` pela URL da tag
+da Fase 2 (ver `dist/URLS.md`). Os outros 19 não mudaram.
+
+- [ ] Sem mexer em nada: os quatro gráficos de um dashboard existente estão iguais aos de antes.
+- [ ] barras_ranking_denso com muitas linhas: "Imagem ao lado do nome" = Campo com URL (ou URL por modelo) e "Imagens externas" ligada. As imagens aparecem antes do nome; role a lista: só as linhas visíveis carregam (aba Rede do F12). Teste "Dentro da barra" e "Na ponta".
+- [ ] Ranking e bar_race: "Imagem ao lado do nome" = HTML do LookML num campo com `html: <img src="…">`. Se nada aparecer com pivô, use "Campo" ou "Modelo" (o Looker nem sempre manda o `html` do pivô).
+- [ ] Tooltip rico: "Tooltip · Mostrar tooltip" ligado, "Tooltip com HTML completo" ligado e "Tooltip · Modelo" = `<div style="font-weight:600">{{ view.campo }}</div><small>{{ view.medida._rendered_value }}</small>` (troque pelos seus campos). Passe o mouse no bar_race, no ranking e no cartão.
+- [ ] "Tooltip · Campo do tooltip (HTML)" = um campo com `html:`: o tooltip mostra esse HTML (com cores e negrito).
+- [ ] Ponha num dado `<b>teste</b>`: no tooltip rico ele aparece como TEXTO (com os sinais < >), nunca em negrito.
+- [ ] kpi_vivo: "HTML do LookML (KPI)" ligado com uma medida que tenha `html:` e UMA linha no período atual: o número vira o HTML. Variação e sparkline continuam. Imagem antes do título: "Imagem ao lado do nome" = Campo (1ª linha) ou Modelo (`{valor}` = título).
+- [ ] cartao_multivalor: "Campo X · Imagem ao lado do valor" = URL do próprio valor num campo que traz a URL: a imagem fica no lugar do texto. URL por modelo: a imagem fica ao lado do valor. "Tooltip com HTML" (v3.6) continua igual com o tooltip rico desligado.
+- [ ] Imagem que não aparece: confira "Imagens externas" e se o administrador liberou o domínio na política de conteúdo do Looker (console F12: bloqueio de `img-src`).
