@@ -4411,3 +4411,12 @@ docs/TESTE_NO_LOOKER.md, seção v3.8).
 - test/links_relativos_v39: todo link relativo dos .md versionados existe.
 - docs/PARA_REVISAO.md: candidatos a obsoletos, nada apagado.
 - Resumo atual no topo do LOG e do TAREFAS (histórico mantido).
+
+### 4.3 Verificação final (sem tag, sem `npm run urls`)
+- Build duas vezes: dist/ sem nenhuma mudança; `git diff 1d6f539 -- dist`
+  (commit das URLs da v3.11) vazio. Contra a própria tag v3.11 só aparecem
+  dist/URLS.md e URLS.csv, que são sempre commitados DEPOIS da tag.
+- `npm run seguranca` (com a regra de e-mail): nenhuma violação.
+- `npm test`: 1454 testes, 1452 passam, 1 pulado, 1 falha de tempo — o
+  mesmo "org_chart — volume grande" (21,6 s com a suíte inteira; sozinho,
+  5,7 s). Bundle do org_chart inalterado desde a v3.8.
