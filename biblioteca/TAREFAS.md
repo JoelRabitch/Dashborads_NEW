@@ -221,5 +221,5 @@ Base: v3.8. Quatro fases; as três primeiras com tag própria (próximas livres)
   - [x] 1C Tooltip padrão no bar_race
   - [x] 1D Testes, garantias, build, tag, URLs
 - [x] Fase 2 — imagem-do-item.js, barras_ranking_denso, tooltip rico, kpi_vivo, cartao_multivalor, GUIA_HTML_E_IMAGENS.md (tag v3.10)
-- [ ] Fase 3 — estética do diagrama_venn (estilos, controles, pré-visualização)
+- [x] Fase 3 — estética do diagrama_venn (estilos, controles, pré-visualização) (tag v3.11)
 - [ ] Fase 4 — higiene do repositório (e-mail) e documentação (sem tag, sem dist)

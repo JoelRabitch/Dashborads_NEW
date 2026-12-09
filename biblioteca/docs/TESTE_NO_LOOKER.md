@@ -236,3 +236,19 @@ da Fase 2 (ver `dist/URLS.md`). Os outros 19 não mudaram.
 - [ ] kpi_vivo: "HTML do LookML (KPI)" ligado com uma medida que tenha `html:` e UMA linha no período atual: o número vira o HTML. Variação e sparkline continuam. Imagem antes do título: "Imagem ao lado do nome" = Campo (1ª linha) ou Modelo (`{valor}` = título).
 - [ ] cartao_multivalor: "Campo X · Imagem ao lado do valor" = URL do próprio valor num campo que traz a URL: a imagem fica no lugar do texto. URL por modelo: a imagem fica ao lado do valor. "Tooltip com HTML" (v3.6) continua igual com o tooltip rico desligado.
 - [ ] Imagem que não aparece: confira "Imagens externas" e se o administrador liberou o domínio na política de conteúdo do Looker (console F12: bloqueio de `img-src`).
+
+## v3.9 (Fase 3) — estilos do Diagrama de Venn
+
+Guia: `docs/GUIA_VENN_ESTILOS.md`. Troque só o Main do `diagrama_venn`
+pela URL da tag da Fase 3 (ver `dist/URLS.md`). Antes, se quiser, abra
+`test/venn_visual.html` no navegador para ver os 7 estilos lado a lado.
+
+- [ ] Sem mexer em nada: o Venn de um dashboard existente está igual ao de antes (Moderno e Clássico).
+- [ ] "Estilo visual do Venn" (Estilo): passe por Suave, Vívido, Contorno, Vidro, Escuro e Editorial. Em cada um, nenhum número ou nome fica sobre outro, e todos são fáceis de ler.
+- [ ] Com o tema do dashboard escuro, repita Suave e Editorial: os textos continuam legíveis.
+- [ ] Passe o mouse e clique numa região em cada estilo: a região se destaca, o clique fixa, Esc solta.
+- [ ] Mude "Cor · Opacidade do preenchimento" para 0,7 e escolha Suave: vale o 0,7 (o estilo não passa por cima do que você mudou). Escolha uma cor própria para um conjunto: ela continua.
+- [ ] "Sombra do Venn" = Nenhuma com o estilo Suave: some só a sombra.
+- [ ] Recarregue o dashboard: as formas crescem/surgem uma vez. Com "Animação · Ativar animações" desligado, ou com "reduzir movimento" no sistema, não há efeito.
+- [ ] "Áreas pelo total (aprox.)": o conjunto com o maior total fica maior.
+- [ ] Baixe o dashboard em PDF: o Venn aparece (com ou sem a sombra, conforme o exportador).

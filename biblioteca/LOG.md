@@ -4345,3 +4345,13 @@ docs/TESTE_NO_LOOKER.md, seção v3.8).
   estilos, 2/3/5 conjuntos, claro/escuro, controles; conferida em jsdom),
   docs/GUIA_VENN_ESTILOS.md. Galeria em SVG estático: não feita
   (opcional; a página já mostra os 7 lado a lado).
+
+### Fase 3 — verificação e publicação
+- `npm run opcoes` ok; build duas vezes (a 2ª não mudou nada);
+  `npm run seguranca`: nenhuma violação.
+- `npm test`: 1449 testes, 1448 passam, 0 falhas, 1 pulado.
+- Só o diagrama_venn mudou em relação à v3.10 (garantias_v39_fase3);
+  node --check e `/*!` ok.
+- Tamanho (bytes, LF): diagrama_venn 267764 → 288757.
+- Tag v3.11 (anotada) em 68abc08; URLs (23 gráficos, `@v3.11` e hash)
+  no commit 1d6f539.
