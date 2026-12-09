@@ -3,6 +3,26 @@
 Registro cronológico de decisões, andamento e pendências. Lido em toda
 retomada de sessão (ver seção 11 do `PROMPT_AGENTE.md`).
 
+## Resumo atual (2026-12-09)
+
+- Versão publicada: **v3.11** (23 gráficos; URLs em `dist/URLS.md`;
+  índice em `docs/INDEX.md`; histórico por tag em `docs/CHANGELOG.md`).
+- v3.9 em três tags: v3.9 (bar_race: acumulado, imagem, tooltip), v3.10
+  (imagens e tooltip rico em bar_race, ranking, kpi_vivo, cartão), v3.11
+  (estilos visuais do diagrama_venn). Tudo novo vem desligado.
+- Fase 4 (sem tag, sem mudança em dist/): auditoria de e-mail sem
+  reescrever o histórico (`docs/SEGURANCA_REPOSITORIO.md`), regra de
+  e-mail no `npm run seguranca`, documentação atualizada, verificador de
+  links relativos (test/links_relativos_v39), `docs/PARA_REVISAO.md`.
+- Pendências para o dono: passos manuais no GitHub (Keep my email
+  private, Block command line pushes, 2FA) e as decisões de
+  `docs/PARA_REVISAO.md`; conferências no Looker real em
+  `docs/TESTE_NO_LOOKER.md` (seções v3.9).
+- Instabilidade conhecida: "org_chart — volume grande (5.000 linhas)" pode
+  passar do tempo com a suíte inteira e a máquina carregada (passa sozinho).
+
+O histórico completo continua abaixo, em ordem cronológica.
+
 ---
 
 ## Sessão 1 — 2026-10-21
@@ -4376,3 +4396,18 @@ docs/TESTE_NO_LOOKER.md, seção v3.8).
   test/checagem_emails_v39.test.mjs.
 - docs/SEGURANCA_REPOSITORIO.md: por que o histórico não foi reescrito,
   passos manuais no GitHub, opções avançadas NÃO executadas.
+
+### 4.2 Documentação
+- README.md: tabela dos 23 gráficos (id, label, formato dos dados, URL da
+  tag como `<base>@v3.11/…`, sem o nome da conta — regra 5.15b), guias
+  novos na tabela de documentação, princípio de segurança com a exceção
+  controlada das imagens e a regra de e-mail.
+- docs/INDEX.md (novo): os 23 gráficos e todos os documentos.
+- docs/CHANGELOG.md: uma entrada por tag, v3.1 a v3.11, com as datas de
+  `git log -1 --format=%ad --date=short <tag>`.
+- ARQUITETURA (módulos da v3.9), GUIA_HTML_LOOKML (imagem por campo e
+  tooltip rico no cartão; "Imagens externas"), COMPAT (suposições da
+  v3.9). GUIA_FORMULAS sem mudança (nada mudou nas fórmulas).
+- test/links_relativos_v39: todo link relativo dos .md versionados existe.
+- docs/PARA_REVISAO.md: candidatos a obsoletos, nada apagado.
+- Resumo atual no topo do LOG e do TAREFAS (histórico mantido).

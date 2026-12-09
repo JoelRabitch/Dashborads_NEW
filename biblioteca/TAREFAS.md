@@ -2,6 +2,12 @@
 
 Legenda: `[ ]` pendente · `[~]` em andamento · `[x]` pronta · `[!]` bloqueada
 
+**Resumo atual (2026-12-09):** versão publicada **v3.11**, 23 gráficos.
+Fases 1–3 da v3.9 prontas (tags v3.9, v3.10, v3.11); Fase 4 (higiene do
+repositório e documentação) pronta, sem tag. Pendências do dono: passos
+manuais no GitHub (`docs/SEGURANCA_REPOSITORIO.md`) e decisões em
+`docs/PARA_REVISAO.md`. A lista histórica continua abaixo.
+
 Uma visualização só vira `[x]` quando cumpre a seção 9 do `PROMPT_AGENTE.md`
 (renderiza no harness e no smoke test com todas as fixtures, passa no grep de
 segurança, tem cabeçalho + linha no MANIFEST, e está commitada e enviada).
@@ -222,4 +228,4 @@ Base: v3.8. Quatro fases; as três primeiras com tag própria (próximas livres)
   - [x] 1D Testes, garantias, build, tag, URLs
 - [x] Fase 2 — imagem-do-item.js, barras_ranking_denso, tooltip rico, kpi_vivo, cartao_multivalor, GUIA_HTML_E_IMAGENS.md (tag v3.10)
 - [x] Fase 3 — estética do diagrama_venn (estilos, controles, pré-visualização) (tag v3.11)
-- [ ] Fase 4 — higiene do repositório (e-mail) e documentação (sem tag, sem dist)
+- [x] Fase 4 — higiene do repositório (e-mail) e documentação (sem tag, sem dist)

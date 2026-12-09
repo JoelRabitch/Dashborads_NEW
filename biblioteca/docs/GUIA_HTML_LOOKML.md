@@ -21,11 +21,17 @@ de diagnóstico (seção 6). O cartão está na seção 1; a tabela, na seção 
 | **Campo X · Usar HTML do LookML** (Estilo) | usa o `html:` só no campo X | desligada |
 | **Cartão · Alinhar HTML** (Estilo) | Esquerda / Centro / Direita, só para valores em HTML (v3.6) | Esquerda |
 | **Tooltip com HTML** (Mais) | o tooltip do campo em HTML mostra o HTML sanitizado (v3.6) | desligada |
-| **Imagens externas** (Mais) | libera imagens de fundo `url(https://…)` e `data:image` | desligada |
+| **Imagens externas** (Mais) | libera imagens de fundo `url(https://…)` e `data:image`; desde a v3.9, também as imagens `https` de "Campo X · Imagem ao lado do valor" | desligada |
 | **Diagnóstico do HTML** (Mais) | mostra no cartão o que aconteceu com o HTML de cada campo | desligada |
 
 Com "HTML do LookML" desligado, o cartão fica exatamente igual à v3.5 (que
 já era igual à v3.4).
+
+**v3.9:** o cartão ganhou imagem por campo ("Campo X · Imagem ao lado do
+valor") e o tooltip rico ("Tooltip com HTML completo" e "Tooltip · Campo
+do tooltip (HTML)"). O que está nesta página não mudou; quando o tooltip
+rico é aplicado, o "Tooltip com HTML" (v3.6) não age (sem duplicar). Ver
+[`GUIA_HTML_E_IMAGENS.md`](GUIA_HTML_E_IMAGENS.md).
 
 **Como o valor em HTML aparece no cartão (v3.6):**
 

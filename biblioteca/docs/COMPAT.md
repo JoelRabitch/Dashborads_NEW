@@ -281,3 +281,18 @@ já parecerem acumulados (nunca diminuem), a nota sugere desligar a opção.
 Suposições (CONFERIR NO LOOKER REAL): a dimensão de tempo chega com o
 valor bruto em formato ISO (`2026-11`, `2026-11-03`); "Marcar período em
 curso" usa a data do NAVEGADOR de quem vê o dashboard.
+
+## v3.9 — suposições novas (CONFERIR NO LOOKER REAL)
+
+- **`html` do campo do pivô**: o Looker nem sempre manda
+  `pivots[i].metadata.<campo>.html`. Sem ele, o modo "HTML do LookML" da
+  imagem não acha nada com pivô; os modos "Campo" e "Modelo" não dependem
+  disso. O "Modo debug" do bar_race mostra a estrutura recebida.
+- **Política de conteúdo (CSP) do Looker** para imagens `https` de outro
+  domínio: se a instância bloquear `img-src`, a imagem não aparece (o
+  gráfico segue sem ela; a URL vai para a lista de falhas da página).
+- **Filtros SVG e `mix-blend-mode`** (estilos do Venn) no exportador de
+  PDF/entregas: se ignorados, o diagrama sai sem sombra/brilho e sem a
+  mistura das cores; formas, números e nomes não dependem deles.
+- **`celula.html` da linha** no tooltip rico ("Campo do tooltip (HTML)"):
+  vem do `html:` do LookML, como no cartão (v3.5).
