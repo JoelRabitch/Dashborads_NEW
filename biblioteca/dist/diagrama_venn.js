@@ -5597,6 +5597,246 @@
     return nomes.join(" \u2229 ");
   }
 
+  // src/charts/diagrama_venn/estilos.js
+  var PALETAS_DO_VENN = Object.freeze({
+    brisa: ["#4F7FE0", "#EE8A3C", "#22A07A", "#D9507F", "#8A63E8"],
+    joias: ["#2563EB", "#DB2777", "#059669", "#D97706", "#7C3AED"],
+    editorial: ["#1F4E79", "#B5523B", "#5F8445", "#B88A2E", "#5E5A80"]
+  });
+  var VALORES = Object.freeze({
+    preenchimento: ["solido", "gradiente", "nenhum"],
+    sombra: ["nenhuma", "suave", "forte"],
+    brilho: ["nao", "sim"],
+    mistura: ["nenhuma", "multiplicar", "tela"],
+    fundo: ["tema", "claro", "escuro", "cartao"],
+    numeros: ["halo", "pilula", "simples"],
+    nomes: ["cor", "etiqueta", "maiusculas"],
+    entrada: ["nenhum", "crescer", "desvanecer"],
+    paleta: ["painel", "brisa", "joias", "editorial"]
+  });
+  var OPCAO_DA_CHAVE = Object.freeze({
+    preenchimento: "preenchimentoDoVenn",
+    sombra: "sombraDoVenn",
+    brilho: "brilhoDoVenn",
+    mistura: "misturaDasInterseccoes",
+    fundo: "fundoDoVenn",
+    numeros: "estiloDosNumeros",
+    nomes: "estiloDosNomes",
+    entrada: "efeitoDeEntradaDoVenn",
+    paleta: "paletaDoVenn"
+  });
+  var NEUTRO = Object.freeze({
+    preenchimento: "solido",
+    sombra: "nenhuma",
+    brilho: "nao",
+    mistura: "nenhuma",
+    fundo: "tema",
+    numeros: "halo",
+    nomes: "cor",
+    entrada: "nenhum",
+    paleta: "painel"
+  });
+  var ESTILOS = Object.freeze({
+    atual: {},
+    suave: {
+      opacidade: 0.3,
+      espessura: 1,
+      paleta: "brisa",
+      preenchimento: "gradiente",
+      sombra: "suave",
+      mistura: "multiplicar",
+      numeros: "halo",
+      nomes: "cor",
+      entrada: "crescer"
+    },
+    vivido: {
+      opacidade: 0.62,
+      espessura: 0,
+      paleta: "joias",
+      preenchimento: "solido",
+      sombra: "suave",
+      mistura: "multiplicar",
+      numeros: "pilula",
+      nomes: "etiqueta",
+      entrada: "crescer"
+    },
+    contorno: {
+      espessura: 2.5,
+      preenchimento: "nenhum",
+      numeros: "simples",
+      nomes: "cor",
+      entrada: "desvanecer"
+    },
+    vidro: {
+      opacidade: 0.26,
+      espessura: 1.2,
+      paleta: "brisa",
+      preenchimento: "gradiente",
+      sombra: "suave",
+      brilho: "sim",
+      fundo: "cartao",
+      numeros: "pilula",
+      nomes: "cor",
+      entrada: "desvanecer"
+    },
+    escuro: {
+      opacidade: 0.5,
+      espessura: 1.5,
+      paleta: "joias",
+      preenchimento: "solido",
+      brilho: "sim",
+      mistura: "tela",
+      fundo: "escuro",
+      numeros: "halo",
+      nomes: "cor",
+      entrada: "crescer"
+    },
+    editorial: {
+      opacidade: 0.16,
+      espessura: 1.2,
+      paleta: "editorial",
+      preenchimento: "solido",
+      fundo: "claro",
+      numeros: "simples",
+      nomes: "maiusculas",
+      entrada: "desvanecer"
+    }
+  });
+  var NOMES_DOS_ESTILOS = Object.keys(ESTILOS);
+  var TEMA_ESCURO2 = { fundo: "#0F172A", fundoElevado: "#1E293B", texto: "#F1F5F9", textoSuave: "#94A3B8", borda: "#334155" };
+  var TEMA_PAPEL = { fundo: "#FBF8F3", fundoElevado: "#FFFFFF", texto: "#1F2937", textoSuave: "#6B7280", borda: "#E7E1D6" };
+  var numero = (v) => v === null || v === void 0 || v === "" ? NaN : Number(v);
+  function resolverEstilo(config = {}, padroes = {}) {
+    const inativo = { ativo: false, nome: "atual", cfg: config, paleta: null, ...NEUTRO };
+    try {
+      const nome = Object.prototype.hasOwnProperty.call(ESTILOS, config.estiloVisualDoVenn) ? config.estiloVisualDoVenn : "atual";
+      const base = ESTILOS[nome];
+      const r = { nome };
+      let algumaEscolha = false;
+      for (const chave of Object.keys(VALORES)) {
+        const v = config[OPCAO_DA_CHAVE[chave]];
+        if (typeof v === "string" && v !== "auto" && VALORES[chave].includes(v)) {
+          r[chave] = v;
+          algumaEscolha = true;
+        } else r[chave] = base[chave] || NEUTRO[chave];
+      }
+      if (nome === "atual" && !algumaEscolha) return inativo;
+      const cfg = { ...config };
+      const noPadrao = (id) => {
+        const a = numero(config[id]);
+        const b = numero(padroes[id]);
+        return config[id] === void 0 || config[id] === null || Number.isFinite(a) && Number.isFinite(b) && a === b;
+      };
+      const opacidadeGeralNoPadrao = noPadrao("opacidade") || numero(config.opacidade) === 1;
+      if (base.opacidade !== void 0 && noPadrao("opacidadeDoPreenchimento") && opacidadeGeralNoPadrao) {
+        cfg.opacidadeDoPreenchimento = base.opacidade;
+      }
+      if (base.espessura !== void 0 && noPadrao("espessuraDoContorno")) cfg.espessuraDoContorno = base.espessura;
+      if (r.preenchimento === "nenhum") {
+        cfg.opacidadeDoPreenchimento = 0;
+        if (!opacidadeGeralNoPadrao) cfg.opacidade = 0;
+      }
+      let paleta = null;
+      const modo = config.modoDeCor || "categoria";
+      if (modo === "categoria") {
+        if (r.paleta !== "painel" && PALETAS_DO_VENN[r.paleta]) {
+          const escolhida = typeof config.paletaDoVenn === "string" && config.paletaDoVenn !== "auto";
+          if (escolhida || config.paleta === void 0 || config.paleta === null || config.paleta === padroes.paleta) {
+            paleta = PALETAS_DO_VENN[r.paleta].slice();
+          }
+        }
+      }
+      return { ativo: true, ...r, nomeDaPaleta: r.paleta, cfg, paleta };
+    } catch (_) {
+      return inativo;
+    }
+  }
+  function temaDoEstilo(estilo, tema) {
+    if (!estilo || !estilo.ativo) return tema;
+    if (estilo.fundo === "escuro") return { ...tema, ...TEMA_ESCURO2 };
+    if (estilo.fundo === "claro") return { ...tema, ...TEMA_PAPEL };
+    if (estilo.fundo === "cartao") return { ...tema, fundo: tema.fundoElevado || tema.fundo };
+    return tema;
+  }
+  var canal = (c) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  function luminancia(rgb2) {
+    return 0.2126 * canal(rgb2[0]) + 0.7152 * canal(rgb2[1]) + 0.0722 * canal(rgb2[2]);
+  }
+  function razaoDeContraste(a, b) {
+    const ra = Array.isArray(a) ? a : corParaRgb(a);
+    const rb = Array.isArray(b) ? b : corParaRgb(b);
+    if (!ra || !rb) return 21;
+    const la = luminancia(ra);
+    const lb = luminancia(rb);
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  }
+  var rgbTexto = (rgb2) => `rgb(${rgb2.map((c) => Math.round(Math.max(0, Math.min(255, c)))).join(",")})`;
+  function corComContraste(cor, fundos, minimo = 4.5) {
+    const lista = fundos.map((f) => Array.isArray(f) ? f : corParaRgb(f)).filter(Boolean);
+    const base = corParaRgb(cor) || [17, 24, 39];
+    if (!lista.length) return rgbTexto(base);
+    const pior = (rgb2) => Math.min(...lista.map((f) => razaoDeContraste(rgb2, f)));
+    if (pior(base) >= minimo) return rgbTexto(base);
+    const lumFundo = lista.reduce((a, f) => a + luminancia(f), 0) / lista.length;
+    const direcoes = lumFundo > 0.18 ? [0, 255] : [255, 0];
+    for (const alvo of direcoes) {
+      for (let t = 0.1; t <= 1.0001; t += 0.1) {
+        const rgb2 = base.map((c) => c + (alvo - c) * t);
+        if (pior(rgb2) >= minimo) return rgbTexto(rgb2);
+      }
+    }
+    return pior([0, 0, 0]) >= pior([255, 255, 255]) ? "#000000" : "#FFFFFF";
+  }
+  function textoSobre(fundo) {
+    return razaoDeContraste("#000000", fundo) >= razaoDeContraste("#FFFFFF", fundo) ? "#111111" : "#FFFFFF";
+  }
+  function coresDaRegiao(mascara, cores, opacidade, estilo, fundo) {
+    const f = corParaRgb(fundo) || [255, 255, 255];
+    const a = Math.max(0, Math.min(1, Number(opacidade) || 0));
+    const misturar = (base, cor) => {
+      const c = corParaRgb(cor);
+      if (!c) return base;
+      return base.map((b, k) => {
+        let alvo = c[k];
+        if (estilo.mistura === "multiplicar") alvo = b * c[k] / 255;
+        else if (estilo.mistura === "tela") alvo = 255 - (255 - b) * (255 - c[k]) / 255;
+        return b * (1 - a) + alvo * a;
+      });
+    };
+    const pontas = estilo.preenchimento === "gradiente" ? [0.45, 0] : [0];
+    return pontas.map((clarear2) => {
+      let r = f.slice();
+      cores.forEach((cor, i) => {
+        if (!(mascara & 1 << i)) return;
+        const c = corParaRgb(cor);
+        if (!c) return;
+        const ajustada = c.map((x) => x + (255 - x) * clarear2);
+        r = misturar(r, rgbTexto(ajustada));
+      });
+      return r;
+    });
+  }
+  function clarear(cor, t) {
+    const c = corParaRgb(cor);
+    if (!c) return cor;
+    return rgbTexto(c.map((x) => x + (255 - x) * t));
+  }
+  function folgaDoBloco(estilo) {
+    if (!estilo || !estilo.ativo) return null;
+    if (estilo.numeros === "pilula") return { x: 6, y: 3 };
+    if (estilo.nomes === "etiqueta") return { x: 5, y: 1 };
+    return null;
+  }
+  var CSS_DOS_ESTILOS = `
+@keyframes vme-crescer{from{opacity:0;transform:scale(.86);}to{opacity:1;transform:scale(1);}}
+@keyframes vme-surgir{from{opacity:0;}to{opacity:1;}}
+.vme-formas{transform-box:fill-box;transform-origin:center;}
+@media (prefers-reduced-motion: reduce){.vme-formas,.vme-textos{animation:none !important;}}
+`;
+
   // src/charts/diagrama_venn/moderno.js
   var TAMANHO_MINIMO = 9;
   var TAMANHO_MAXIMO = 28;
@@ -5684,21 +5924,37 @@
     const { conjuntos, regioes, totalPorConjunto, unidade, medida, linhasPorRegiao, aux } = d;
     ctx.limparRaiz();
     injetarEstilo(raiz, CSS2, "vm");
+    const est = aux.estilo && aux.estilo.ativo ? aux.estilo : null;
+    const cfgE = est ? est.cfg : config;
+    const temaE = est ? temaDoEstilo(est, tema) : tema;
+    if (est) injetarEstilo(raiz, CSS_DOS_ESTILOS, "vme");
     const ondeFicamOsNomes = ["dentro", "fora", "legenda"].includes(config.nomesDosConjuntos) ? config.nomesDosConjuntos : "dentro";
     const legenda = config.legendaDoVenn === "mostrar" || config.legendaDoVenn !== "ocultar" && ondeFicamOsNomes === "legenda";
     const { areaGrafico, areaLegenda } = criarLayoutComLegenda(raiz, { ...config, mostrarLegenda: legenda });
+    if (est && temaE !== tema && areaGrafico.parentElement) areaGrafico.parentElement.style.background = temaE.fundo;
     const W = Math.max(80, areaGrafico.clientWidth || largura);
     const H = Math.max(80, areaGrafico.clientHeight || altura);
     const totais = conjuntos.map((_, i) => totalPorConjunto.get(i) || 0);
-    const cores = aux.resolverCores(conjuntos, totais, config, tema);
-    const opacidade = aux.opacidadeDoVenn(config);
+    const cores = est ? aux.resolverCores(conjuntos, totais, cfgE, tema, est.paleta) : aux.resolverCores(conjuntos, totais, config, tema);
+    const opacidade = aux.opacidadeDoVenn(cfgE);
     const totalGeral = Array.from(regioes.values()).reduce((a, b) => a + b, 0);
     const formatarValor = formatadorDeValueFormat(medida ? medida.valueFormat : void 0, { casas: medida ? 2 : 0 });
     const rot = lerRotulos(config, tema);
     const tamanhoFixo = config.tamanhoDoTextoDoVenn === "fixo";
     const comPercentual = config.mostrarPercentual === true || /percentual/i.test(rot.conteudo);
     const margem = Math.max(0, Number.isFinite(Number(config.margemDoVenn)) ? Number(config.margemDoVenn) : 12);
-    const nomeDe = (i) => config.mostrarTotalDoConjunto !== false ? `${nomeExibido(conjuntos[i].nome, config)} (${formatarValor(totalPorConjunto.get(i) || 0)})` : nomeExibido(conjuntos[i].nome, config);
+    const nomeBase = (i) => config.mostrarTotalDoConjunto !== false ? `${nomeExibido(conjuntos[i].nome, config)} (${formatarValor(totalPorConjunto.get(i) || 0)})` : nomeExibido(conjuntos[i].nome, config);
+    const nomeDe = est && est.nomes === "maiusculas" ? (i) => nomeBase(i).toLocaleUpperCase("pt-BR") : nomeBase;
+    const folga = folgaDoBloco(est);
+    const caixaDe = (x, y, linhas, t, ancora) => {
+      const c = caixaDoBloco(x, y, linhas, t, ancora);
+      return folga ? { x0: c.x0 - folga.x, x1: c.x1 + folga.x, y0: c.y0 - folga.y, y1: c.y1 + folga.y } : c;
+    };
+    const maiorTotal = Math.max(0, ...totais);
+    const proporcionar = (lista) => config.areasPeloTotalDoVenn === true && maiorTotal > 0 ? lista.map((e, i) => {
+      const fator = Math.max(0.6, Math.min(1, Math.sqrt(Math.max(0, totais[i] || 0) / maiorTotal)));
+      return { ...e, rx: e.rx * fator, ry: e.ry * fator };
+    }) : lista;
     function textoDoLooker(mascara) {
       const linhas = linhasPorRegiao.get(mascara);
       if (medida && linhas && linhas.length === 1) {
@@ -5749,7 +6005,7 @@
             }
           }
           for (const l of linhasBase) linhas.push({ ...l, tamanho: Math.max(minimo, Math.round(t * (l.fator || 1))) });
-          const caixa = caixaDoBloco(p.x, p.y, linhas, t);
+          const caixa = caixaDe(p.x, p.y, linhas, t);
           if (caixa.x1 - caixa.x0 <= espaco.w && caixa.y1 - caixa.y0 <= espaco.h) {
             colocado = { mascara, x: p.x, y: p.y, linhas, caixa, tamanho: t };
             break;
@@ -5762,7 +6018,7 @@
     }
     const tamanhoDeFora = Math.max(TAMANHO_MINIMO, tamanhoFixo ? rot.tamanho : 11);
     const nomesFora = rot.mostrar && ondeFicamOsNomes === "fora" ? conjuntos.map((_, i) => nomeDe(i)) : [];
-    let elipses = layoutQuePreenche(conjuntos.length, { x0: margem, y0: margem, x1: W - margem, y1: H - margem });
+    let elipses = proporcionar(layoutQuePreenche(conjuntos.length, { x0: margem, y0: margem, x1: W - margem, y1: H - margem }));
     let plano = planejar(elipses);
     if (plano.fora.length || nomesFora.length) {
       const meio = elipses.reduce((a, e) => a + e.cx, 0) / elipses.length;
@@ -5777,7 +6033,7 @@
       }
       const reservaEsq = pedido.esq ? Math.min(W * 0.24, pedido.esq + 20) : 0;
       const reservaDir = pedido.dir ? Math.min(W * 0.24, pedido.dir + 20) : 0;
-      elipses = layoutQuePreenche(conjuntos.length, { x0: margem + reservaEsq, y0: margem + 8, x1: W - margem - reservaDir, y1: H - margem - 8 });
+      elipses = proporcionar(layoutQuePreenche(conjuntos.length, { x0: margem + reservaEsq, y0: margem + 8, x1: W - margem - reservaDir, y1: H - margem - 8 }));
       plano = planejar(elipses);
     }
     const svg = criarSvgEl("svg", {
@@ -5785,19 +6041,45 @@
       classe: "vm-svg venn-svg",
       atributos: { width: W, height: H, viewBox: `0 0 ${W} ${H}` }
     });
-    criarSvgEl("rect", { pai: svg, atributos: { x: 0, y: 0, width: W, height: H, fill: "transparent" } });
+    if (!est) criarSvgEl("rect", { pai: svg, atributos: { x: 0, y: 0, width: W, height: H, fill: "transparent" } });
+    else if (est.fundo === "cartao") {
+      criarSvgEl("rect", {
+        pai: svg,
+        classe: "vme-cartao",
+        atributos: { x: 0.5, y: 0.5, width: W - 1, height: H - 1, rx: 14, fill: temaE.fundo, stroke: temaE.borda || "#E2E8F0", "stroke-width": 1 }
+      });
+    } else criarSvgEl("rect", { pai: svg, atributos: { x: 0, y: 0, width: W, height: H, fill: temaE.fundo || "#FFFFFF" } });
     const reduzir = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const animar = config.animacaoAtiva !== false && !reduzir;
     const duracao = Math.max(0, Math.min(1500, Number(config.duracaoDaTransicaoDoVenn) || 180));
     const curva = CURVAS_CSS2[config.suavizacaoDaAnimacao] || CURVAS_CSS2.saida;
     const transicao = animar ? `opacity ${duracao}ms ${curva}, transform ${duracao}ms ${curva}, stroke-width ${duracao}ms ${curva}` : "none";
+    let grupoDasFormas = svg;
+    const preenchimentoDe = (i) => cores[i];
+    let preenchimentoDoEstilo = preenchimentoDe;
+    if (est) {
+      const uidE = `vme${Math.random().toString(36).slice(2, 8)}`;
+      const defsE = criarSvgEl("defs", { pai: svg });
+      grupoDasFormas = criarSvgEl("g", { pai: svg, classe: "vme-formas" });
+      const filtro = criarFiltroDoEstilo(defsE, `${uidE}-f`, est);
+      if (filtro) grupoDasFormas.setAttribute("filter", `url(#${filtro})`);
+      if (est.preenchimento === "gradiente") {
+        cores.forEach((cor, i) => {
+          const g = criarSvgEl("radialGradient", { pai: defsE, atributos: { id: `${uidE}-g${i}`, cx: "42%", cy: "38%", r: "70%" } });
+          criarSvgEl("stop", { pai: g, atributos: { offset: "0%", "stop-color": clarear(cor, 0.45) } });
+          criarSvgEl("stop", { pai: g, atributos: { offset: "100%", "stop-color": cor } });
+        });
+        preenchimentoDoEstilo = (i) => `url(#${uidE}-g${i})`;
+      }
+    }
     const formas = elipses.map((e, i) => {
       const f = criarSvgEl("path", {
-        pai: svg,
+        pai: grupoDasFormas,
         classe: "vm-forma venn-forma",
-        atributos: { d: caminhoDaElipse(e), transform: aux.transformacao(e), fill: cores[i], "fill-opacity": opacidade, "data-conjunto": i }
+        atributos: { d: caminhoDaElipse(e), transform: aux.transformacao(e), fill: preenchimentoDoEstilo(i), "fill-opacity": opacidade, "data-conjunto": i }
       });
-      aplicarContorno(f, aux.contornoDoConjunto(config, tema, cores[i]));
+      aplicarContorno(f, aux.contornoDoConjunto(cfgE, temaE, cores[i]));
+      if (est && est.mistura !== "nenhuma") f.style.mixBlendMode = est.mistura === "tela" ? "screen" : "multiply";
       f.style.transition = transicao;
       return f;
     });
@@ -5809,11 +6091,30 @@
     });
     const camadaDoDestaque = criarSvgEl("g", { pai: svg, classe: "vm-destaque" });
     const camadaDosTextos = criarSvgEl("g", { pai: svg });
-    const halo = tema.fundo || "#FFFFFF";
+    const halo = temaE.fundo || "#FFFFFF";
     const textosPorRegiao = /* @__PURE__ */ new Map();
     const ocupadas = [];
-    function desenharBloco(b, ancora = "middle") {
+    function desenharBloco(b, ancora = "middle", fora = false) {
       const g = criarSvgEl("g", { pai: camadaDosTextos, atributos: { "data-mascara": b.mascara } });
+      const comHalo = !est || est.numeros === "halo";
+      const fundoDaPilula = temaE.fundoElevado || temaE.fundo || "#FFFFFF";
+      if (est && est.numeros === "pilula") {
+        const h = b.caixa.y1 - b.caixa.y0;
+        criarSvgEl("rect", {
+          pai: g,
+          classe: "vme-pilula",
+          atributos: {
+            x: b.caixa.x0,
+            y: b.caixa.y0,
+            width: b.caixa.x1 - b.caixa.x0,
+            height: h,
+            rx: Math.min(h / 2, 10),
+            fill: fundoDaPilula,
+            stroke: temaE.borda || "#E2E8F0",
+            "stroke-width": 0.75
+          }
+        });
+      }
       const el = criarSvgEl("text", {
         pai: g,
         classe: "vm-texto venn-valor bl-rotulo",
@@ -5822,15 +6123,34 @@
           y: b.y,
           "text-anchor": ancora,
           "font-family": tema.fonte,
-          stroke: halo,
-          "stroke-width": 3,
+          stroke: comHalo ? halo : null,
+          "stroke-width": comHalo ? 3 : null,
           "data-mascara": b.mascara
         }
       });
+      const fundosDoTexto = !est ? null : est.numeros === "pilula" ? [fundoDaPilula] : comHalo ? [halo] : fora || b.mascara >= 256 ? [temaE.fundo || "#FFFFFF"] : coresDaRegiao(b.mascara, cores, opacidade, est, temaE.fundo || "#FFFFFF");
       const total = b.linhas.reduce((a, l) => a + (l.tamanho || b.tamanho) * ALTURA_DA_LINHA, 0);
       let yAtual = b.y - total / 2;
-      for (const l of b.linhas) {
+      b.linhas.forEach((l, k) => {
         const t = l.tamanho || b.tamanho;
+        let cor = l.cor || rot.cor || aux.corDoTextoDaRegiao(b.mascara, cores, opacidade, tema);
+        let etiqueta = null;
+        if (est) {
+          if (l.nome && est.nomes === "etiqueta" && l.cor) {
+            const w = larguraDoTexto(l.texto, t, { negrito: !!l.negrito }) + 2 * 5;
+            const x0 = ancora === "middle" ? b.x - w / 2 : ancora === "end" ? b.x - w + 5 : b.x - 5;
+            criarSvgEl("rect", {
+              pai: g,
+              classe: "vme-etiqueta",
+              atributos: { x: x0, y: yAtual, width: w, height: t * ALTURA_DA_LINHA, rx: 4, fill: l.cor, "data-linha": k + 1 }
+            });
+            g.insertBefore(g.lastChild, el);
+            etiqueta = k + 1;
+            cor = textoSobre(l.cor);
+          } else if (l.cor || !rot.cor) {
+            cor = corComContraste(l.cor || temaE.texto, fundosDoTexto);
+          }
+        }
         const span = criarSvgEl("tspan", {
           pai: el,
           atributos: {
@@ -5839,12 +6159,13 @@
             "dominant-baseline": "central",
             "font-size": t,
             "font-weight": l.negrito ? 700 : 400,
-            fill: l.cor || rot.cor || aux.corDoTextoDaRegiao(b.mascara, cores, opacidade, tema)
+            fill: cor,
+            "data-etiqueta": etiqueta
           }
         });
         definirTexto(span, l.texto);
         yAtual += t * ALTURA_DA_LINHA;
-      }
+      });
       el.style.transition = transicao;
       textosPorRegiao.set(b.mascara, g);
       ocupadas.push(b.caixa);
@@ -5865,20 +6186,20 @@
       const x = lado === "esquerda" ? Math.max(4, limiteEsq - 10) : Math.min(W - 4, limiteDir + 10);
       const ancora = lado === "esquerda" ? "end" : "start";
       let y = Math.max(8, Math.min(H - 8, ponto.y));
-      let caixa = caixaDoBloco(x, y, linhas, tamanhoDeFora, ancora);
+      let caixa = caixaDe(x, y, linhas, tamanhoDeFora, ancora);
       let tentativas = 0;
       while ((ocupadas.some((o) => cruzam(o, caixa, 2)) || caixa.y1 > H) && tentativas < 200) {
         y += caixa.y1 > H ? -H : 4;
         if (y > H) y = 8;
-        caixa = caixaDoBloco(x, y, linhas, tamanhoDeFora, ancora);
+        caixa = caixaDe(x, y, linhas, tamanhoDeFora, ancora);
         tentativas += 1;
       }
       if (tentativas >= 200 || caixa.x0 < 0 || caixa.x1 > W || caixa.y0 < 0 || caixa.y1 > H) return null;
-      const g = desenharBloco({ mascara, x, y, linhas: linhas.map((l) => ({ ...l, tamanho: tamanhoDeFora, cor: cor || l.cor })), caixa, tamanho: tamanhoDeFora }, ancora);
+      const g = desenharBloco({ mascara, x, y, linhas: linhas.map((l) => ({ ...l, tamanho: tamanhoDeFora, cor: cor || l.cor })), caixa, tamanho: tamanhoDeFora }, ancora, true);
       criarSvgEl("line", {
         pai: g,
         classe: "vm-guia",
-        atributos: { x1: ponto.x, y1: ponto.y, x2: lado === "esquerda" ? caixa.x1 + 2 : caixa.x0 - 2, y2: y, stroke: tema.textoSuave || "#94A3B8", "stroke-width": 1 }
+        atributos: { x1: ponto.x, y1: ponto.y, x2: lado === "esquerda" ? caixa.x1 + 2 : caixa.x0 - 2, y2: y, stroke: temaE.textoSuave || "#94A3B8", "stroke-width": 1 }
       });
       pilhas[lado].push(g);
       return g;
@@ -5900,7 +6221,7 @@
     if (legenda) {
       desenharLegenda({
         hospedeiro: areaLegenda,
-        tema,
+        tema: temaE,
         config,
         itens: conjuntos.map((c, i) => ({ chave: c.nome, rotulo: nomeDe(i), cor: cores[i] })),
         eventos: ctx.eventos
@@ -5950,7 +6271,7 @@
           height: H,
           fill: aux.corDaRegiao(mascara, cores),
           "fill-opacity": Math.min(1, opacidade + 0.4),
-          stroke: tema.texto,
+          stroke: temaE.texto,
           "stroke-width": 2.5,
           mask: exclusao ? `url(#${exclusao})` : null
         }
@@ -6012,7 +6333,44 @@
       if (estado.regiaoFixaDoVenn && ev.target && !svg.contains(ev.target)) soltar();
     });
     if (estado.regiaoFixaDoVenn) destacar(estado.regiaoFixaDoVenn);
+    if (est && est.entrada !== "nenhum" && animar && ctx.primeiraRenderizacao) {
+      const ms = Math.max(300, Math.min(1500, Number(config.duracaoDaAnimacao) || 600));
+      grupoDasFormas.style.animation = `${est.entrada === "crescer" ? "vme-crescer" : "vme-surgir"} ${ms}ms ${curva} both`;
+      camadaDosTextos.setAttribute("class", "vme-textos");
+      camadaDosTextos.style.animation = `vme-surgir ${Math.round(ms * 0.8)}ms ${curva} ${Math.round(ms * 0.35)}ms both`;
+    }
     return { svg, elipses, W, H };
+  }
+  function criarFiltroDoEstilo(defs, id, est) {
+    const sombra = est.sombra === "suave" || est.sombra === "forte";
+    const brilho = est.brilho === "sim";
+    if (!sombra && !brilho) return null;
+    let filtro = null;
+    try {
+      filtro = criarSvgEl("filter", {
+        pai: defs,
+        atributos: { id, x: "-20%", y: "-20%", width: "140%", height: "140%", "color-interpolation-filters": "sRGB" }
+      });
+      const entradas = [];
+      if (sombra) {
+        const forte = est.sombra === "forte";
+        criarSvgEl("feGaussianBlur", { pai: filtro, atributos: { in: "SourceAlpha", stdDeviation: forte ? 6 : 3, result: "vmeDesfoque" } });
+        criarSvgEl("feOffset", { pai: filtro, atributos: { in: "vmeDesfoque", dx: 0, dy: forte ? 5 : 2, result: "vmeDeslocado" } });
+        const transferencia = criarSvgEl("feComponentTransfer", { pai: filtro, atributos: { in: "vmeDeslocado", result: "vmeSombra" } });
+        criarSvgEl("feFuncA", { pai: transferencia, atributos: { type: "linear", slope: forte ? 0.35 : 0.18 } });
+        entradas.push("vmeSombra");
+      }
+      if (brilho) {
+        criarSvgEl("feGaussianBlur", { pai: filtro, atributos: { in: "SourceGraphic", stdDeviation: 5, result: "vmeBrilho" } });
+        entradas.push("vmeBrilho");
+      }
+      const juntar = criarSvgEl("feMerge", { pai: filtro });
+      for (const e of entradas.concat("SourceGraphic")) criarSvgEl("feMergeNode", { pai: juntar, atributos: { in: e } });
+      return id;
+    } catch (_) {
+      if (filtro && filtro.parentNode) filtro.parentNode.removeChild(filtro);
+      return null;
+    }
   }
 
   // src/charts/diagrama_venn/index.js
@@ -6195,14 +6553,157 @@
           max: 6,
           step: 0.5,
           default: 1.5
-        }
+        },
+        // ---- v3.9 (Fase 3): estilos visuais (só no Moderno; estilos.js) ----
+        estiloVisualDoVenn: {
+          type: "string",
+          label: "Estilo visual do Venn",
+          section: "Formato",
+          display: "select",
+          default: "atual",
+          values: listaDeValores([
+            { rotulo: "Atual (o de hoje)", valor: "atual" },
+            { rotulo: "Suave", valor: "suave" },
+            { rotulo: "V\xEDvido", valor: "vivido" },
+            { rotulo: "Contorno", valor: "contorno" },
+            { rotulo: "Vidro", valor: "vidro" },
+            { rotulo: "Escuro", valor: "escuro" },
+            { rotulo: "Editorial", valor: "editorial" }
+          ])
+        },
+        paletaDoVenn: {
+          type: "string",
+          label: "Paleta do Venn",
+          section: "Formato",
+          display: "select",
+          default: "auto",
+          values: listaDeValores([
+            { rotulo: "Autom\xE1tico (do estilo)", valor: "auto" },
+            { rotulo: "Do painel (Cor \xB7 Paleta)", valor: "painel" },
+            { rotulo: "Brisa", valor: "brisa" },
+            { rotulo: "Joias", valor: "joias" },
+            { rotulo: "Editorial", valor: "editorial" }
+          ])
+        },
+        preenchimentoDoVenn: {
+          type: "string",
+          label: "Preenchimento do Venn",
+          section: "Formato",
+          display: "select",
+          default: "auto",
+          values: listaDeValores([
+            { rotulo: "Autom\xE1tico (do estilo)", valor: "auto" },
+            { rotulo: "S\xF3lido", valor: "solido" },
+            { rotulo: "Gradiente", valor: "gradiente" },
+            { rotulo: "Nenhum (s\xF3 contorno)", valor: "nenhum" }
+          ])
+        },
+        sombraDoVenn: {
+          type: "string",
+          label: "Sombra do Venn",
+          section: "Formato",
+          display: "select",
+          default: "auto",
+          values: listaDeValores([
+            { rotulo: "Autom\xE1tico (do estilo)", valor: "auto" },
+            { rotulo: "Nenhuma", valor: "nenhuma" },
+            { rotulo: "Suave", valor: "suave" },
+            { rotulo: "Forte", valor: "forte" }
+          ])
+        },
+        brilhoDoVenn: {
+          type: "string",
+          label: "Brilho nas bordas",
+          section: "Formato",
+          display: "select",
+          default: "auto",
+          values: listaDeValores([
+            { rotulo: "Autom\xE1tico (do estilo)", valor: "auto" },
+            { rotulo: "N\xE3o", valor: "nao" },
+            { rotulo: "Sim", valor: "sim" }
+          ])
+        },
+        misturaDasInterseccoes: {
+          type: "string",
+          label: "Mistura das interse\xE7\xF5es",
+          section: "Formato",
+          display: "select",
+          default: "auto",
+          values: listaDeValores([
+            { rotulo: "Autom\xE1tico (do estilo)", valor: "auto" },
+            { rotulo: "Nenhuma", valor: "nenhuma" },
+            { rotulo: "Multiplicar (escurece)", valor: "multiplicar" },
+            { rotulo: "Tela (clareia)", valor: "tela" }
+          ])
+        },
+        fundoDoVenn: {
+          type: "string",
+          label: "Fundo do Venn",
+          section: "Formato",
+          display: "select",
+          default: "auto",
+          values: listaDeValores([
+            { rotulo: "Autom\xE1tico (do estilo)", valor: "auto" },
+            { rotulo: "Do tema", valor: "tema" },
+            { rotulo: "Papel claro", valor: "claro" },
+            { rotulo: "Escuro", valor: "escuro" },
+            { rotulo: "Cart\xE3o", valor: "cartao" }
+          ])
+        },
+        estiloDosNumeros: {
+          type: "string",
+          label: "Estilo dos n\xFAmeros",
+          section: "Formato",
+          display: "select",
+          default: "auto",
+          values: listaDeValores([
+            { rotulo: "Autom\xE1tico (do estilo)", valor: "auto" },
+            { rotulo: "Halo", valor: "halo" },
+            { rotulo: "P\xEDlula", valor: "pilula" },
+            { rotulo: "Simples", valor: "simples" }
+          ])
+        },
+        estiloDosNomes: {
+          type: "string",
+          label: "Estilo dos nomes",
+          section: "Formato",
+          display: "select",
+          default: "auto",
+          values: listaDeValores([
+            { rotulo: "Autom\xE1tico (do estilo)", valor: "auto" },
+            { rotulo: "Na cor do conjunto", valor: "cor" },
+            { rotulo: "Etiqueta", valor: "etiqueta" },
+            { rotulo: "Mai\xFAsculas", valor: "maiusculas" }
+          ])
+        },
+        efeitoDeEntradaDoVenn: {
+          type: "string",
+          label: "Efeito de entrada",
+          section: "Formato",
+          display: "select",
+          default: "auto",
+          values: listaDeValores([
+            { rotulo: "Autom\xE1tico (do estilo)", valor: "auto" },
+            { rotulo: "Nenhum", valor: "nenhum" },
+            { rotulo: "Crescer", valor: "crescer" },
+            { rotulo: "Surgir", valor: "desvanecer" }
+          ])
+        },
+        areasPeloTotalDoVenn: { type: "boolean", label: "\xC1reas pelo total (aprox.)", section: "Formato", default: false }
       }
     );
   }
+  var OPCOES = opcoes();
+  var PADROES = {
+    opacidadeDoPreenchimento: OPCOES.opacidadeDoPreenchimento && OPCOES.opacidadeDoPreenchimento.default,
+    espessuraDoContorno: OPCOES.espessuraDoContorno && OPCOES.espessuraDoContorno.default,
+    opacidade: OPCOES.opacidade && OPCOES.opacidade.default,
+    paleta: OPCOES.paleta && OPCOES.paleta.default
+  };
   var index_default = defineViz({
     id: "diagrama_venn",
     label: "Diagrama de Venn",
-    opcoes: opcoes(),
+    opcoes: OPCOES,
     exigencia: { dimensoesMin: 1, aceitaPivo: false, exigeLinhas: true },
     opcoesDinamicas({ modelo, config }) {
       const { conjuntos } = lerConjuntos(modelo, config);
@@ -6230,7 +6731,7 @@
           unidade,
           medida,
           linhasPorRegiao,
-          aux: { resolverCores, opacidadeDoVenn, contornoDoConjunto, corDaRegiao, corDoTextoDaRegiao, transformacao }
+          aux: { resolverCores, opacidadeDoVenn, contornoDoConjunto, corDaRegiao, corDoTextoDaRegiao, transformacao, estilo: resolverEstilo(config, PADROES) }
         });
         if (config.modoDebug) ctx.avisar(`formato detectado: ${formato}; ${regioes.size} regi\xE3o(\xF5es).`);
         return;
@@ -6320,7 +6821,7 @@
             pequenas.push({ rotulo, texto });
             continue;
           }
-          const numero = criarSvgEl("text", {
+          const numero2 = criarSvgEl("text", {
             pai: svg,
             classe: "venn-valor bl-rotulo",
             atributos: {
@@ -6331,10 +6832,10 @@
               "data-mascara": mascara
             }
           });
-          definirTexto(numero, texto);
-          estilizarRotulo(numero, { ...rot, tamanho }, { corAutomatica: corDoTextoDaRegiao(mascara, cores, opacidade, tema) });
-          numeros.set(mascara, numero);
-          caixas.push({ el: numero, x: posicao.x, y: posicao.y, largura: larguraDoTexto2(texto, tamanho), altura: tamanho });
+          definirTexto(numero2, texto);
+          estilizarRotulo(numero2, { ...rot, tamanho }, { corAutomatica: corDoTextoDaRegiao(mascara, cores, opacidade, tema) });
+          numeros.set(mascara, numero2);
+          caixas.push({ el: numero2, x: posicao.x, y: posicao.y, largura: larguraDoTexto2(texto, tamanho), altura: tamanho });
         }
         esconderColisoes(caixas, rot);
       }
@@ -6432,7 +6933,7 @@
           forma.classList.toggle("venn-atenuado", mascara !== 0 && !pertence);
           forma.classList.toggle("venn-ativa", pertence);
         });
-        for (const [m, numero] of numeros) numero.classList.toggle("venn-atenuado", mascara !== 0 && m !== mascara);
+        for (const [m, numero2] of numeros) numero2.classList.toggle("venn-atenuado", mascara !== 0 && m !== mascara);
         if (!mascara) return;
         const grupo = criarSvgEl("g", {
           pai: camadaDoDestaque,
@@ -6535,13 +7036,13 @@
   function ordenarRegioes(regioes) {
     return Array.from(regioes.entries()).sort((a, b) => b[1] - a[1]);
   }
-  function resolverCores(conjuntos, totais, config, tema) {
+  function resolverCores(conjuntos, totais, config, tema, paletaDoEstilo = null) {
     const modo = config.modoDeCor || "categoria";
     if (modo === "unica" || modo === "valor") {
       const escala = escalaDeCores({ chaves: conjuntos.map((c) => c.nome), valores: totais, config, tema });
       return conjuntos.map((_, i) => escala.cor(totais[i]));
     }
-    const paleta = paletaDoConfig(config);
+    const paleta = paletaDoEstilo && paletaDoEstilo.length ? paletaDoEstilo : paletaDoConfig(config);
     return conjuntos.map((conjunto, i) => corPropria(config, i, conjunto.nome) || paleta[i % paleta.length] || tema.texto);
   }
   function corPropria(config, indice, nome) {

@@ -377,6 +377,17 @@ Ids marcados com ★ são novos (não existiam antes).
 | `maximoDeConjuntos` | Dados | Dados | Máximo de conjuntos (2 a 5) |  |
 | `layoutDoVenn` ★ | — | Estilo | Layout |  |
 | `margemDoVenn` ★ | — | Estilo | Margem (px) |  |
+| `estiloVisualDoVenn` ★ | — | Estilo | Estilo visual do Venn |  |
+| `paletaDoVenn` ★ | — | Estilo | Paleta do Venn |  |
+| `preenchimentoDoVenn` ★ | — | Estilo | Preenchimento do Venn |  |
+| `sombraDoVenn` ★ | — | Estilo | Sombra do Venn |  |
+| `brilhoDoVenn` ★ | — | Estilo | Brilho nas bordas |  |
+| `misturaDasInterseccoes` ★ | — | Estilo | Mistura das interseções |  |
+| `fundoDoVenn` ★ | — | Estilo | Fundo do Venn |  |
+| `estiloDosNumeros` ★ | — | Estilo | Estilo dos números |  |
+| `estiloDosNomes` ★ | — | Estilo | Estilo dos nomes |  |
+| `efeitoDeEntradaDoVenn` ★ | — | Estilo | Efeito de entrada |  |
+| `areasPeloTotalDoVenn` ★ | — | Estilo | Áreas pelo total (aprox.) |  |
 | `paleta` | Visual | Estilo | Cor · Paleta de cores |  |
 | `inverterPaleta` | Visual | Estilo | Cor · Inverter ordem das cores |  |
 | `modoDeCor` | Visual | Estilo | Cor · Como colorir |  |
