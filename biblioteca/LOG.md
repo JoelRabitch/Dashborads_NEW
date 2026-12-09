@@ -4222,3 +4222,5 @@ docs/TESTE_NO_LOOKER.md, seção v3.8).
   Build 2x: a 2ª não altera nada.
 - dist/ alterado: só `bar_race.js` (os outros 22 byte a byte iguais à v3.8). node --check ok; id/label iguais.
   Tamanho (bytes, LF): 209408 → 256519.
+- Tag **v3.9** em eba8dd3 (último commit de dist), enviada; 23 bundles; /*!.
+  URLs: `npm run urls -- v3.9` (commit "docs: URLs da v3.9").
