@@ -4315,3 +4315,33 @@ docs/TESTE_NO_LOOKER.md, seção v3.8).
   cartao_multivalor 246177 → 261776.
 - Tag v3.10 (anotada) em 0f51e14; URLs (23 gráficos, `@v3.10` e hash)
   em commit separado.
+
+## Fase 3 — estética do diagrama_venn
+
+- Estilos só no layout Moderno (`moderno.js`), em `estilos.js`:
+  `resolverEstilo` devolve `ativo:false` com "Atual" + opções novas em
+  automático, e NENHUM caminho novo é executado (DOM idêntico à v3.10,
+  testado no Moderno, Clássico, tema escuro e com opções salvas).
+- 11 opções novas (aba Estilo): estiloVisualDoVenn, paletaDoVenn,
+  preenchimentoDoVenn, sombraDoVenn, brilhoDoVenn, misturaDasInterseccoes,
+  fundoDoVenn, estiloDosNumeros, estiloDosNomes, efeitoDeEntradaDoVenn,
+  areasPeloTotalDoVenn (boolean, desligada).
+- Precedência: o estilo só muda opacidadeDoPreenchimento,
+  espessuraDoContorno e paleta quando estão no padrão declarado (lido da
+  própria definição das opções); cor_<conjunto> e corDoRotulo escolhidos
+  continuam valendo.
+- Contraste ≥ 4,5:1 (WCAG): `corComContraste` contra halo/pílula/região
+  misturada sobre o fundo; etiqueta: preto ou branco. O teste recalcula o
+  contraste sozinho (sem o código do gráfico).
+- Pílula/etiqueta: a folga entra na caixa de cada bloco (`caixaDe`), então
+  o anti-colisão existente vale para ela.
+- Filtro SVG (sombra/brilho) em try/catch: sem filtro, desenha sem ele.
+- Entrada: só na 1ª renderização, com animações e sem reduzir movimento.
+- DECISÃO: "Áreas pelo total" é aproximada (raio × √(total/maior), 0,6–1,
+  mesmos centros): proporção exata das interseções pede outro layout.
+- Bug achado pelo teste: o spread devolvia o NOME da paleta no lugar das
+  cores (corrigido em estilos.js).
+- test/venn_estilos_v39 (10 testes), test/venn_visual.html (galeria, 7
+  estilos, 2/3/5 conjuntos, claro/escuro, controles; conferida em jsdom),
+  docs/GUIA_VENN_ESTILOS.md. Galeria em SVG estático: não feita
+  (opcional; a página já mostra os 7 lado a lado).
