@@ -41,12 +41,26 @@
  * Como montar o Explore: 1+ medidas (e, se quiser, dimensões de texto);
  * para "Um cartão", filtre para 1 linha (ou a primeira linha vale); para a
  * grade, uma linha por cartão (ex.: por loja ou por cliente).
+ *
+ * v3.9 (2.3 e 2.5), tudo desligado por padrão:
+ *   - Imagem por campo (`mv_<campo>_imagemModo`: Nenhuma | URL do próprio
+ *     valor | URL por modelo; `mv_<campo>_imagemModelo`), ao lado do valor,
+ *     por core/imagem-do-item.js. Vale a opção global "Imagens externas"
+ *     (https); data:image raster passa sem ela; svg e javascript: nunca.
+ *     No modo "URL do próprio valor" a imagem fica NO LUGAR do texto da URL
+ *     (que vira o alt); se a imagem falhar, o texto volta. No modo
+ *     "modelo" o valor continua ao lado ({iso} pela tabela de países).
+ *   - Tooltip rico (core/tooltip-rico.js): modelo HTML com variáveis da
+ *     linha ou o HTML de um campo. "Tooltip com HTML" (v3.6) não mudou:
+ *     só age quando o tooltip rico não foi aplicado.
  */
 
 import { defineViz } from '../../core/define-viz.js';
 import { criarEl, criarSvgEl, definirTexto, injetarEstilo } from '../../core/dom.js';
 import { criarFormatadorNumerico, numeroOuNulo } from '../../core/format.js';
 import { inserirHtmlSeguro } from '../../core/html-seguro.js';
+import { resolverImagem, criarCacheDeImagens } from '../../core/imagem-do-item.js';
+import { opcoesDoTooltipRico, mostrarTooltipRico } from '../../core/tooltip-rico.js';
 import { montarPainelDeDiagnostico } from '../../core/diagnostico-html.js';
 import { opcoesDeAnimacao, animarContador } from '../../core/animate.js';
 import { compilarFormula, avaliarArvore, criarResolvedor } from '../../core/formulas.js';
@@ -239,6 +253,13 @@ function opcoesGerais() {
   };
 }
 
+/** v3.9 (2.5): modos da imagem por campo. */
+const MODOS_DE_IMAGEM = [
+  { rotulo: 'Nenhuma', valor: 'nenhuma' },
+  { rotulo: 'URL do próprio valor', valor: 'valor' },
+  { rotulo: 'URL por modelo', valor: 'modelo' },
+];
+
 /** Opções por campo (dinâmicas). */
 function opcoesPorCampo(campo, ordem, ehMedida) {
   const k = `mv_${sanitizarChave(campo.nome)}_`;
@@ -266,6 +287,12 @@ function opcoesPorCampo(campo, ordem, ehMedida) {
     }),
     [`${k}meta`]: o('number', 'Meta (barra/anel; 0 = 100%)', 0),
     [`${k}usarHtml`]: o('boolean', 'Usar HTML do LookML', false),
+    // v3.9 (2.5): imagem ao lado do valor.
+    [`${k}imagemModo`]: o('string', 'Imagem ao lado do valor', 'nenhuma', {
+      display: 'select',
+      values: listaDeValores(MODOS_DE_IMAGEM),
+    }),
+    [`${k}imagemModelo`]: o('string', 'Modelo da URL ({iso}, {valor})', ''),
   };
 }
 
@@ -294,6 +321,8 @@ function configDoCampo(config, campo, indice, ehMedida) {
     icone: v('icone', 'nenhum'),
     meta: Number(v('meta', 0)) || 0,
     usarHtml: v('usarHtml', false) === true,
+    imagemModo: MODOS_DE_IMAGEM.some((m) => m.valor === v('imagemModo', 'nenhuma')) ? v('imagemModo', 'nenhuma') : 'nenhuma',
+    imagemModelo: String(v('imagemModelo', '')),
   };
 }
 
@@ -331,7 +360,9 @@ export default defineViz({
     opcoesGerais(),
     OPCAO_ESTILO_DO_ICONE,
     // 5.14f (v3): ícone por valor de um campo, no topo do cartão.
-    opcoesDeIconePorValor({ secao: 'Cartão' })
+    opcoesDeIconePorValor({ secao: 'Cartão' }),
+    // v3.9 (2.3): tooltip rico (desligado).
+    opcoesDoTooltipRico()
   ),
   exigencia: { dimensoesMin: 0, medidasMin: 0, aceitaPivo: false, exigeLinhas: true },
 
@@ -516,6 +547,10 @@ export default defineViz({
           desenharValor({ el: valorEl, c: cc, texto, bruto, celula, tema, paleta, faixas, anim, config, modelo, linha, ctx, anteriores, chave });
           destacarMudanca(valorEl, anteriores.get(chave), bruto, config, anim);
         }
+        // v3.9 (2.5): imagem ao lado do valor (só com o modo ligado).
+        if (c.imagemModo !== 'nenhuma') {
+          colocarImagemNoValor({ estado, item, valorEl, c, celula, tamanho: tamanhoValor, imagensExternas: opcoesDoHtml.imagensExternas, chave });
+        }
         // Link do Looker: sublinhado, e o clique abre o drill.
         const temLink = celula && Array.isArray(celula.links) && celula.links.length > 0;
         // Com HTML do LookML, o próprio HTML decide a aparência do link.
@@ -530,8 +565,9 @@ export default defineViz({
         });
         if (tooltip) {
           ctx.eventos.on(item, 'pointerenter', (ev) => {
-            tooltip.mostrar(conteudo(), ev.clientX, ev.clientY);
-            if (htmlNoTooltip) colocarHtmlNoTooltip(tooltip, htmlNoTooltip, opcoesDoHtml, ev);
+            // v3.9 (2.3): tooltip rico (desligado = só tooltip.mostrar, como antes).
+            const rico = mostrarTooltipRico(tooltip, { ...conteudo(), dados: { modelo, linha } }, config, ev.clientX, ev.clientY);
+            if (!rico && htmlNoTooltip) colocarHtmlNoTooltip(tooltip, htmlNoTooltip, opcoesDoHtml, ev);
           });
           ctx.eventos.on(item, 'pointermove', (ev) => tooltip.mover(ev.clientX, ev.clientY));
           ctx.eventos.on(item, 'pointerleave', () => tooltip.esconder());
@@ -635,6 +671,55 @@ function colocarHtmlNoTooltip(tooltip, html, opcoesDoHtml, ev) {
     if (ev && typeof tooltip.mover === 'function') tooltip.mover(ev.clientX, ev.clientY);
   } catch (_) {
     /* fica só o rótulo */
+  }
+}
+
+/**
+ * v3.9 (2.5): imagem do campo ao lado do valor. "URL do próprio valor": a
+ * imagem fica no lugar do texto da URL (o texto volta se a imagem falhar).
+ * "URL por modelo": o valor continua ao lado. Sem URL válida (ou sem
+ * "Imagens externas" para https), nada muda. Nunca lança.
+ */
+function colocarImagemNoValor({ estado, item, valorEl, c, celula, tamanho, imagensExternas, chave }) {
+  try {
+    const valor = celula && celula.value !== null && celula.value !== undefined ? celula.value : null;
+    if (valor === null || String(valor).trim() === '') return;
+    const imagem =
+      c.imagemModo === 'valor'
+        ? resolverImagem({ valorDoCampo: valor }, { modo: 'campo', imagensExternas })
+        : resolverImagem({ valor, nome: '' }, { modo: 'modelo', modelo: c.imagemModelo, imagensExternas, usarTabela: true, mapa: null });
+    if (!imagem) return;
+    if (!estado.cacheDeImagensMV) estado.cacheDeImagensMV = criarCacheDeImagens();
+    const altura = Math.max(12, Math.round((Number(tamanho) || 16) * 1.2));
+    const caixa = estado.cacheDeImagensMV.elemento(`mv-${chave}`, imagem, {
+      alt: c.rotulo,
+      largura: Math.round((altura * 4) / 3),
+      altura,
+      forma: 'arredondada',
+      imagensExternas,
+    });
+    if (!caixa) return;
+    const linha = valorEl.ownerDocument.createElement('div');
+    linha.className = 'mv-valor-com-imagem';
+    linha.style.display = 'flex';
+    linha.style.alignItems = 'center';
+    linha.style.gap = '6px';
+    linha.style.maxWidth = '100%';
+    linha.style.justifyContent = c.alinhamento === 'esquerda' ? 'flex-start' : c.alinhamento === 'direita' ? 'flex-end' : 'center';
+    item.insertBefore(linha, valorEl);
+    linha.appendChild(caixa);
+    linha.appendChild(valorEl);
+    if (c.imagemModo === 'valor') {
+      const img = caixa.querySelector('img');
+      if (img) {
+        valorEl.style.display = 'none';
+        img.addEventListener('error', () => {
+          valorEl.style.display = '';
+        });
+      }
+    }
+  } catch (_) {
+    /* segue sem imagem */
   }
 }
 

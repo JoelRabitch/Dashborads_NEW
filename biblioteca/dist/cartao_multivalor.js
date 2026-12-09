@@ -4413,6 +4413,318 @@
     }
   }
 
+  // src/core/imagem-do-item.js
+  var TABELA_DE_PAISES = Object.freeze({
+    armenia: "am",
+    australia: "au",
+    austria: "at",
+    belgium: "be",
+    brasil: "br",
+    brazil: "br",
+    canada: "ca",
+    chile: "cl",
+    colombia: "co",
+    "czech republic": "cz",
+    "el salvador": "sv",
+    france: "fr",
+    gabon: "ga",
+    germany: "de",
+    guatemala: "gt",
+    india: "in",
+    ireland: "ie",
+    italy: "it",
+    japan: "jp",
+    kazakhstan: "kz",
+    lebanon: "lb",
+    luxembourg: "lu",
+    malaysia: "my",
+    morocco: "ma",
+    mexico: "mx",
+    netherlands: "nl",
+    peru: "pe",
+    philippines: "ph",
+    poland: "pl",
+    portugal: "pt",
+    "puerto rico": "pr",
+    "reunion island": "re",
+    serbia: "rs",
+    "south korea": "kr",
+    spain: "es",
+    thailand: "th",
+    "united arab emirates": "ae",
+    "united kingdom": "gb",
+    "united states": "us",
+    uzbekistan: "uz",
+    venezuela: "ve"
+  });
+  function normalizarNome2(texto) {
+    if (texto === null || texto === void 0) return "";
+    return String(texto).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+  }
+  function codigoDoPais(nome, { usarTabela = true, mapa = null } = {}) {
+    const chave = normalizarNome2(nome);
+    if (!chave) return null;
+    if (mapa && mapa.has(chave)) return mapa.get(chave);
+    if (usarTabela && Object.prototype.hasOwnProperty.call(TABELA_DE_PAISES, chave)) return TABELA_DE_PAISES[chave];
+    return null;
+  }
+  var DATA_IMAGEM2 = /^data:image\/(png|jpe?g|gif|webp);base64,[a-z0-9+/=]+$/i;
+  var URL_HTTPS = /^https:\/\/[^\s"'<>\\`]+$/i;
+  var URL_HTTP = /^https?:\/\/[^\s"'<>\\`]+$/i;
+  function validarUrlDeImagem(valor, { imagensExternas = false, somenteHttps = false } = {}) {
+    if (typeof valor !== "string") return null;
+    const v = valor.trim();
+    if (!v) return null;
+    if (DATA_IMAGEM2.test(v)) return v;
+    if (!imagensExternas) return null;
+    return (somenteHttps ? URL_HTTPS : URL_HTTP).test(v) ? v : null;
+  }
+  function urlDoModelo(modelo, { iso = null, valor = "" } = {}) {
+    if (typeof modelo !== "string" || !modelo.trim()) return null;
+    let url = modelo.trim();
+    if (/\{iso\}/i.test(url)) {
+      if (!iso) return null;
+      url = url.replace(/\{iso\}/gi, encodeURIComponent(String(iso)));
+    }
+    if (/\{valor\}/i.test(url)) {
+      url = url.replace(/\{valor\}/gi, encodeURIComponent(valor === null || valor === void 0 ? "" : String(valor).trim()));
+    }
+    return URL_HTTPS.test(url) ? url : null;
+  }
+  function resolverImagem(item, opcoes) {
+    try {
+      if (!item || !opcoes || opcoes.modo === "nenhuma") return null;
+      if (opcoes.modo === "html") {
+        const html = typeof item.html === "string" ? item.html : "";
+        return html.trim() ? { tipo: "html", html } : null;
+      }
+      if (opcoes.modo === "campo") {
+        const url2 = validarUrlDeImagem(item.valorDoCampo === null || item.valorDoCampo === void 0 ? "" : String(item.valorDoCampo), {
+          imagensExternas: opcoes.imagensExternas
+        });
+        return url2 ? { tipo: "url", url: url2 } : null;
+      }
+      const candidatos = [item.valor, item.nome].filter((v) => v !== null && v !== void 0 && String(v).trim() !== "");
+      let iso = null;
+      for (const c of candidatos) {
+        iso = codigoDoPais(c, { usarTabela: opcoes.usarTabela, mapa: opcoes.mapa });
+        if (iso) break;
+      }
+      const valor = candidatos.length ? candidatos[0] : "";
+      const bruta = urlDoModelo(opcoes.modelo, { iso, valor });
+      const url = validarUrlDeImagem(bruta, { imagensExternas: opcoes.imagensExternas, somenteHttps: true });
+      return url ? { tipo: "url", url } : null;
+    } catch (_) {
+      return null;
+    }
+  }
+  var FALHAS = /* @__PURE__ */ new Set();
+  function criarCacheDeImagens() {
+    const porChave = /* @__PURE__ */ new Map();
+    function moldura(doc, { largura, altura, forma }) {
+      const caixa = doc.createElement("span");
+      caixa.className = "bl-imagem-item";
+      caixa.style.display = "inline-flex";
+      caixa.style.alignItems = "center";
+      caixa.style.justifyContent = "center";
+      caixa.style.flex = "0 0 auto";
+      caixa.style.overflow = "hidden";
+      caixa.style.width = `${largura}px`;
+      caixa.style.height = `${altura}px`;
+      caixa.style.borderRadius = forma === "circulo" ? "50%" : forma === "arredondada" ? "4px" : "1px";
+      return caixa;
+    }
+    function preparar(img, { alt, largura, altura }, url, caixa) {
+      img.setAttribute("referrerpolicy", "no-referrer");
+      img.setAttribute("loading", "lazy");
+      img.setAttribute("alt", alt === null || alt === void 0 ? "" : String(alt));
+      img.setAttribute("draggable", "false");
+      img.style.width = `${largura}px`;
+      img.style.height = `${altura}px`;
+      img.style.objectFit = "cover";
+      img.style.display = "block";
+      img.addEventListener("error", () => {
+        if (url) FALHAS.add(url);
+        if (img.parentNode) img.parentNode.removeChild(img);
+        caixa.dataset.falhou = "1";
+      });
+    }
+    return {
+      falhou: (url) => FALHAS.has(url),
+      /**
+       * Elemento da imagem do item (ou null).
+       * @param {string} chave identidade do item (série)
+       * @param {{tipo, url?, html?}|null} imagem de `resolverImagem`
+       * @param {{alt, largura, altura, forma?, imagensExternas?}} medidas
+       */
+      elemento(chave, imagem, medidas) {
+        try {
+          if (!imagem || typeof document === "undefined") return null;
+          const assinatura = `${imagem.tipo}|${imagem.url || imagem.html}|${medidas.largura}x${medidas.altura}|${medidas.forma || ""}`;
+          const guardado = porChave.get(chave);
+          if (guardado && guardado.assinatura === assinatura) {
+            return guardado.caixa.dataset.falhou === "1" ? null : guardado.caixa;
+          }
+          const caixa = moldura(document, medidas);
+          if (imagem.tipo === "url") {
+            if (FALHAS.has(imagem.url)) return null;
+            const img = document.createElement("img");
+            preparar(img, medidas, imagem.url, caixa);
+            img.setAttribute("src", imagem.url);
+            caixa.appendChild(img);
+          } else {
+            const temp = document.createElement("span");
+            const ok = inserirHtmlSeguro(temp, imagem.html, { imagensExternas: medidas.imagensExternas === true, linkRelativo: false });
+            if (!ok) return null;
+            for (const i of Array.from(temp.querySelectorAll("img"))) {
+              if (!i.getAttribute("src") && i.parentNode) i.parentNode.removeChild(i);
+            }
+            const primeira = temp.querySelector("img");
+            if (primeira) {
+              const url = validarUrlDeImagem(primeira.getAttribute("src"), { imagensExternas: medidas.imagensExternas === true });
+              if (!url || FALHAS.has(url)) return null;
+              const img = document.createElement("img");
+              preparar(img, medidas, url, caixa);
+              img.setAttribute("src", url);
+              caixa.appendChild(img);
+            } else {
+              if (!temp.textContent.trim()) return null;
+              while (temp.firstChild) caixa.appendChild(temp.firstChild);
+              caixa.style.fontSize = `${Math.max(8, Math.round(medidas.altura * 0.8))}px`;
+              caixa.style.whiteSpace = "nowrap";
+            }
+          }
+          porChave.set(chave, { assinatura, caixa });
+          return caixa;
+        } catch (_) {
+          return null;
+        }
+      }
+    };
+  }
+
+  // src/core/tooltip-rico.js
+  function opcoesDoTooltipRico(secao = "Intera\xE7\xE3o") {
+    return {
+      tooltipHtmlRico: {
+        type: "boolean",
+        label: "Tooltip com HTML completo",
+        section: secao,
+        default: false
+      },
+      campoDoTooltipHtml: {
+        type: "string",
+        label: "Campo do tooltip (HTML)",
+        section: secao,
+        default: "",
+        placeholder: "view.campo"
+      }
+    };
+  }
+  function textoDoCampoHtml(c) {
+    return c && typeof c.campoDoTooltipHtml === "string" ? c.campoDoTooltipHtml.trim() : "";
+  }
+  function tooltipRicoLigado(config, conteudo) {
+    return !!(conteudo && conteudo.dados && config && (config.tooltipHtmlRico === true || textoDoCampoHtml(config)));
+  }
+  function normalizarNome3(texto) {
+    return String(texto).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  }
+  function acharCampoDoModelo(modelo, nome) {
+    const alvo = String(nome || "").trim().toLowerCase();
+    if (!alvo || !modelo) return null;
+    const campos = (modelo.dimensoes || []).concat(modelo.medidas || []);
+    const testes = [
+      (c) => c.nome.toLowerCase() === alvo,
+      (c) => c.nome.toLowerCase().split(".").pop() === alvo,
+      (c) => String(c.rotuloCurto || "").toLowerCase() === alvo,
+      (c) => String(c.rotulo || "").toLowerCase() === alvo
+    ];
+    for (const t of testes) {
+      const achado = campos.find(t);
+      if (achado) return achado;
+    }
+    return null;
+  }
+  function valorDaVariavel(chave, variaveis, dados) {
+    var _a, _b;
+    const k = chave.trim();
+    const atual = (_b = (_a = variaveis[k]) != null ? _a : variaveis[k.toLowerCase()]) != null ? _b : variaveis[normalizarNome3(k)];
+    if (atual !== void 0 && atual !== null && typeof atual !== "object") return String(atual);
+    const m = /^(.*?)\._(value|rendered_value)$/i.exec(k);
+    const campo = acharCampoDoModelo(dados.modelo, m ? m[1] : k);
+    if (!campo || !dados.linha) return "";
+    if (m && m[2].toLowerCase() === "value") {
+      const bruto = dados.modelo.valorBruto(dados.linha, campo.nome, dados.chaveDoPivo);
+      return bruto === null || bruto === void 0 ? "" : String(bruto);
+    }
+    return dados.modelo.texto(dados.linha, campo.nome, dados.chaveDoPivo, "");
+  }
+  function trocarVariaveis(texto, variaveis, dados) {
+    return String(texto).replace(/\{\{\s*([^}]+?)\s*\}\}/g, (_, chave) => valorDaVariavel(chave, variaveis, dados));
+  }
+  function montarConteudoRico(conteudo, config) {
+    try {
+      if (!tooltipRicoLigado(config, conteudo) || typeof document === "undefined") return null;
+      const dados = conteudo.dados;
+      const opcoes = { imagensExternas: config.imagensExternas === true, linkRelativo: false };
+      const nomeDoCampo = textoDoCampoHtml(config);
+      if (nomeDoCampo && dados.modelo && dados.linha) {
+        const campo = acharCampoDoModelo(dados.modelo, nomeDoCampo);
+        const celula = campo ? dados.modelo.celula(dados.linha, campo.nome, dados.chaveDoPivo) : null;
+        const html = celula && typeof celula.html === "string" ? celula.html : "";
+        const caixa = document.createElement("div");
+        caixa.className = "bl-tooltip-rico";
+        if (html.trim() && inserirHtmlSeguro(caixa, html, opcoes)) return caixa;
+      }
+      const modelo = typeof config.modeloDeTooltip === "string" ? config.modeloDeTooltip.trim() : "";
+      if (config.tooltipHtmlRico === true && modelo) {
+        const caixa = document.createElement("div");
+        caixa.className = "bl-tooltip-rico";
+        if (!inserirHtmlSeguro(caixa, modelo, opcoes)) return null;
+        for (const i of Array.from(caixa.querySelectorAll("img"))) {
+          if (!i.getAttribute("src") && i.parentNode) i.parentNode.removeChild(i);
+        }
+        const variaveis = variaveisDoConteudo(conteudo);
+        const textos = [];
+        const andar = (no) => {
+          for (const filho of Array.from(no.childNodes)) {
+            if (filho.nodeType === 3) textos.push(filho);
+            else if (filho.nodeType === 1) {
+              if (filho.hasAttribute("title")) filho.setAttribute("title", trocarVariaveis(filho.getAttribute("title"), variaveis, dados));
+              andar(filho);
+            }
+          }
+        };
+        andar(caixa);
+        for (const t of textos) t.nodeValue = trocarVariaveis(t.nodeValue, variaveis, dados);
+        if (!caixa.textContent.trim() && !caixa.querySelector("img")) return null;
+        return caixa;
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+  function mostrarTooltipRico(tooltip, conteudo, config, x, y) {
+    if (!tooltip) return false;
+    tooltip.mostrar(conteudo, x, y);
+    try {
+      if (!tooltip.visivel || tooltip.fixo || !tooltipRicoLigado(config, conteudo)) return false;
+      const rico = montarConteudoRico(conteudo, config);
+      if (!rico) return false;
+      const el = tooltip.elemento;
+      const fechar = el.querySelector(".bl-tooltip-fechar");
+      for (const filho of Array.from(el.childNodes)) if (filho !== fechar) el.removeChild(filho);
+      if (fechar) el.insertBefore(rico, fechar);
+      else el.appendChild(rico);
+      tooltip.mover(x, y);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   // src/core/diagnostico-html.js
   var EMAIL = /[^\s@<>"'=]+@[^\s@<>"'=]+\.[^\s@<>"'=]+/g;
   function mascarar(texto) {
@@ -5198,6 +5510,11 @@
       digitosRolandoMV: s("Anima\xE7\xE3o", "boolean", "D\xEDgitos rolando", false)
     };
   }
+  var MODOS_DE_IMAGEM = [
+    { rotulo: "Nenhuma", valor: "nenhuma" },
+    { rotulo: "URL do pr\xF3prio valor", valor: "valor" },
+    { rotulo: "URL por modelo", valor: "modelo" }
+  ];
   function opcoesPorCampo(campo, ordem, ehMedida) {
     const k = `mv_${sanitizarChave(campo.nome)}_`;
     const secao = `Campo: ${campo.rotuloCurto}`;
@@ -5223,7 +5540,13 @@
         values: listaDeValores([{ rotulo: "Nenhum", valor: "nenhum" }].concat(listarIcones().map((i) => ({ rotulo: i.rotulo, valor: i.id }))))
       }),
       [`${k}meta`]: o("number", "Meta (barra/anel; 0 = 100%)", 0),
-      [`${k}usarHtml`]: o("boolean", "Usar HTML do LookML", false)
+      [`${k}usarHtml`]: o("boolean", "Usar HTML do LookML", false),
+      // v3.9 (2.5): imagem ao lado do valor.
+      [`${k}imagemModo`]: o("string", "Imagem ao lado do valor", "nenhuma", {
+        display: "select",
+        values: listaDeValores(MODOS_DE_IMAGEM)
+      }),
+      [`${k}imagemModelo`]: o("string", "Modelo da URL ({iso}, {valor})", "")
     };
   }
   function configDoCampo(config, campo, indice, ehMedida) {
@@ -5249,7 +5572,9 @@
       corValor: String(v("corValor", "")),
       icone: v("icone", "nenhum"),
       meta: Number(v("meta", 0)) || 0,
-      usarHtml: v("usarHtml", false) === true
+      usarHtml: v("usarHtml", false) === true,
+      imagemModo: MODOS_DE_IMAGEM.some((m) => m.valor === v("imagemModo", "nenhuma")) ? v("imagemModo", "nenhuma") : "nenhuma",
+      imagemModelo: String(v("imagemModelo", ""))
     };
   }
   function lerFaixas(texto) {
@@ -5279,7 +5604,9 @@
       opcoesGerais(),
       OPCAO_ESTILO_DO_ICONE,
       // 5.14f (v3): ícone por valor de um campo, no topo do cartão.
-      opcoesDeIconePorValor({ secao: "Cart\xE3o" })
+      opcoesDeIconePorValor({ secao: "Cart\xE3o" }),
+      // v3.9 (2.3): tooltip rico (desligado).
+      opcoesDoTooltipRico()
     ),
     exigencia: { dimensoesMin: 0, medidasMin: 0, aceitaPivo: false, exigeLinhas: true },
     opcoesDinamicas({ modelo }) {
@@ -5426,6 +5753,9 @@
             desenharValor({ el: valorEl, c: cc, texto, bruto, celula, tema, paleta, faixas, anim, config, modelo, linha, ctx, anteriores, chave });
             destacarMudanca(valorEl, anteriores.get(chave), bruto, config, anim);
           }
+          if (c.imagemModo !== "nenhuma") {
+            colocarImagemNoValor({ estado, item, valorEl, c, celula, tamanho: tamanhoValor, imagensExternas: opcoesDoHtml.imagensExternas, chave });
+          }
           const temLink = celula && Array.isArray(celula.links) && celula.links.length > 0;
           if (temLink) valorEl.classList.add(comHtml ? "mv-link-html" : "mv-link");
           const conteudo = () => comHtml ? { titulo: c.rotulo, linhas: [] } : { titulo: c.rotulo, linhas: [{ rotulo: c.rotulo, valor: texto }] };
@@ -5436,8 +5766,8 @@
           });
           if (tooltip) {
             ctx.eventos.on(item, "pointerenter", (ev) => {
-              tooltip.mostrar(conteudo(), ev.clientX, ev.clientY);
-              if (htmlNoTooltip) colocarHtmlNoTooltip(tooltip, htmlNoTooltip, opcoesDoHtml, ev);
+              const rico = mostrarTooltipRico(tooltip, { ...conteudo(), dados: { modelo, linha } }, config, ev.clientX, ev.clientY);
+              if (!rico && htmlNoTooltip) colocarHtmlNoTooltip(tooltip, htmlNoTooltip, opcoesDoHtml, ev);
             });
             ctx.eventos.on(item, "pointermove", (ev) => tooltip.mover(ev.clientX, ev.clientY));
             ctx.eventos.on(item, "pointerleave", () => tooltip.esconder());
@@ -5510,6 +5840,44 @@
       if (fechar) el.insertBefore(caixa, fechar);
       else el.appendChild(caixa);
       if (ev && typeof tooltip.mover === "function") tooltip.mover(ev.clientX, ev.clientY);
+    } catch (_) {
+    }
+  }
+  function colocarImagemNoValor({ estado, item, valorEl, c, celula, tamanho, imagensExternas, chave }) {
+    try {
+      const valor = celula && celula.value !== null && celula.value !== void 0 ? celula.value : null;
+      if (valor === null || String(valor).trim() === "") return;
+      const imagem = c.imagemModo === "valor" ? resolverImagem({ valorDoCampo: valor }, { modo: "campo", imagensExternas }) : resolverImagem({ valor, nome: "" }, { modo: "modelo", modelo: c.imagemModelo, imagensExternas, usarTabela: true, mapa: null });
+      if (!imagem) return;
+      if (!estado.cacheDeImagensMV) estado.cacheDeImagensMV = criarCacheDeImagens();
+      const altura = Math.max(12, Math.round((Number(tamanho) || 16) * 1.2));
+      const caixa = estado.cacheDeImagensMV.elemento(`mv-${chave}`, imagem, {
+        alt: c.rotulo,
+        largura: Math.round(altura * 4 / 3),
+        altura,
+        forma: "arredondada",
+        imagensExternas
+      });
+      if (!caixa) return;
+      const linha = valorEl.ownerDocument.createElement("div");
+      linha.className = "mv-valor-com-imagem";
+      linha.style.display = "flex";
+      linha.style.alignItems = "center";
+      linha.style.gap = "6px";
+      linha.style.maxWidth = "100%";
+      linha.style.justifyContent = c.alinhamento === "esquerda" ? "flex-start" : c.alinhamento === "direita" ? "flex-end" : "center";
+      item.insertBefore(linha, valorEl);
+      linha.appendChild(caixa);
+      linha.appendChild(valorEl);
+      if (c.imagemModo === "valor") {
+        const img = caixa.querySelector("img");
+        if (img) {
+          valorEl.style.display = "none";
+          img.addEventListener("error", () => {
+            valorEl.style.display = "";
+          });
+        }
+      }
     } catch (_) {
     }
   }

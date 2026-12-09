@@ -3205,6 +3205,8 @@ Ids marcados com ★ são novos (não existiam antes).
 | `tamanhoDoTooltip` | Mais | Mais | Tooltip · Tamanho da fonte do tooltip | Tooltip · Tamanho da fonte do tooltip (px) |
 | `copiarValorMV` | Mais | Mais | Duplo clique copia o valor | Clique · Duplo clique copia o valor |
 | `destacarItemMV` | Mais | Mais | Destacar item sob o mouse | Clique · Destacar item sob o mouse |
+| `tooltipHtmlRico` ★ | — | Mais | Tooltip com HTML completo | Tooltip · Tooltip com HTML completo |
+| `campoDoTooltipHtml` ★ | — | Mais | Tooltip · Campo do tooltip (HTML) |  |
 | `animacaoAtiva` | Mais | Mais | Animação · Ativar animações |  |
 | `duracaoDaAnimacao` | Mais | Mais | Animação · Duração (ms) |  |
 | `atrasoDaAnimacao` | Mais | Mais | Animação · Atraso inicial (ms) |  |
@@ -3241,6 +3243,8 @@ Ids marcados com ★ são novos (não existiam antes).
 | `mv_cliente_icone` | Estilo | Estilo | Campo Cliente · Ícone |  |
 | `mv_cliente_meta` | Estilo | Estilo | Campo Cliente · Meta | Campo Cliente · Meta (barra/anel; 0 = 100%) |
 | `mv_cliente_usarHtml` ★ | — | Estilo | Campo C… · Usar HTML do LookML | Campo Cliente · Usar HTML do LookML |
+| `mv_cliente_imagemModo` ★ | — | Estilo | Campo Cliente · Imagem ao lado do valor |  |
+| `mv_cliente_imagemModelo` ★ | — | Estilo | Campo Cliente · Modelo da URL | Campo Cliente · Modelo da URL ({iso}, {valor}) |
 | `mv_nivel_visivel` | Estilo | Estilo | Campo Nível · Mostrar |  |
 | `mv_nivel_ordem` | Estilo | Estilo | Campo Nível · Ordem |  |
 | `mv_nivel_rotulo` | Estilo | Estilo | Campo Nível · Rótulo |  |
@@ -3259,6 +3263,8 @@ Ids marcados com ★ são novos (não existiam antes).
 | `mv_nivel_icone` | Estilo | Estilo | Campo Nível · Ícone |  |
 | `mv_nivel_meta` | Estilo | Estilo | Campo Nível · Meta | Campo Nível · Meta (barra/anel; 0 = 100%) |
 | `mv_nivel_usarHtml` ★ | — | Estilo | Campo N… · Usar HTML do LookML | Campo Nível · Usar HTML do LookML |
+| `mv_nivel_imagemModo` ★ | — | Estilo | Campo Nível · Imagem ao lado do valor |  |
+| `mv_nivel_imagemModelo` ★ | — | Estilo | Campo Nível · Modelo da URL | Campo Nível · Modelo da URL ({iso}, {valor}) |
 | `mv_visitas_visivel` | Estilo | Estilo | Campo Visitas · Mostrar |  |
 | `mv_visitas_ordem` | Estilo | Estilo | Campo Visitas · Ordem |  |
 | `mv_visitas_rotulo` | Estilo | Estilo | Campo Visitas · Rótulo |  |
@@ -3277,6 +3283,8 @@ Ids marcados com ★ são novos (não existiam antes).
 | `mv_visitas_icone` | Estilo | Estilo | Campo Visitas · Ícone |  |
 | `mv_visitas_meta` | Estilo | Estilo | Campo Visitas · Meta | Campo Visitas · Meta (barra/anel; 0 = 100%) |
 | `mv_visitas_usarHtml` ★ | — | Estilo | Campo V… · Usar HTML do LookML | Campo Visitas · Usar HTML do LookML |
+| `mv_visitas_imagemModo` ★ | — | Estilo | Campo Visitas · Imagem ao lado do valor |  |
+| `mv_visitas_imagemModelo` ★ | — | Estilo | Campo Visitas · Modelo da URL | Campo Visitas · Modelo da URL ({iso}, {valor}) |
 | `mv_compras_visivel` | Estilo | Estilo | Campo Compras · Mostrar |  |
 | `mv_compras_ordem` | Estilo | Estilo | Campo Compras · Ordem |  |
 | `mv_compras_rotulo` | Estilo | Estilo | Campo Compras · Rótulo |  |
@@ -3295,6 +3303,8 @@ Ids marcados com ★ são novos (não existiam antes).
 | `mv_compras_icone` | Estilo | Estilo | Campo Compras · Ícone |  |
 | `mv_compras_meta` | Estilo | Estilo | Campo Compras · Meta | Campo Compras · Meta (barra/anel; 0 = 100%) |
 | `mv_compras_usarHtml` ★ | — | Estilo | Campo C… · Usar HTML do LookML | Campo Compras · Usar HTML do LookML |
+| `mv_compras_imagemModo` ★ | — | Estilo | Campo Compras · Imagem ao lado do valor |  |
+| `mv_compras_imagemModelo` ★ | — | Estilo | Campo Compras · Modelo da URL | Campo Compras · Modelo da URL ({iso}, {valor}) |
 | `mv_trocas_visivel` | Estilo | Estilo | Campo Trocas · Mostrar |  |
 | `mv_trocas_ordem` | Estilo | Estilo | Campo Trocas · Ordem |  |
 | `mv_trocas_rotulo` | Estilo | Estilo | Campo Trocas · Rótulo |  |
@@ -3313,6 +3323,8 @@ Ids marcados com ★ são novos (não existiam antes).
 | `mv_trocas_icone` | Estilo | Estilo | Campo Trocas · Ícone |  |
 | `mv_trocas_meta` | Estilo | Estilo | Campo Trocas · Meta | Campo Trocas · Meta (barra/anel; 0 = 100%) |
 | `mv_trocas_usarHtml` ★ | — | Estilo | Campo T… · Usar HTML do LookML | Campo Trocas · Usar HTML do LookML |
+| `mv_trocas_imagemModo` ★ | — | Estilo | Campo Trocas · Imagem ao lado do valor |  |
+| `mv_trocas_imagemModelo` ★ | — | Estilo | Campo Trocas · Modelo da URL | Campo Trocas · Modelo da URL ({iso}, {valor}) |
 | `mv_nota_visivel` | Estilo | Estilo | Campo Nota · Mostrar |  |
 | `mv_nota_ordem` | Estilo | Estilo | Campo Nota · Ordem |  |
 | `mv_nota_rotulo` | Estilo | Estilo | Campo Nota · Rótulo |  |
@@ -3331,6 +3343,8 @@ Ids marcados com ★ são novos (não existiam antes).
 | `mv_nota_icone` | Estilo | Estilo | Campo Nota · Ícone |  |
 | `mv_nota_meta` | Estilo | Estilo | Campo Nota · Meta (barra/anel; 0 = 100%) |  |
 | `mv_nota_usarHtml` ★ | — | Estilo | Campo N… · Usar HTML do LookML | Campo Nota · Usar HTML do LookML |
+| `mv_nota_imagemModo` ★ | — | Estilo | Campo Nota · Imagem ao lado do valor |  |
+| `mv_nota_imagemModelo` ★ | — | Estilo | Campo Nota · Modelo da URL | Campo Nota · Modelo da URL ({iso}, {valor}) |
 | `mv_estornos_visivel` | Estilo | Estilo | Campo Estornos · Mostrar |  |
 | `mv_estornos_ordem` | Estilo | Estilo | Campo Estornos · Ordem |  |
 | `mv_estornos_rotulo` | Estilo | Estilo | Campo Estornos · Rótulo |  |
@@ -3349,6 +3363,8 @@ Ids marcados com ★ são novos (não existiam antes).
 | `mv_estornos_icone` | Estilo | Estilo | Campo Estornos · Ícone |  |
 | `mv_estornos_meta` | Estilo | Estilo | Campo Estornos · Meta | Campo Estornos · Meta (barra/anel; 0 = 100%) |
 | `mv_estornos_usarHtml` ★ | — | Estilo | Campo E… · Usar HTML do LookML | Campo Estornos · Usar HTML do LookML |
+| `mv_estornos_imagemModo` ★ | — | Estilo | Campo Estornos · Imagem ao lado do valor |  |
+| `mv_estornos_imagemModelo` ★ | — | Estilo | Campo Estornos · Modelo da URL | Campo Estornos · Modelo da URL ({iso}, {valor}) |
 | `mv_pendentes_visivel` | Estilo | Estilo | Campo Pendentes · Mostrar |  |
 | `mv_pendentes_ordem` | Estilo | Estilo | Campo Pendentes · Ordem |  |
 | `mv_pendentes_rotulo` | Estilo | Estilo | Campo Pendentes · Rótulo |  |
@@ -3367,5 +3383,7 @@ Ids marcados com ★ são novos (não existiam antes).
 | `mv_pendentes_icone` | Estilo | Estilo | Campo Pendentes · Ícone |  |
 | `mv_pendentes_meta` | Estilo | Estilo | Campo Pendentes · Meta | Campo Pendentes · Meta (barra/anel; 0 = 100%) |
 | `mv_pendentes_usarHtml` ★ | — | Estilo | Campo P… · Usar HTML do LookML | Campo Pendentes · Usar HTML do LookML |
+| `mv_pendentes_imagemModo` ★ | — | Estilo | Campo Pendent… · Imagem ao lado do valor | Campo Pendentes · Imagem ao lado do valor |
+| `mv_pendentes_imagemModelo` ★ | — | Estilo | Campo Pendentes · Modelo da URL | Campo Pendentes · Modelo da URL ({iso}, {valor}) |
 
 </details>

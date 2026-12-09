@@ -4277,3 +4277,18 @@ docs/TESTE_NO_LOOKER.md, seção v3.8).
   antes do texto do título. Sem tooltip (fora do escopo).
 - test/kpi_vivo_v39 (bundle): config antiga igual à v3.8 (4 fixtures × 5
   variações), HTML estático, imagem, regra de ouro, fumaça.
+
+### 2.5 feito — cartao_multivalor (e 2.3 no cartão)
+- Por campo: `mv_<campo>_imagemModo` ("Imagem ao lado do valor":
+  nenhuma | valor | modelo) e `mv_<campo>_imagemModelo` ("Modelo da URL
+  ({iso}, {valor})"), via `resolverImagem`/`criarCacheDeImagens`; usa a
+  opção global `imagensExternas` que já existia (v3.5). O HTML do LookML
+  (v3.5/v3.6) não mudou.
+- DECISÃO: no modo "URL do próprio valor" a imagem fica no lugar do texto
+  da URL (o texto fica escondido e volta se a imagem falhar); no modo
+  "modelo" o valor continua ao lado. Altura = 1,2 × tamanho do valor.
+- Tooltip rico: `opcoesDoTooltipRico()`; `dados: {modelo, linha}`; o
+  "Tooltip com HTML" (v3.6) só age quando o rico não foi aplicado
+  (sem duplicar comportamento).
+- test/cartao_v39 (6): config antiga igual à v3.8 (4 fixtures × 5),
+  opções, modos de imagem, erro da imagem, tooltip rico + v3.6, fumaça.
