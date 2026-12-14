@@ -3216,6 +3216,57 @@
     }
     return linhas;
   }
+  var LIMITE_DO_CACHE = 5e4;
+  function criarMedidor({ folga = 0, real = null } = {}) {
+    const cache = /* @__PURE__ */ new Map();
+    const fator = 1 + Math.max(0, Number(folga) || 0) / 100;
+    const estatisticas = { medicoes: 0, consultas: 0 };
+    const medir2 = (texto, tamanho = 12, opcoes = {}) => {
+      const s = String(texto != null ? texto : "");
+      const negrito = !!(opcoes && opcoes.negrito);
+      const mono = !!(opcoes && opcoes.mono);
+      const chave = `${tamanho}|${negrito ? 1 : 0}${mono ? 1 : 0}|${s}`;
+      estatisticas.consultas += 1;
+      let w = cache.get(chave);
+      if (w === void 0) {
+        estatisticas.medicoes += 1;
+        let base = null;
+        if (real && s) {
+          try {
+            base = real(s, tamanho, { negrito, mono });
+          } catch (_) {
+            base = null;
+          }
+        }
+        if (!(Number.isFinite(base) && base >= 0)) base = larguraDoTexto(s, tamanho, { negrito, mono });
+        w = base * fator;
+        if (cache.size >= LIMITE_DO_CACHE) cache.clear();
+        cache.set(chave, w);
+      }
+      return w;
+    };
+    medir2.estatisticas = estatisticas;
+    return medir2;
+  }
+  function medicaoDoNavegador(familia2) {
+    if (typeof document === "undefined") return null;
+    const janela = document.defaultView || (typeof window !== "undefined" ? window : null);
+    const nav = janela && janela.navigator || (typeof navigator !== "undefined" ? navigator : null);
+    if (!nav || /jsdom/i.test(nav.userAgent || "")) return null;
+    let c2d = null;
+    try {
+      const canvas = document.createElement("canvas");
+      c2d = canvas.getContext ? canvas.getContext("2d") : null;
+    } catch (_) {
+      c2d = null;
+    }
+    if (!c2d || typeof c2d.measureText !== "function") return null;
+    const fam = familia2 || "sans-serif";
+    return (texto, tamanho, { negrito = false, mono = false } = {}) => {
+      c2d.font = `${negrito ? "700 " : ""}${tamanho}px ${mono ? "monospace" : fam}`;
+      return c2d.measureText(texto).width;
+    };
+  }
 
   // src/core/cabecalho.js
   var valores = (pares) => pares.map(([rotulo, valor]) => ({ [rotulo]: valor }));
@@ -5948,6 +5999,18 @@
             label: "Linhas de grade verticais",
             section: "Formato",
             default: true
+          },
+          // Depois da v3.11: espaço à direita da barra para o valor. 0 =
+          // automático (a largura do maior rótulo); mapas antigos não têm a
+          // opção e ficam no automático (a reserva fixa de 64 era o defeito).
+          reservaParaOValor: {
+            type: "number",
+            label: "Reserva p/ valor (px, 0 = auto)",
+            section: "Formato",
+            display: "number",
+            min: 0,
+            max: 400,
+            default: 0
           }
         },
         OPCOES_DO_ACUMULO,
@@ -6032,6 +6095,30 @@
       const barras = /* @__PURE__ */ new Map();
       const imagem = prepararImagens({ ctx, modelo, matriz, config });
       if (config.modoDebug === true) escreverEstruturaNoDebug(modelo, matriz);
+      const posicaoDoValor = rot.mostrar ? rot.posicao === "dentro" || rot.posicao === "centro" ? rot.posicao : "fora" : null;
+      const medirValor = posicaoDoValor === "fora" ? medidorDoValor(ctx, tema) : null;
+      const reservaDoValor = prepararReservaDoValor({
+        quadros,
+        escalaFixa: config.escalaFixa === true,
+        posicao: posicaoDoValor,
+        fixa: config.reservaParaOValor,
+        medir: medirValor,
+        tamanho: rot.tamanho,
+        negrito: rot.negrito,
+        texto: (item, total) => textoDoRotulo(rot, { valor: item.valor, nome: item.rotulo, total, valueFormat })
+      });
+      const debug = config.modoDebug === true && typeof console !== "undefined" && !!console.log;
+      if (debug) {
+        console.log("[bar_race] reserva do valor", {
+          modo: reservaDoValor.modo,
+          posicao: posicaoDoValor,
+          escalaFixa: config.escalaFixa === true,
+          maiorRotulo: Math.round(reservaDoValor.maiorLargura),
+          reserva: reservaDoValor.alvo(periodos.length - 1),
+          medicoes: medirValor ? medirValor.estatisticas.medicoes : 0
+        });
+      }
+      let avisouCorte = false;
       const fracoesDaGrade = [0.25, 0.5, 0.75, 1];
       const guias = config.mostrarGrade === false ? [] : fracoesDaGrade.map(() => {
         const g = criarEl("div", { classe: "bc-grade", pai: pista });
@@ -6057,10 +6144,18 @@
         const medidaDaImagem = imagem ? dimensoesDaImagem(imagem.opcoes, alturaDaBarra) : null;
         const espacoDaImagem = medidaDaImagem ? medidaDaImagem.largura + imagem.opcoes.folga + 6 : 0;
         const inicio = imagem && imagem.opcoes.posicao === "antes" ? inicioDaBarra + espacoDaImagem : inicioDaBarra;
-        const larguraUtil = Math.max(
-          20,
-          larguraDaPista - inicio - 64 - (imagem && imagem.opcoes.posicao === "ponta" ? espacoDaImagem : 0)
-        );
+        const ponta = imagem && imagem.opcoes.posicao === "ponta" ? espacoDaImagem : 0;
+        const larguraUtil = Math.max(20, larguraDaPista - inicio - reservaDoValor.proxima(instante) - ponta);
+        const sobra = larguraDaPista - inicio - larguraUtil - ponta - 6;
+        const apertado = posicaoDoValor === "fora" && sobra < reservaDoValor.larguraNoInstante(instante);
+        if (apertado && debug && !avisouCorte) {
+          avisouCorte = true;
+          console.log("[bar_race] valor cortado com retic\xEAncias", {
+            disponivel: Math.max(0, Math.floor(sobra)),
+            maiorRotulo: Math.round(reservaDoValor.larguraNoInstante(instante)),
+            larguraDoTile: larguraDaPista
+          });
+        }
         guias.forEach((g, k) => {
           g.style.left = `${inicio + fracoesDaGrade[k] * larguraUtil}px`;
         });
@@ -6107,6 +6202,16 @@
               textoDoRotulo(rot, { valor: item.valor, nome: item.rotulo, total: totalDoQuadro, valueFormat })
             );
             posicionarValor(barra, rot, larguraDaBarra, barra.imagem && imagem.opcoes.posicao === "ponta" ? espacoDaImagem : 0);
+            if (apertado || barra.cortado) {
+              limitarValor(barra, apertado ? larguraDaPista - inicio - larguraDaBarra - 6 - ponta : null);
+            }
+          }
+          if (ponta && barra.imagem) {
+            const oculta = inicio + larguraDaBarra + ponta > larguraDaPista;
+            if (oculta !== !!barra.bandeiraOculta) {
+              barra.bandeiraOculta = oculta;
+              barra.imagem.style.visibility = oculta ? "hidden" : "";
+            }
           }
         }
         for (const [chave, barra] of barras) {
@@ -6235,6 +6340,99 @@
     else if (posicao === "centro") base = `translateX(calc(-50% - ${larguraDaBarra / 2 + 6 + extra}px))`;
     const giro = rot.rotacao ? `rotate(${rot.rotacao}deg)` : "";
     barra.valor.style.transform = `${base} ${giro}`.trim();
+  }
+  function limitarValor(barra, limite) {
+    const s = barra.valor.style;
+    if (limite === null) {
+      barra.cortado = false;
+      s.maxWidth = "";
+      s.overflow = "";
+      s.textOverflow = "";
+      return;
+    }
+    barra.cortado = true;
+    s.maxWidth = `${Math.max(0, Math.floor(limite))}px`;
+    s.overflow = "hidden";
+    s.textOverflow = "ellipsis";
+  }
+  var RESERVA_PADRAO = 64;
+  var RESERVA_MAXIMA = 400;
+  function reservaAlvo(largura) {
+    const w = Number.isFinite(largura) && largura > 0 ? largura : 0;
+    return Math.max(RESERVA_PADRAO, Math.ceil((w + 8) / 8) * 8);
+  }
+  function suavizarReserva(anterior, alvo) {
+    if (!Number.isFinite(anterior)) return alvo;
+    if (alvo >= anterior) return alvo;
+    return anterior - alvo > 16 ? alvo : anterior;
+  }
+  function prepararReservaDoValor({
+    quadros = [],
+    escalaFixa = false,
+    posicao = "fora",
+    fixa = 0,
+    medir: medir2,
+    texto,
+    tamanho = 11,
+    negrito = false
+  }) {
+    const pedida = Number(fixa);
+    const reservaFixa = Number.isFinite(pedida) && pedida > 0 ? Math.min(RESERVA_MAXIMA, Math.round(pedida)) : 0;
+    const constante = (modo, valor) => ({
+      modo,
+      maiorLargura: 0,
+      larguraNoInstante: () => 0,
+      alvo: () => valor,
+      proxima: () => valor
+    });
+    if (posicao !== "fora") return constante("padrao", reservaFixa || RESERVA_PADRAO);
+    const larguras = quadros.map((quadro) => {
+      const total = quadro.reduce((a, item) => a + item.valor, 0);
+      let maior = 0;
+      for (const item of quadro) {
+        let w = 0;
+        try {
+          w = medir2(texto(item, total), tamanho, { negrito });
+        } catch (_) {
+          w = 0;
+        }
+        if (Number.isFinite(w) && w > maior) maior = w;
+      }
+      return maior;
+    });
+    const maiorLargura = larguras.length ? Math.max(...larguras) : 0;
+    const ultimo = larguras.length - 1;
+    const larguraNoInstante = (t) => {
+      if (ultimo < 0) return 0;
+      if (escalaFixa) return maiorLargura;
+      const x = Math.max(0, Math.min(ultimo, Number(t) || 0));
+      return Math.max(larguras[Math.floor(x)], larguras[Math.ceil(x)]);
+    };
+    if (reservaFixa) {
+      const c = constante("fixa", reservaFixa);
+      return Object.assign(c, { maiorLargura, larguraNoInstante });
+    }
+    const alvo = (t) => reservaAlvo(larguraNoInstante(t));
+    let atual = null;
+    return {
+      modo: "auto",
+      maiorLargura,
+      larguraNoInstante,
+      alvo,
+      proxima(t) {
+        atual = suavizarReserva(atual, alvo(t));
+        return atual;
+      }
+    };
+  }
+  function medidorDoValor(ctx, tema) {
+    const familia2 = tema && tema.fonte || "";
+    let m = ctx.estado.medidorDoValor;
+    if (!m || m.familia !== familia2) {
+      m = { familia: familia2, medir: criarMedidor({ real: medicaoDoNavegador(familia2 || void 0) }) };
+      ctx.estado.medidorDoValor = m;
+    }
+    return m.medir;
   }
   function quadroDoPeriodo({ series, periodo }) {
     const itens = [];

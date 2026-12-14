@@ -50,6 +50,16 @@
  * período e valor (com o acúmulo: "Acumulado" e "No período"). "Mostrar
  * tooltip" vem DESLIGADO neste gráfico (opção nova). Some a cada troca de
  * período e a cada atualização.
+ *
+ * Depois da v3.11 — reserva do valor pela largura real (correção): antes a
+ * largura útil da barra reservava 64 px FIXOS para o rótulo do valor, e um
+ * valor mais largo (ex.: "R$ 76,645,123,456.78") mais a bandeira "na ponta"
+ * passava da margem direita do tile. Agora, com o valor "fora", a reserva é
+ * a largura do maior rótulo (medida com cache, uma vez por desenho) + 8 px,
+ * em múltiplos de 8 e nunca menor que os 64 de antes; com a escala fixa, o
+ * maior de todos os períodos; sem ela, o do quadro, suavizado. "Reserva p/
+ * valor" (0 = automático) fixa o valor. Tile estreito demais: o rótulo é
+ * cortado com reticências (e o corte vai para o modo debug).
  */
 
 import { defineViz } from '../../core/define-viz.js';
@@ -61,6 +71,7 @@ import { lerRotulos, textoDoRotulo, estilizarRotulo, lerNumero } from '../../cor
 import { extrairMatriz, tratarNulos, opcaoDeOrigemDasSeries } from '../../core/series.js';
 import { formatarData, formatadorDeValueFormat } from '../../core/format.js';
 import { prepararAcumulado } from '../../core/acumular-series.js';
+import { criarMedidor, medicaoDoNavegador } from '../../core/medida-texto.js';
 import {
   opcoesDeImagem,
   lerOpcoesDeImagem,
@@ -218,6 +229,18 @@ export default defineViz({
           section: 'Formato',
           default: true,
         },
+        // Depois da v3.11: espaço à direita da barra para o valor. 0 =
+        // automático (a largura do maior rótulo); mapas antigos não têm a
+        // opção e ficam no automático (a reserva fixa de 64 era o defeito).
+        reservaParaOValor: {
+          type: 'number',
+          label: 'Reserva p/ valor (px, 0 = auto)',
+          section: 'Formato',
+          display: 'number',
+          min: 0,
+          max: 400,
+          default: 0,
+        },
       },
       OPCOES_DO_ACUMULO,
       opcoesDoTooltip(),
@@ -329,6 +352,33 @@ export default defineViz({
     const imagem = prepararImagens({ ctx, modelo, matriz, config });
     if (config.modoDebug === true) escreverEstruturaNoDebug(modelo, matriz);
 
+    // Reserva à direita da barra para o valor: medida aqui, uma vez por
+    // desenho (ver o topo do arquivo); cada quadro só consulta.
+    const posicaoDoValor = rot.mostrar ? (rot.posicao === 'dentro' || rot.posicao === 'centro' ? rot.posicao : 'fora') : null;
+    const medirValor = posicaoDoValor === 'fora' ? medidorDoValor(ctx, tema) : null;
+    const reservaDoValor = prepararReservaDoValor({
+      quadros,
+      escalaFixa: config.escalaFixa === true,
+      posicao: posicaoDoValor,
+      fixa: config.reservaParaOValor,
+      medir: medirValor,
+      tamanho: rot.tamanho,
+      negrito: rot.negrito,
+      texto: (item, total) => textoDoRotulo(rot, { valor: item.valor, nome: item.rotulo, total, valueFormat }),
+    });
+    const debug = config.modoDebug === true && typeof console !== 'undefined' && !!console.log;
+    if (debug) {
+      console.log('[bar_race] reserva do valor', {
+        modo: reservaDoValor.modo,
+        posicao: posicaoDoValor,
+        escalaFixa: config.escalaFixa === true,
+        maiorRotulo: Math.round(reservaDoValor.maiorLargura),
+        reserva: reservaDoValor.alvo(periodos.length - 1),
+        medicoes: medirValor ? medirValor.estatisticas.medicoes : 0,
+      });
+    }
+    let avisouCorte = false;
+
     // Linhas de grade: criadas uma vez por desenho completo; cada quadro só
     // as reposiciona (a largura útil pode mudar com a pista).
     const fracoesDaGrade = [0.25, 0.5, 0.75, 1];
@@ -369,10 +419,23 @@ export default defineViz({
       const medidaDaImagem = imagem ? dimensoesDaImagem(imagem.opcoes, alturaDaBarra) : null;
       const espacoDaImagem = medidaDaImagem ? medidaDaImagem.largura + imagem.opcoes.folga + 6 : 0;
       const inicio = imagem && imagem.opcoes.posicao === 'antes' ? inicioDaBarra + espacoDaImagem : inicioDaBarra;
-      const larguraUtil = Math.max(
-        20,
-        larguraDaPista - inicio - 64 - (imagem && imagem.opcoes.posicao === 'ponta' ? espacoDaImagem : 0)
-      );
+      const ponta = imagem && imagem.opcoes.posicao === 'ponta' ? espacoDaImagem : 0;
+      // A reserva do valor (antes: 64 px fixos — o defeito). A barra mínima
+      // continua 20 px.
+      const larguraUtil = Math.max(20, larguraDaPista - inicio - reservaDoValor.proxima(instante) - ponta);
+      // Sobra para o valor "fora" com a barra no máximo. Menos que o maior
+      // rótulo (tile estreito ou reserva fixa curta): cada valor ganha um
+      // limite de largura com reticências.
+      const sobra = larguraDaPista - inicio - larguraUtil - ponta - 6;
+      const apertado = posicaoDoValor === 'fora' && sobra < reservaDoValor.larguraNoInstante(instante);
+      if (apertado && debug && !avisouCorte) {
+        avisouCorte = true;
+        console.log('[bar_race] valor cortado com reticências', {
+          disponivel: Math.max(0, Math.floor(sobra)),
+          maiorRotulo: Math.round(reservaDoValor.larguraNoInstante(instante)),
+          larguraDoTile: larguraDaPista,
+        });
+      }
       guias.forEach((g, k) => {
         g.style.left = `${inicio + fracoesDaGrade[k] * larguraUtil}px`;
       });
@@ -419,6 +482,17 @@ export default defineViz({
             textoDoRotulo(rot, { valor: item.valor, nome: item.rotulo, total: totalDoQuadro, valueFormat })
           );
           posicionarValor(barra, rot, larguraDaBarra, barra.imagem && imagem.opcoes.posicao === 'ponta' ? espacoDaImagem : 0);
+          if (apertado || barra.cortado) {
+            limitarValor(barra, apertado ? larguraDaPista - inicio - larguraDaBarra - 6 - ponta : null);
+          }
+        }
+        if (ponta && barra.imagem) {
+          // Bandeira na ponta: some se nem ela couber (tile estreitíssimo).
+          const oculta = inicio + larguraDaBarra + ponta > larguraDaPista;
+          if (oculta !== !!barra.bandeiraOculta) {
+            barra.bandeiraOculta = oculta;
+            barra.imagem.style.visibility = oculta ? 'hidden' : '';
+          }
         }
       }
 
@@ -577,6 +651,134 @@ function posicionarValor(barra, rot, larguraDaBarra, extra = 0) {
   else if (posicao === 'centro') base = `translateX(calc(-50% - ${larguraDaBarra / 2 + 6 + extra}px))`;
   const giro = rot.rotacao ? `rotate(${rot.rotacao}deg)` : '';
   barra.valor.style.transform = `${base} ${giro}`.trim();
+}
+
+/**
+ * Limita a largura do valor "fora" com reticências (`limite` em px), ou
+ * desfaz o limite (`null`) quando volta a caber. Só toca no estilo quando
+ * precisa: sem aperto, o DOM fica como antes.
+ */
+function limitarValor(barra, limite) {
+  const s = barra.valor.style;
+  if (limite === null) {
+    barra.cortado = false;
+    s.maxWidth = '';
+    s.overflow = '';
+    s.textOverflow = '';
+    return;
+  }
+  barra.cortado = true;
+  s.maxWidth = `${Math.max(0, Math.floor(limite))}px`;
+  s.overflow = 'hidden';
+  s.textOverflow = 'ellipsis';
+}
+
+/* ------------------------------------------------------------------ */
+/* Reserva à direita da barra para o rótulo do valor (depois da v3.11)  */
+/* ------------------------------------------------------------------ */
+
+/** A reserva de antes: piso da automática e valor das posições dentro/centro. */
+const RESERVA_PADRAO = 64;
+const RESERVA_MAXIMA = 400;
+
+/**
+ * Reserva para um rótulo de `largura` px: + 8 de folga (cobre o gap de 6
+ * do flex), arredondada para cima em múltiplos de 8, nunca menor que 64.
+ */
+export function reservaAlvo(largura) {
+  const w = Number.isFinite(largura) && largura > 0 ? largura : 0;
+  return Math.max(RESERVA_PADRAO, Math.ceil((w + 8) / 8) * 8);
+}
+
+/**
+ * Suaviza a reserva entre quadros para a barra não tremer: crescer é
+ * imediato (senão o valor estoura a margem); diminuir, só quando a
+ * diferença passa de 16 px.
+ */
+export function suavizarReserva(anterior, alvo) {
+  if (!Number.isFinite(anterior)) return alvo;
+  if (alvo >= anterior) return alvo;
+  return anterior - alvo > 16 ? alvo : anterior;
+}
+
+/**
+ * Prepara a reserva do valor UMA vez por desenho: mede (com o medidor em
+ * cache) o rótulo de cada item de cada período e guarda só a maior largura
+ * por período. Cada quadro de animação só consulta esse vetor.
+ *
+ * @param {{quadros:Array, escalaFixa?:boolean, posicao?:string|null, fixa?:*,
+ *          medir:Function, texto:(item:object, total:number)=>string,
+ *          tamanho?:number, negrito?:boolean}} p
+ *   `posicao`: "fora" (padrão) mede; "dentro", "centro" ou null (sem
+ *   rótulos) ficam na reserva de antes, sem medir. `fixa` > 0: a "Reserva
+ *   p/ valor" do usuário (até 400).
+ * @returns {{modo:'auto'|'fixa'|'padrao', maiorLargura:number,
+ *            larguraNoInstante:(t:number)=>number, alvo:(t:number)=>number,
+ *            proxima:(t:number)=>number}}
+ */
+export function prepararReservaDoValor({
+  quadros = [], escalaFixa = false, posicao = 'fora', fixa = 0, medir, texto, tamanho = 11, negrito = false,
+}) {
+  const pedida = Number(fixa);
+  const reservaFixa = Number.isFinite(pedida) && pedida > 0 ? Math.min(RESERVA_MAXIMA, Math.round(pedida)) : 0;
+  const constante = (modo, valor) => ({
+    modo, maiorLargura: 0, larguraNoInstante: () => 0, alvo: () => valor, proxima: () => valor,
+  });
+  if (posicao !== 'fora') return constante('padrao', reservaFixa || RESERVA_PADRAO);
+
+  const larguras = quadros.map((quadro) => {
+    const total = quadro.reduce((a, item) => a + item.valor, 0);
+    let maior = 0;
+    for (const item of quadro) {
+      let w = 0;
+      try {
+        w = medir(texto(item, total), tamanho, { negrito });
+      } catch (_) {
+        w = 0;
+      }
+      if (Number.isFinite(w) && w > maior) maior = w;
+    }
+    return maior;
+  });
+  const maiorLargura = larguras.length ? Math.max(...larguras) : 0;
+  const ultimo = larguras.length - 1;
+  const larguraNoInstante = (t) => {
+    if (ultimo < 0) return 0;
+    if (escalaFixa) return maiorLargura;
+    const x = Math.max(0, Math.min(ultimo, Number(t) || 0));
+    return Math.max(larguras[Math.floor(x)], larguras[Math.ceil(x)]);
+  };
+  if (reservaFixa) {
+    const c = constante('fixa', reservaFixa);
+    return Object.assign(c, { maiorLargura, larguraNoInstante });
+  }
+  const alvo = (t) => reservaAlvo(larguraNoInstante(t));
+  let atual = null;
+  return {
+    modo: 'auto',
+    maiorLargura,
+    larguraNoInstante,
+    alvo,
+    proxima(t) {
+      atual = suavizarReserva(atual, alvo(t));
+      return atual;
+    },
+  };
+}
+
+/**
+ * Medidor do rótulo do valor: `canvas.measureText` no navegador (a
+ * estimativa nos testes), com cache por texto, tamanho e negrito. Vive no
+ * estado da instância: um redesenho com os mesmos textos não mede de novo.
+ */
+function medidorDoValor(ctx, tema) {
+  const familia = (tema && tema.fonte) || '';
+  let m = ctx.estado.medidorDoValor;
+  if (!m || m.familia !== familia) {
+    m = { familia, medir: criarMedidor({ real: medicaoDoNavegador(familia || undefined) }) };
+    ctx.estado.medidorDoValor = m;
+  }
+  return m.medir;
 }
 
 /**

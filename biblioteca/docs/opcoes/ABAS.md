@@ -2669,6 +2669,7 @@ Ids marcados com ★ são novos (não existiam antes).
 | `alturaDaBarra` | Visual | Estilo | Altura de cada barra | Altura de cada barra (px, 0 = divide o espaço) |
 | `larguraDoNome` | Visual | Estilo | Largura da coluna de nomes (px) |  |
 | `mostrarGrade` | Visual | Estilo | Linhas de grade verticais |  |
+| `reservaParaOValor` ★ | — | Estilo | Reserva p/ valor (px, 0 = auto) |  |
 | `imagemDaSerie` ★ | — | Estilo | Imagem ao lado do nome |  |
 | `campoDaImagem` ★ | — | Estilo | Campo com a URL da imagem |  |
 | `modeloDaImagem` ★ | — | Estilo | Modelo da URL ({iso}, {valor}) |  |

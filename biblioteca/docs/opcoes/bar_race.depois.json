@@ -99,6 +99,15 @@
     "dinamica": false
   },
   {
+    "id": "reservaParaOValor",
+    "label": "Reserva p/ valor (px, 0 = auto)",
+    "rotuloCompleto": "Reserva p/ valor (px, 0 = auto)",
+    "section": "Estilo",
+    "type": "number",
+    "default": 0,
+    "dinamica": false
+  },
+  {
     "id": "imagemDaSerie",
     "label": "Imagem ao lado do nome",
     "rotuloCompleto": "Imagem ao lado do nome",
