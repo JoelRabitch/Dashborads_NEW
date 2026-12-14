@@ -155,12 +155,21 @@ export function lerEspacos(config) {
 const semView = (nome) => String(nome).split('.').pop();
 
 /**
+ * Campos que as fórmulas enxergam: TODOS, inclusive os ocultos pelo Looker
+ * (v3.7, ver ocultos.js) — o dado existe; só não vira coluna.
+ */
+function camposDasFormulas(modelo) {
+  return modelo.camposDasFormulas || modelo;
+}
+
+/**
  * Resolvedor de campos de UMA linha. `chave` = chave do pivô (ou null);
  * `semPivo` = medidas lidas do total da linha.
  */
 function resolvedorDaLinha(modelo, linha, { chave = null, semPivo = false } = {}) {
   const campos = [];
-  for (const c of modelo.dimensoes) {
+  const todos = camposDasFormulas(modelo);
+  for (const c of todos.dimensoes) {
     campos.push({
       nomes: [c.nome, semView(c.nome), c.rotuloCurto, c.rotulo],
       valor: () => {
@@ -169,7 +178,7 @@ function resolvedorDaLinha(modelo, linha, { chave = null, semPivo = false } = {}
       },
     });
   }
-  for (const c of modelo.medidas) {
+  for (const c of todos.medidas) {
     campos.push({
       nomes: [c.nome, semView(c.nome), c.rotuloCurto, c.rotulo],
       valor: () => {
@@ -202,7 +211,7 @@ function avaliadorComCache(espaco, modelo, opcoes) {
 
 /** Total de um campo (do Looker, senão agregado nas linhas visíveis). */
 function totalDoCampo(modelo, nome, chave, indicesVisiveis, agregar, tipoDeAgregacao) {
-  const ehMedida = modelo.medidas.some((m) => m.nome === nome);
+  const ehMedida = camposDasFormulas(modelo).medidas.some((m) => m.nome === nome);
   if (!ehMedida) return { tem: false };
   const t = modelo.totais && modelo.totais.encontrados ? modelo.totais.porCampo[nome] : null;
   if (t) {
@@ -296,7 +305,8 @@ function montarColunaCalculada(e, modelo, { pivo, semPivo = false, larguraPadrao
       if (e.total === 'vazio' || !e.compilada.ok) return '';
       const campos = [];
       for (const nome of e.compilada.campos) {
-        const alvo = [...modelo.dimensoes, ...modelo.medidas].find((c) =>
+        const todos = camposDasFormulas(modelo);
+        const alvo = [...todos.dimensoes, ...todos.medidas].find((c) =>
           [c.nome, semView(c.nome), c.rotuloCurto, c.rotulo].some((n) => n && n.toLowerCase() === nome.toLowerCase())
         );
         if (!alvo) return '';

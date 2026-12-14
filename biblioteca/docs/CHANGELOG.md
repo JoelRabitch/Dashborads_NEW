@@ -2,6 +2,95 @@
 
 Formato: mais recente primeiro. Datas em AAAA-MM-DD.
 
+Cada versão abaixo é uma **tag Git** (`v3.N`), fixada num commit. As URLs
+do campo Main de cada tag estão em `dist/URLS.md` daquele commit. Datas =
+data do commit da tag (`git log -1 --format=%ad --date=short <tag>`).
+
+## [v3.11] — 2026-12-09
+
+v3.9, Fase 3 — estilos visuais do `diagrama_venn` (só ele mudou).
+- "Estilo visual do Venn": Atual (igual ao de antes) · Suave · Vívido ·
+  Contorno · Vidro · Escuro · Editorial; 3 paletas curadas; preenchimento,
+  sombra, brilho, mistura das interseções, fundo, estilo dos números e dos
+  nomes, efeito de entrada e "Áreas pelo total (aprox.)". Tudo desligado
+  por padrão.
+- Contraste ≥ 4,5:1, anti-colisão com pílula/etiqueta, filtro SVG com
+  alternativa, prefers-reduced-motion. Galeria `test/venn_visual.html`;
+  guia `docs/GUIA_VENN_ESTILOS.md`.
+
+## [v3.10] — 2026-12-08
+
+v3.9, Fase 2 — imagens e tooltip rico (mudaram `bar_race`,
+`barras_ranking_denso`, `kpi_vivo` e `cartao_multivalor`).
+- Módulo `core/imagem-do-item.js`: imagem ao lado do nome (HTML do
+  LookML, campo com URL, URL por modelo com `{iso}`/`{valor}`), cache,
+  "Imagens externas".
+- `barras_ranking_denso`: imagem ao lado do nome (antes, dentro, ponta).
+- Tooltip rico (`core/tooltip-rico.js`) no bar_race, ranking e cartão:
+  modelo HTML sanitizado com variáveis da linha, ou o `html:` de um campo.
+- `kpi_vivo`: HTML do LookML no valor e imagem ao lado do título.
+- `cartao_multivalor`: imagem por campo ao lado do valor.
+- Guia `docs/GUIA_HTML_E_IMAGENS.md`.
+
+## [v3.9] — 2026-12-08
+
+v3.9, Fase 1 — `bar_race` (só ele mudou).
+- "Acumular ao longo do tempo": por série, em ordem cronológica, com
+  reinício por ano/trimestre e período em curso marcado (`core/acumular-series.js`).
+- Imagem (bandeira) ao lado do nome da série; debug da estrutura do pivô.
+- Tooltip padrão (desligado por padrão neste gráfico).
+
+## [v3.8] — 2026-12-07
+
+`tabela_completa`: largura por coluna (correção), máximo e mínimo,
+arraste com o mouse (correção), "Se não couber" por coluna e layout
+"Super compacto". Guia `docs/GUIA_LARGURAS_TABELA.md`.
+
+## [v3.7] — 2026-12-07
+
+`tabela_completa`: respeita campos e pivôs ocultos do Looker, HTML do
+LookML em todos os layouts, opção para ocultar a contagem de linhas.
+
+## [v3.6] — 2026-12-07
+
+HTML do LookML: `cartao_multivalor` (alinhar HTML, tooltip sem texto cru,
+"Tooltip com HTML") e `tabela_completa` (célula com HTML sanitizado,
+altura fixa, só a janela visível, diagnóstico). Guia
+`docs/GUIA_HTML_LOOKML.md`.
+
+## [v3.5] — 2026-12-07
+
+`cartao_multivalor`: `html:` do LookML igual ao Looker nativo
+(`celula.html` primeiro, sanitizador compatível, layout que não corta,
+"Diagnóstico do HTML").
+
+## [v3.4] — 2026-11-26
+
+`tabela_completa`: grupos expandem com "Grupos começam abertos"
+desligado. `cartao_multivalor`: medida de texto e HTML do LookML
+opcional. Guia `docs/GUIA_FORMULAS.md`.
+
+## [v3.3] — 2026-10-30
+
+`arvores_multiplas` e `org_chart` se ajustam ao limite da célula (fonte,
+quebra, colunas, escala, rolagem), com redimensionamento estável.
+
+## [v3.2] — 2026-10-30
+
+Árvores: níveis estáveis ao expandir, espaço para rótulo e ícone. URLs
+por tag e por hash, repositório só em `config/repo.json`, guia
+`docs/MIGRACAO.md`.
+
+## [v3.1] — 2026-10-30
+
+Primeira tag. Reúne as correções v2 (2026-10-27: rótulos, cores, tooltip,
+hover, animação e build determinístico em todos os gráficos) e as
+melhorias v3: nova visualização `cartao_multivalor`, pacotes temáticos
+(pacote Café opcional), painel com 4 abas, cabeçalho único, tabela com 9
+layouts, fórmulas e busca, layout Moderno do Venn, ajustes no org_chart,
+árvores, bump_chart e dot_plot_denso. Biblioteca reduzida a 23 gráficos
+(os outros 32 em `_arquivados/`).
+
 ## [1.0.0] — 2026-10-24
 
 Biblioteca completa: **54 visualizações**, 1.286 testes, checagem de

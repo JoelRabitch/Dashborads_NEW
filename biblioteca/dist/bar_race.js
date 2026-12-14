@@ -2224,6 +2224,91 @@
     }
     return bloco;
   }
+  function blocoDeTooltip(opcoes = {}) {
+    const { secao = "Intera\xE7\xE3o" } = opcoes;
+    return {
+      mostrarTooltip: { type: "boolean", label: "Mostrar tooltip", section: secao, default: true },
+      tooltipPersonalizado: {
+        type: "boolean",
+        label: "Usar tooltip personalizado",
+        section: secao,
+        default: false
+      },
+      modeloDeTooltip: {
+        type: "string",
+        label: "Tooltip (HTML): {{categoria}} {{valor}} {{serie}} {{percentual}} ou {{campo}}; tags b, i, br, span; vazio = padr\xE3o",
+        section: secao,
+        default: "",
+        placeholder: "<b>{{categoria}}</b><br>{{valor}}"
+      },
+      tooltipComNomeCompleto: {
+        type: "boolean",
+        label: "Mostrar nome completo do campo no tooltip",
+        section: secao,
+        default: false
+      },
+      tooltipComValorBruto: {
+        type: "boolean",
+        label: "Mostrar tamb\xE9m o valor sem formata\xE7\xE3o",
+        section: secao,
+        default: false
+      },
+      // Novas nas correções v2 (módulo 2.3).
+      acaoDoClique: {
+        type: "string",
+        label: "A\xE7\xE3o do clique (Shift+clique sempre fixa; Esc solta)",
+        section: secao,
+        display: "select",
+        default: "drill",
+        values: listaDeValores([
+          { rotulo: "Drill do Looker", valor: "drill" },
+          { rotulo: "Fixar tooltip", valor: "fixar" },
+          { rotulo: "Nenhuma", valor: "nenhuma" }
+        ])
+      },
+      permitirHtmlDoLooker: {
+        type: "boolean",
+        label: "Permitir HTML do Looker nas vari\xE1veis do tooltip",
+        section: secao,
+        default: false
+      },
+      corDeFundoDoTooltip: {
+        type: "string",
+        label: "Cor de fundo do tooltip (vazio = do tema)",
+        section: secao,
+        display: "color",
+        default: "",
+        display_size: "half"
+      },
+      corDaBordaDoTooltip: {
+        type: "string",
+        label: "Cor da borda do tooltip",
+        section: secao,
+        display: "color",
+        default: "",
+        display_size: "half"
+      },
+      corDoTextoDoTooltip: {
+        type: "string",
+        label: "Cor do texto do tooltip (vazio = do tema)",
+        section: secao,
+        display: "color",
+        default: "",
+        display_size: "half"
+      },
+      tamanhoDoTooltip: {
+        type: "number",
+        label: "Tamanho da fonte do tooltip (px)",
+        section: secao,
+        display: "range",
+        min: 9,
+        max: 20,
+        step: 1,
+        default: 11,
+        display_size: "half"
+      }
+    };
+  }
   function blocoDeAnimacao(opcoes = {}) {
     const { secao = "Anima\xE7\xE3o", padraoAtiva = true, duracaoPadrao = 600 } = opcoes;
     return {
@@ -4651,6 +4736,966 @@
     return (antes + depois) / 2;
   }
 
+  // src/core/acumular-series.js
+  var RE_ANO = /^(\d{4})$/;
+  var RE_TRIMESTRE = /^(\d{4})[-\s]?[Qq]([1-4])$/;
+  var RE_MES = /^(\d{4})-(\d{1,2})$/;
+  var RE_DIA = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T\s].*)?$/;
+  function chaveDoPeriodo(valor) {
+    if (valor === null || valor === void 0) return null;
+    if (valor instanceof Date) {
+      if (!Number.isFinite(valor.getTime())) return null;
+      return montar(valor.getFullYear(), valor.getMonth() + 1, valor.getDate(), "dia");
+    }
+    const texto = String(valor).trim();
+    let m = RE_ANO.exec(texto);
+    if (m) return montar(Number(m[1]), null, null, "ano");
+    m = RE_TRIMESTRE.exec(texto);
+    if (m) {
+      const ano = Number(m[1]);
+      const tri = Number(m[2]);
+      return { ordem: ano * 1e4 + (tri - 1) * 300 + 1, ano, trimestre: tri, mes: null, dia: null, granularidade: "trimestre" };
+    }
+    m = RE_MES.exec(texto);
+    if (m) return montar(Number(m[1]), Number(m[2]), null, "mes");
+    m = RE_DIA.exec(texto);
+    if (m) return montar(Number(m[1]), Number(m[2]), Number(m[3]), "dia");
+    return null;
+  }
+  function montar(ano, mes, dia, granularidade) {
+    if (!Number.isFinite(ano)) return null;
+    if (mes !== null && !(mes >= 1 && mes <= 12)) return null;
+    if (dia !== null && !(dia >= 1 && dia <= 31)) return null;
+    const ordem = ano * 1e4 + (mes === null ? 0 : mes * 100) + (dia === null ? 0 : dia);
+    return { ordem, ano, trimestre: mes === null ? null : Math.ceil(mes / 3), mes, dia, granularidade };
+  }
+  function chaveDaCategoria(categoria) {
+    if (!categoria) return null;
+    const candidatos = [categoria.valorBruto, categoria.chave];
+    for (const c of candidatos) {
+      const k = chaveDoPeriodo(c);
+      if (k) return k;
+    }
+    return categoria.data instanceof Date ? chaveDoPeriodo(categoria.data) : null;
+  }
+  function numero(v) {
+    return typeof v === "number" && Number.isFinite(v) ? v : null;
+  }
+  function acumularSeries(matriz, opcoes = {}) {
+    const avisos = [];
+    const categoriasEntrada = matriz && Array.isArray(matriz.categorias) ? matriz.categorias : [];
+    const seriesEntrada = matriz && Array.isArray(matriz.series) ? matriz.series : [];
+    const reiniciar = opcoes && (opcoes.reiniciar === "ano" || opcoes.reiniciar === "trimestre") ? opcoes.reiniciar : "nunca";
+    const chaves = categoriasEntrada.map(chaveDaCategoria);
+    const ordenavel = categoriasEntrada.length > 0 && chaves.every(Boolean);
+    let ordem = categoriasEntrada.map((_, i) => i);
+    if (ordenavel) {
+      ordem.sort((a, b) => chaves[a].ordem - chaves[b].ordem || a - b);
+    } else if (categoriasEntrada.length > 1) {
+      avisos.push("per\xEDodos fora de ordem cronol\xF3gica: acumulado na ordem recebida");
+    }
+    const categorias = ordem.map((i) => categoriasEntrada[i]);
+    const chavesOrdenadas = ordem.map((i) => chaves[i]);
+    const reinicia = (k) => {
+      if (reiniciar === "nunca" || !ordenavel || k === 0) return false;
+      const a = chavesOrdenadas[k - 1];
+      const b = chavesOrdenadas[k];
+      if (b.ano !== a.ano) return true;
+      if (reiniciar === "trimestre") return b.trimestre !== null && b.trimestre !== a.trimestre;
+      return false;
+    };
+    if (reiniciar !== "nunca" && !ordenavel && categoriasEntrada.length > 1) {
+      avisos.push("rein\xEDcio do acumulado ignorado: per\xEDodos sem data");
+    }
+    const series = seriesEntrada.map((s) => {
+      const entrada = Array.isArray(s && s.valores) ? s.valores : [];
+      const valores2 = new Array(categorias.length).fill(null);
+      const valoresDoPeriodo = new Array(categorias.length).fill(null);
+      const valoresRecebidos = new Array(categorias.length).fill(null);
+      let soma = 0;
+      let comecou = false;
+      for (let k = 0; k < categorias.length; k++) {
+        if (reinicia(k)) soma = 0;
+        const v = numero(entrada[ordem[k]]);
+        valoresRecebidos[k] = v;
+        if (v !== null) {
+          comecou = true;
+          soma += v;
+        }
+        if (comecou) {
+          valores2[k] = soma;
+          valoresDoPeriodo[k] = v === null ? 0 : v;
+        }
+      }
+      return Object.assign({}, s, { valores: valores2, valoresDoPeriodo, valoresRecebidos });
+    });
+    return { categorias, series, ordenavel, avisos };
+  }
+  function limitarSeriesAcumuladas(series, { limite, agruparEmOutros = true } = {}) {
+    const lista = Array.isArray(series) ? series : [];
+    const n = Number(limite);
+    if (!Number.isFinite(n) || n <= 0 || lista.length <= n) return { series: lista, aviso: null };
+    const tamanho = (s) => s.valores.reduce((a, v) => v === null ? a : Math.max(a, Math.abs(v)), 0);
+    const ordenadas = lista.map((s, i) => ({ s, i, t: tamanho(s) }));
+    ordenadas.sort((a, b) => b.t - a.t || a.i - b.i);
+    const mantidas = ordenadas.slice(0, n).sort((a, b) => a.i - b.i).map((x) => x.s);
+    const resto = ordenadas.slice(n).map((x) => x.s);
+    if (agruparEmOutros === false) {
+      return { series: mantidas, aviso: `${resto.length} s\xE9rie(s) al\xE9m do limite de ${n} foram escondidas.` };
+    }
+    const quantidade = lista[0].valores.length;
+    const somar = (campo) => {
+      const saida = new Array(quantidade).fill(null);
+      for (const s of resto) {
+        const valores2 = s[campo] || [];
+        for (let k = 0; k < quantidade; k++) {
+          const v = valores2[k];
+          if (v === null || v === void 0) continue;
+          saida[k] = (saida[k] === null ? 0 : saida[k]) + v;
+        }
+      }
+      return saida;
+    };
+    const outros = {
+      chave: "__outros__",
+      rotulo: "Outros",
+      ehOutros: true,
+      valores: somar("valores"),
+      valoresDoPeriodo: somar("valoresDoPeriodo")
+    };
+    return {
+      series: mantidas.concat([outros]),
+      aviso: `${resto.length} s\xE9rie(s) al\xE9m do limite de ${n} foram somadas em "Outros".`
+    };
+  }
+  function parecemJaAcumulados(series) {
+    const lista = Array.isArray(series) ? series : [];
+    let avaliadas = 0;
+    let monotonicas = 0;
+    for (const s of lista) {
+      const valores2 = (s && Array.isArray(s.valores) ? s.valores : []).filter((v) => numero(v) !== null);
+      if (valores2.length < 6) continue;
+      avaliadas += 1;
+      let cresceu = 0;
+      let caiu = false;
+      for (let k = 1; k < valores2.length; k++) {
+        if (valores2[k] < valores2[k - 1]) {
+          caiu = true;
+          break;
+        }
+        if (valores2[k] > valores2[k - 1]) cresceu += 1;
+      }
+      if (!caiu && cresceu >= (valores2.length - 1) / 2) monotonicas += 1;
+    }
+    return avaliadas >= 2 && monotonicas >= 2 && monotonicas / avaliadas >= 0.8;
+  }
+  function periodoEmCurso(categoria, hoje = /* @__PURE__ */ new Date()) {
+    const k = chaveDaCategoria(categoria);
+    if (!k || !(hoje instanceof Date) || !Number.isFinite(hoje.getTime())) return false;
+    const ano = hoje.getFullYear();
+    const mes = hoje.getMonth() + 1;
+    if (k.ano !== ano) return false;
+    if (k.granularidade === "ano") return true;
+    if (k.granularidade === "trimestre") return k.trimestre === Math.ceil(mes / 3);
+    if (k.mes !== mes) return false;
+    if (k.granularidade === "mes") return true;
+    return k.dia === hoje.getDate();
+  }
+  var TEXTO_DO_REINICIO = { ano: " (reinicia a cada ano)", trimestre: " (reinicia a cada trimestre)" };
+  function prepararAcumulado(matriz, config = {}, { hoje = /* @__PURE__ */ new Date() } = {}) {
+    const c = config || {};
+    const reiniciar = c.reiniciarAcumulado === "ano" || c.reiniciarAcumulado === "trimestre" ? c.reiniciarAcumulado : "nunca";
+    const r = acumularSeries(matriz, { reiniciar });
+    const limite = limitarSeriesAcumuladas(r.series, {
+      limite: c.limiteDeSeries,
+      agruparEmOutros: c.agruparRestoEmOutros !== false
+    });
+    const jaAcumulados = parecemJaAcumulados(r.series.map((s) => ({ valores: s.valoresRecebidos })));
+    const ultimo = r.categorias[r.categorias.length - 1];
+    const parcial = c.marcarPeriodoEmCurso !== false && r.ordenavel && !!ultimo && periodoEmCurso(ultimo, hoje);
+    const notas = [`valores acumulados ao longo do tempo, por s\xE9rie${TEXTO_DO_REINICIO[reiniciar] || ""}`].concat(r.avisos).concat(jaAcumulados ? ["os valores j\xE1 parecem acumulados: desligue esta op\xE7\xE3o"] : []).concat(parcial ? ["o \xFAltimo per\xEDodo est\xE1 em curso (parcial)"] : []);
+    return {
+      categorias: r.categorias,
+      series: limite.series,
+      avisos: limite.aviso ? [limite.aviso] : [],
+      notas,
+      parcial,
+      jaAcumulados,
+      ordenavel: r.ordenavel,
+      reiniciar
+    };
+  }
+
+  // src/core/html-seguro.js
+  var TAGS_PERMITIDAS = /* @__PURE__ */ new Set([
+    // v3.4
+    "span",
+    "div",
+    "b",
+    "strong",
+    "i",
+    "em",
+    "u",
+    "small",
+    "br",
+    "p",
+    "sup",
+    "sub",
+    "img",
+    "a",
+    // v3.5 (o que o Looker nativo aceita no `html:`)
+    "table",
+    "thead",
+    "tbody",
+    "tfoot",
+    "tr",
+    "td",
+    "th",
+    "caption",
+    "ul",
+    "ol",
+    "li",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "hr",
+    "center",
+    "font",
+    "s",
+    "strike",
+    "del",
+    "ins",
+    "mark",
+    "code",
+    "pre",
+    "blockquote",
+    "abbr",
+    "wbr"
+  ]);
+  var TAGS_PROIBIDAS = /* @__PURE__ */ new Set([
+    "script",
+    "iframe",
+    "object",
+    "embed",
+    "style",
+    "link",
+    "form",
+    "input",
+    "frame",
+    "frameset",
+    "applet",
+    "base",
+    "meta",
+    "textarea",
+    "select",
+    "button",
+    "svg",
+    "math",
+    "template",
+    "noscript"
+  ]);
+  var ATRIBUTOS_GERAIS = /* @__PURE__ */ new Set(["style", "title", "class", "align", "valign", "width", "height"]);
+  var ATRIBUTOS_POR_TAG = {
+    img: /* @__PURE__ */ new Set(["src", "alt"]),
+    a: /* @__PURE__ */ new Set(["href"]),
+    font: /* @__PURE__ */ new Set(["color", "size", "face"]),
+    td: /* @__PURE__ */ new Set(["colspan", "rowspan"]),
+    th: /* @__PURE__ */ new Set(["colspan", "rowspan"]),
+    abbr: /* @__PURE__ */ new Set(["title"])
+  };
+  var CSS_PERIGOSO = /expression\s*\(|javascript\s*:|vbscript\s*:|\\|behavior\s*:|-moz-binding|image-set\s*\(|\bsrc\s*\(|position\s*:\s*(fixed|absolute)|z-index|@\s*import/i;
+  var CSS_URL = /url\s*\(/i;
+  var PROPRIEDADES_COM_IMAGEM = /* @__PURE__ */ new Set(["background", "background-image"]);
+  var DATA_IMAGEM = /^data:image\/(png|jpe?g|gif|webp);base64,[a-z0-9+/=\s]+$/i;
+  function urlSegura(valor) {
+    const v = String(valor || "").trim();
+    return /^https?:\/\/[^\s]+$/i.test(v) ? v : null;
+  }
+  function hrefRelativo(valor) {
+    const v = String(valor || "").trim();
+    return /^\/(?![/\\])[^\s\\]*$/.test(v) ? v : null;
+  }
+  function srcDeImagem(valor, imagensExternas) {
+    const absoluta = urlSegura(valor);
+    if (absoluta) return absoluta;
+    const v = String(valor || "").trim();
+    return imagensExternas && DATA_IMAGEM.test(v) ? v : null;
+  }
+  function dividirDeclaracoes(estilo) {
+    const saida = [];
+    let atual = "";
+    let parenteses = 0;
+    let aspas = "";
+    for (const ch of String(estilo || "")) {
+      if (aspas) {
+        if (ch === aspas) aspas = "";
+      } else if (ch === '"' || ch === "'") aspas = ch;
+      else if (ch === "(") parenteses += 1;
+      else if (ch === ")") parenteses = Math.max(0, parenteses - 1);
+      else if (ch === ";" && parenteses === 0) {
+        saida.push(atual);
+        atual = "";
+        continue;
+      }
+      atual += ch;
+    }
+    saida.push(atual);
+    return saida;
+  }
+  function urlsAceitas(propriedade, declaracao, imagensExternas) {
+    if (!imagensExternas || !PROPRIEDADES_COM_IMAGEM.has(propriedade)) return false;
+    const urls = declaracao.match(/url\s*\(([^)]*)\)/gi) || [];
+    if (!urls.length) return false;
+    if ((declaracao.match(/url\s*\(/gi) || []).length !== urls.length) return false;
+    return urls.every((u) => {
+      const dentro = u.replace(/^url\s*\(/i, "").replace(/\)$/, "").trim().replace(/^(['"])(.*)\1$/, "$2").trim();
+      return /^https:\/\/[^\s'"()]+$/i.test(dentro) || DATA_IMAGEM.test(dentro);
+    });
+  }
+  function anotar(relatorio, chave, valor) {
+    if (!relatorio || !Array.isArray(relatorio[chave])) return;
+    if (!relatorio[chave].includes(valor)) relatorio[chave].push(valor);
+  }
+  function estiloSeguro(estilo, opcoes) {
+    const imagensExternas = !!(opcoes && opcoes.imagensExternas === true);
+    const relatorio = opcoes && opcoes.relatorio;
+    return dividirDeclaracoes(estilo).map((d) => d.trim()).filter((d) => {
+      if (!d) return false;
+      const propriedade = d.split(":")[0].trim().toLowerCase();
+      let ok = !CSS_PERIGOSO.test(d);
+      if (ok && CSS_URL.test(d)) ok = urlsAceitas(propriedade, d, imagensExternas);
+      if (!ok) anotar(relatorio, "cssDescartado", propriedade.slice(0, 40));
+      return ok;
+    }).join("; ");
+  }
+  function valorDoAtributo(tag, nome, valor, opcoes) {
+    const v = String(valor == null ? "" : valor);
+    if (/javascript\s*:|vbscript\s*:/i.test(v)) return null;
+    switch (nome) {
+      case "style":
+        return estiloSeguro(v, opcoes) || null;
+      case "href":
+        return urlSegura(v) || (opcoes.linkRelativo ? hrefRelativo(v) : null);
+      case "src":
+        return srcDeImagem(v, opcoes.imagensExternas);
+      case "class":
+        return /^[\w\s-]*$/.test(v) && v.trim() ? v.trim() : null;
+      case "align":
+        return /^(left|right|center|justify)$/i.test(v.trim()) ? v.trim() : null;
+      case "valign":
+        return /^(top|middle|bottom|baseline)$/i.test(v.trim()) ? v.trim() : null;
+      case "width":
+      case "height":
+        return /^\d{1,5}(\.\d+)?%?$/.test(v.trim()) ? v.trim() : null;
+      case "colspan":
+      case "rowspan":
+        return /^\d{1,3}$/.test(v.trim()) ? v.trim() : null;
+      case "color":
+        return /^(#[0-9a-f]{3,8}|[a-z]{3,30}|rgba?\(\s*[\d.,%\s]+\))$/i.test(v.trim()) ? v.trim() : null;
+      case "size":
+        return /^[+-]?[1-7]$/.test(v.trim()) ? v.trim() : null;
+      case "face":
+        return /^[\w\s,'"-]{1,120}$/.test(v) ? v : null;
+      default:
+        return v;
+    }
+  }
+  var SELETOR_SIMPLES = /^(?:[a-z][a-z0-9]*)?(?:\.[a-z_-][\w-]*)*$/i;
+  function regrasDosEstilos(doc, relatorio) {
+    const saida = [];
+    const blocos = typeof doc.getElementsByTagName === "function" ? doc.getElementsByTagName("style") : doc.querySelectorAll("style");
+    if (!blocos.length) return saida;
+    for (const bloco of Array.from(blocos)) {
+      const css = String(bloco.textContent || "").replace(/\/\*[\s\S]*?\*\//g, "");
+      let i = 0;
+      while (i < css.length) {
+        const abre = css.indexOf("{", i);
+        if (abre < 0) break;
+        const seletor = css.slice(i, abre).trim();
+        let nivel = 1;
+        let j = abre + 1;
+        while (j < css.length && nivel > 0) {
+          if (css[j] === "{") nivel += 1;
+          else if (css[j] === "}") nivel -= 1;
+          j += 1;
+        }
+        const corpo = css.slice(abre + 1, j - 1);
+        i = j;
+        const semAt = seletor.replace(/^(\s*@[^;{]*;)+/, "").trim();
+        if (!semAt) continue;
+        if (semAt.startsWith("@") || corpo.includes("{")) {
+          anotar(relatorio, "seletoresIgnorados", semAt.slice(0, 60));
+          continue;
+        }
+        for (const s of semAt.split(",").map((x) => x.trim()).filter(Boolean)) {
+          if (!SELETOR_SIMPLES.test(s)) {
+            anotar(relatorio, "seletoresIgnorados", s.slice(0, 60));
+            continue;
+          }
+          let alvos = [];
+          try {
+            alvos = Array.from(doc.body.querySelectorAll(s));
+          } catch (_) {
+            anotar(relatorio, "seletoresIgnorados", s.slice(0, 60));
+            continue;
+          }
+          for (const el of alvos) saida.push([el, corpo]);
+        }
+      }
+    }
+    return saida;
+  }
+  function novoRelatorio() {
+    return { tags: [], tagsDescartadas: [], atributosDescartados: [], cssDescartado: [], seletoresIgnorados: [], motivo: "" };
+  }
+  function inserirHtmlSeguro(pai, html, opcoesCruas) {
+    let relatorio = null;
+    try {
+      const bruto = opcoesCruas && typeof opcoesCruas === "object" ? opcoesCruas : {};
+      if (bruto.relatorio && typeof bruto.relatorio === "object") {
+        relatorio = Object.assign(bruto.relatorio, novoRelatorio(), { motivo: "" });
+      }
+      const opcoes = { imagensExternas: bruto.imagensExternas === true, linkRelativo: bruto.linkRelativo === true, relatorio };
+      const sair = (motivo) => {
+        if (relatorio) relatorio.motivo = motivo;
+        return false;
+      };
+      if (!pai) return sair("false: sem elemento de destino");
+      if (typeof html !== "string" || !html.trim()) return sair("false: HTML vazio");
+      if (typeof DOMParser === "undefined") return sair("false: sem DOMParser");
+      const doc = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
+      if (!doc || !doc.body) return sair("false: HTML n\xE3o p\xF4de ser lido");
+      const doStyle = /* @__PURE__ */ new Map();
+      for (const [el, corpo] of regrasDosEstilos(doc, relatorio)) {
+        doStyle.set(el, (doStyle.has(el) ? `${doStyle.get(el)}; ` : "") + corpo);
+      }
+      const destinoDoc = pai.ownerDocument || document;
+      const frag = destinoDoc.createDocumentFragment();
+      const copiar = (origem, destino) => {
+        for (const no of Array.from(origem.childNodes)) {
+          if (no.nodeType === 3) {
+            destino.appendChild(destinoDoc.createTextNode(no.nodeValue));
+            continue;
+          }
+          if (no.nodeType !== 1) continue;
+          const nome = String(no.tagName || "").toLowerCase();
+          anotar(relatorio, "tags", nome);
+          if (TAGS_PROIBIDAS.has(nome)) {
+            anotar(relatorio, "tagsDescartadas", nome);
+            continue;
+          }
+          if (!TAGS_PERMITIDAS.has(nome)) {
+            anotar(relatorio, "tagsDescartadas", nome);
+            copiar(no, destino);
+            continue;
+          }
+          const novo = destinoDoc.createElement(nome);
+          const extras = ATRIBUTOS_POR_TAG[nome];
+          const atributos = Array.from(no.attributes).map((a) => [a.name.toLowerCase(), a.value]);
+          if (doStyle.has(no)) {
+            const inline = atributos.find(([a]) => a === "style");
+            const junto = doStyle.get(no) + (inline ? `; ${inline[1]}` : "");
+            if (inline) inline[1] = junto;
+            else atributos.push(["style", junto]);
+          }
+          for (const [a, valorCru] of atributos) {
+            if (a === "target" || a === "rel") continue;
+            const permitido = !a.startsWith("on") && (ATRIBUTOS_GERAIS.has(a) || extras && extras.has(a));
+            const valor = permitido ? valorDoAtributo(nome, a, valorCru, opcoes) : null;
+            if (valor === null) {
+              if (a !== "style") anotar(relatorio, "atributosDescartados", `${nome}[${a.slice(0, 30)}]`);
+              continue;
+            }
+            novo.setAttribute(a, valor);
+            if (a === "href" && !urlSegura(valor)) novo.setAttribute("data-mv-looker", "1");
+          }
+          if (nome === "a") {
+            novo.setAttribute("target", "_blank");
+            novo.setAttribute("rel", "noopener noreferrer");
+          }
+          if (nome === "img") {
+            novo.setAttribute("referrerpolicy", "no-referrer");
+            novo.setAttribute("loading", "lazy");
+          }
+          destino.appendChild(novo);
+          copiar(no, novo);
+        }
+      };
+      copiar(doc.body, frag);
+      const temTexto = String(frag.textContent || "").trim() !== "";
+      const temImagem = Array.from(frag.querySelectorAll("img")).some((img) => img.hasAttribute("src"));
+      if (!temTexto && !temImagem) return sair("false: sem conte\xFAdo vis\xEDvel depois da limpeza");
+      pai.appendChild(frag);
+      if (relatorio) relatorio.motivo = "inseriu";
+      return true;
+    } catch (e) {
+      if (relatorio) relatorio.motivo = `false: erro (${String(e && e.message || e).slice(0, 80)})`;
+      return false;
+    }
+  }
+
+  // src/core/imagem-do-item.js
+  var TABELA_DE_PAISES = Object.freeze({
+    armenia: "am",
+    australia: "au",
+    austria: "at",
+    belgium: "be",
+    brasil: "br",
+    brazil: "br",
+    canada: "ca",
+    chile: "cl",
+    colombia: "co",
+    "czech republic": "cz",
+    "el salvador": "sv",
+    france: "fr",
+    gabon: "ga",
+    germany: "de",
+    guatemala: "gt",
+    india: "in",
+    ireland: "ie",
+    italy: "it",
+    japan: "jp",
+    kazakhstan: "kz",
+    lebanon: "lb",
+    luxembourg: "lu",
+    malaysia: "my",
+    morocco: "ma",
+    mexico: "mx",
+    netherlands: "nl",
+    peru: "pe",
+    philippines: "ph",
+    poland: "pl",
+    portugal: "pt",
+    "puerto rico": "pr",
+    "reunion island": "re",
+    serbia: "rs",
+    "south korea": "kr",
+    spain: "es",
+    thailand: "th",
+    "united arab emirates": "ae",
+    "united kingdom": "gb",
+    "united states": "us",
+    uzbekistan: "uz",
+    venezuela: "ve"
+  });
+  function normalizarNome2(texto) {
+    if (texto === null || texto === void 0) return "";
+    return String(texto).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+  }
+  function lerMapaDeCodigos(texto) {
+    const mapa = /* @__PURE__ */ new Map();
+    if (typeof texto !== "string") return mapa;
+    for (const parte of texto.split(";")) {
+      const i = parte.indexOf("=");
+      if (i < 0) continue;
+      const nome = normalizarNome2(parte.slice(0, i));
+      const codigo = parte.slice(i + 1).trim().toLowerCase();
+      if (nome && /^[a-z0-9-]{1,12}$/.test(codigo)) mapa.set(nome, codigo);
+    }
+    return mapa;
+  }
+  function codigoDoPais(nome, { usarTabela = true, mapa = null } = {}) {
+    const chave = normalizarNome2(nome);
+    if (!chave) return null;
+    if (mapa && mapa.has(chave)) return mapa.get(chave);
+    if (usarTabela && Object.prototype.hasOwnProperty.call(TABELA_DE_PAISES, chave)) return TABELA_DE_PAISES[chave];
+    return null;
+  }
+  var DATA_IMAGEM2 = /^data:image\/(png|jpe?g|gif|webp);base64,[a-z0-9+/=]+$/i;
+  var URL_HTTPS = /^https:\/\/[^\s"'<>\\`]+$/i;
+  var URL_HTTP = /^https?:\/\/[^\s"'<>\\`]+$/i;
+  function validarUrlDeImagem(valor, { imagensExternas = false, somenteHttps = false } = {}) {
+    if (typeof valor !== "string") return null;
+    const v = valor.trim();
+    if (!v) return null;
+    if (DATA_IMAGEM2.test(v)) return v;
+    if (!imagensExternas) return null;
+    return (somenteHttps ? URL_HTTPS : URL_HTTP).test(v) ? v : null;
+  }
+  function urlDoModelo(modelo, { iso = null, valor = "" } = {}) {
+    if (typeof modelo !== "string" || !modelo.trim()) return null;
+    let url = modelo.trim();
+    if (/\{iso\}/i.test(url)) {
+      if (!iso) return null;
+      url = url.replace(/\{iso\}/gi, encodeURIComponent(String(iso)));
+    }
+    if (/\{valor\}/i.test(url)) {
+      url = url.replace(/\{valor\}/gi, encodeURIComponent(valor === null || valor === void 0 ? "" : String(valor).trim()));
+    }
+    return URL_HTTPS.test(url) ? url : null;
+  }
+  var FORMAS2 = /* @__PURE__ */ new Set(["retangulo", "arredondada", "circulo"]);
+  var POSICOES = /* @__PURE__ */ new Set(["antes", "dentro", "ponta"]);
+  var MODOS = /* @__PURE__ */ new Set(["nenhuma", "html", "campo", "modelo"]);
+  function lerOpcoesDeImagem(config = {}) {
+    const c = config || {};
+    const num2 = (v, padrao) => typeof v === "number" && Number.isFinite(v) ? v : Number.isFinite(Number(v)) && v !== "" && v !== null ? Number(v) : padrao;
+    return {
+      modo: MODOS.has(c.imagemDaSerie) ? c.imagemDaSerie : "nenhuma",
+      imagensExternas: c.imagensExternas === true,
+      campo: typeof c.campoDaImagem === "string" ? c.campoDaImagem.trim() : "",
+      modelo: typeof c.modeloDaImagem === "string" ? c.modeloDaImagem.trim() : "",
+      usarTabela: c.usarTabelaDePaises !== false,
+      mapa: lerMapaDeCodigos(c.mapaDeCodigos),
+      altura: Math.max(0, Math.min(200, num2(c.alturaDaImagem, 0))),
+      forma: FORMAS2.has(c.formaDaImagem) ? c.formaDaImagem : "retangulo",
+      posicao: POSICOES.has(c.posicaoDaImagem) ? c.posicaoDaImagem : "antes",
+      folga: Math.max(0, Math.min(40, num2(c.folgaDaImagem, 4)))
+    };
+  }
+  function resolverImagem(item, opcoes) {
+    try {
+      if (!item || !opcoes || opcoes.modo === "nenhuma") return null;
+      if (opcoes.modo === "html") {
+        const html = typeof item.html === "string" ? item.html : "";
+        return html.trim() ? { tipo: "html", html } : null;
+      }
+      if (opcoes.modo === "campo") {
+        const url2 = validarUrlDeImagem(item.valorDoCampo === null || item.valorDoCampo === void 0 ? "" : String(item.valorDoCampo), {
+          imagensExternas: opcoes.imagensExternas
+        });
+        return url2 ? { tipo: "url", url: url2 } : null;
+      }
+      const candidatos = [item.valor, item.nome].filter((v) => v !== null && v !== void 0 && String(v).trim() !== "");
+      let iso = null;
+      for (const c of candidatos) {
+        iso = codigoDoPais(c, { usarTabela: opcoes.usarTabela, mapa: opcoes.mapa });
+        if (iso) break;
+      }
+      const valor = candidatos.length ? candidatos[0] : "";
+      const bruta = urlDoModelo(opcoes.modelo, { iso, valor });
+      const url = validarUrlDeImagem(bruta, { imagensExternas: opcoes.imagensExternas, somenteHttps: true });
+      return url ? { tipo: "url", url } : null;
+    } catch (_) {
+      return null;
+    }
+  }
+  function dimensoesDaImagem(opcoes, alturaDaLinha) {
+    const linha = Math.max(8, Number(alturaDaLinha) || 0);
+    const pedida = opcoes && opcoes.altura > 0 ? opcoes.altura : linha - 4;
+    const altura = Math.round(Math.max(8, Math.min(linha, pedida)));
+    const largura = opcoes && opcoes.forma === "circulo" ? altura : Math.round(altura * 4 / 3);
+    return { largura, altura };
+  }
+  var FALHAS = /* @__PURE__ */ new Set();
+  function criarCacheDeImagens() {
+    const porChave = /* @__PURE__ */ new Map();
+    function moldura(doc, { largura, altura, forma }) {
+      const caixa = doc.createElement("span");
+      caixa.className = "bl-imagem-item";
+      caixa.style.display = "inline-flex";
+      caixa.style.alignItems = "center";
+      caixa.style.justifyContent = "center";
+      caixa.style.flex = "0 0 auto";
+      caixa.style.overflow = "hidden";
+      caixa.style.width = `${largura}px`;
+      caixa.style.height = `${altura}px`;
+      caixa.style.borderRadius = forma === "circulo" ? "50%" : forma === "arredondada" ? "4px" : "1px";
+      return caixa;
+    }
+    function preparar(img, { alt, largura, altura }, url, caixa) {
+      img.setAttribute("referrerpolicy", "no-referrer");
+      img.setAttribute("loading", "lazy");
+      img.setAttribute("alt", alt === null || alt === void 0 ? "" : String(alt));
+      img.setAttribute("draggable", "false");
+      img.style.width = `${largura}px`;
+      img.style.height = `${altura}px`;
+      img.style.objectFit = "cover";
+      img.style.display = "block";
+      img.addEventListener("error", () => {
+        if (url) FALHAS.add(url);
+        if (img.parentNode) img.parentNode.removeChild(img);
+        caixa.dataset.falhou = "1";
+      });
+    }
+    return {
+      falhou: (url) => FALHAS.has(url),
+      /**
+       * Elemento da imagem do item (ou null).
+       * @param {string} chave identidade do item (série)
+       * @param {{tipo, url?, html?}|null} imagem de `resolverImagem`
+       * @param {{alt, largura, altura, forma?, imagensExternas?}} medidas
+       */
+      elemento(chave, imagem, medidas) {
+        try {
+          if (!imagem || typeof document === "undefined") return null;
+          const assinatura = `${imagem.tipo}|${imagem.url || imagem.html}|${medidas.largura}x${medidas.altura}|${medidas.forma || ""}`;
+          const guardado = porChave.get(chave);
+          if (guardado && guardado.assinatura === assinatura) {
+            return guardado.caixa.dataset.falhou === "1" ? null : guardado.caixa;
+          }
+          const caixa = moldura(document, medidas);
+          if (imagem.tipo === "url") {
+            if (FALHAS.has(imagem.url)) return null;
+            const img = document.createElement("img");
+            preparar(img, medidas, imagem.url, caixa);
+            img.setAttribute("src", imagem.url);
+            caixa.appendChild(img);
+          } else {
+            const temp = document.createElement("span");
+            const ok = inserirHtmlSeguro(temp, imagem.html, { imagensExternas: medidas.imagensExternas === true, linkRelativo: false });
+            if (!ok) return null;
+            for (const i of Array.from(temp.querySelectorAll("img"))) {
+              if (!i.getAttribute("src") && i.parentNode) i.parentNode.removeChild(i);
+            }
+            const primeira = temp.querySelector("img");
+            if (primeira) {
+              const url = validarUrlDeImagem(primeira.getAttribute("src"), { imagensExternas: medidas.imagensExternas === true });
+              if (!url || FALHAS.has(url)) return null;
+              const img = document.createElement("img");
+              preparar(img, medidas, url, caixa);
+              img.setAttribute("src", url);
+              caixa.appendChild(img);
+            } else {
+              if (!temp.textContent.trim()) return null;
+              while (temp.firstChild) caixa.appendChild(temp.firstChild);
+              caixa.style.fontSize = `${Math.max(8, Math.round(medidas.altura * 0.8))}px`;
+              caixa.style.whiteSpace = "nowrap";
+            }
+          }
+          porChave.set(chave, { assinatura, caixa });
+          return caixa;
+        } catch (_) {
+          return null;
+        }
+      }
+    };
+  }
+  function opcoesDeImagem({ modos = ["nenhuma", "html", "campo", "modelo"], comPosicao = true, secao = "Formato" } = {}) {
+    const ROTULOS = {
+      nenhuma: "Nenhuma (padr\xE3o)",
+      html: "HTML do campo da s\xE9rie",
+      campo: "URL de um campo",
+      modelo: "URL por modelo"
+    };
+    const opcoes = {
+      imagemDaSerie: {
+        type: "string",
+        label: "Imagem ao lado do nome",
+        section: secao,
+        display: "select",
+        default: "nenhuma",
+        values: listaDeValores(modos.filter((m) => ROTULOS[m]).map((m) => ({ rotulo: ROTULOS[m], valor: m })))
+      },
+      campoDaImagem: {
+        type: "string",
+        label: "Campo com a URL da imagem",
+        section: secao,
+        default: "",
+        placeholder: "view.campo"
+      },
+      modeloDaImagem: {
+        type: "string",
+        label: "Modelo da URL ({iso}, {valor})",
+        section: secao,
+        default: ""
+      },
+      usarTabelaDePaises: {
+        type: "boolean",
+        label: "Tabela de pa\xEDses ({iso})",
+        section: secao,
+        default: true
+      },
+      mapaDeCodigos: {
+        type: "string",
+        label: "C\xF3digos: Nome=cod; Nome=cod",
+        section: secao,
+        default: ""
+      },
+      alturaDaImagem: {
+        type: "number",
+        label: "Altura da imagem (px, 0 = linha)",
+        section: secao,
+        display: "number",
+        default: 0
+      },
+      formaDaImagem: {
+        type: "string",
+        label: "Forma da imagem",
+        section: secao,
+        display: "select",
+        default: "retangulo",
+        values: listaDeValores([
+          { rotulo: "Ret\xE2ngulo", valor: "retangulo" },
+          { rotulo: "Arredondada", valor: "arredondada" },
+          { rotulo: "C\xEDrculo", valor: "circulo" }
+        ])
+      },
+      posicaoDaImagem: {
+        type: "string",
+        label: "Posi\xE7\xE3o da imagem",
+        section: secao,
+        display: "select",
+        default: "antes",
+        values: listaDeValores([
+          { rotulo: "Antes do nome", valor: "antes" },
+          { rotulo: "Dentro da barra", valor: "dentro" },
+          { rotulo: "Na ponta da barra", valor: "ponta" }
+        ])
+      },
+      folgaDaImagem: {
+        type: "number",
+        label: "Folga da imagem (px)",
+        section: secao,
+        display: "number",
+        default: 4
+      },
+      // Mesmo id e rótulo do cartao_multivalor (v3.5).
+      imagensExternas: {
+        type: "boolean",
+        label: "Imagens externas",
+        section: "Avan\xE7ado",
+        default: false
+      }
+    };
+    if (!comPosicao) delete opcoes.posicaoDaImagem;
+    return opcoes;
+  }
+  function acharCelula(objeto, nome) {
+    if (!objeto || typeof objeto !== "object" || !nome) return void 0;
+    if (Object.prototype.hasOwnProperty.call(objeto, nome)) return objeto[nome];
+    const alvo = String(nome).toLowerCase();
+    for (const chave of Object.keys(objeto)) {
+      const k = chave.toLowerCase();
+      if (k === alvo || k.split(".").pop() === alvo || k.split(".").pop() === alvo.split(".").pop()) return objeto[chave];
+    }
+    return void 0;
+  }
+  function descreverEstrutura(objeto, profundidade = 3) {
+    if (objeto === null) return "null";
+    if (Array.isArray(objeto)) return `array(${objeto.length})`;
+    if (typeof objeto !== "object") return typeof objeto;
+    if (profundidade <= 0) return "object";
+    const saida = {};
+    for (const chave of Object.keys(objeto).slice(0, 30)) saida[chave] = descreverEstrutura(objeto[chave], profundidade - 1);
+    return saida;
+  }
+
+  // src/core/tooltip-rico.js
+  function opcoesDoTooltipRico(secao = "Intera\xE7\xE3o") {
+    return {
+      tooltipHtmlRico: {
+        type: "boolean",
+        label: "Tooltip com HTML completo",
+        section: secao,
+        default: false
+      },
+      campoDoTooltipHtml: {
+        type: "string",
+        label: "Campo do tooltip (HTML)",
+        section: secao,
+        default: "",
+        placeholder: "view.campo"
+      }
+    };
+  }
+  function textoDoCampoHtml(c) {
+    return c && typeof c.campoDoTooltipHtml === "string" ? c.campoDoTooltipHtml.trim() : "";
+  }
+  function tooltipRicoLigado(config, conteudo) {
+    return !!(conteudo && conteudo.dados && config && (config.tooltipHtmlRico === true || textoDoCampoHtml(config)));
+  }
+  function normalizarNome3(texto) {
+    return String(texto).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  }
+  function acharCampoDoModelo(modelo, nome) {
+    const alvo = String(nome || "").trim().toLowerCase();
+    if (!alvo || !modelo) return null;
+    const campos = (modelo.dimensoes || []).concat(modelo.medidas || []);
+    const testes = [
+      (c) => c.nome.toLowerCase() === alvo,
+      (c) => c.nome.toLowerCase().split(".").pop() === alvo,
+      (c) => String(c.rotuloCurto || "").toLowerCase() === alvo,
+      (c) => String(c.rotulo || "").toLowerCase() === alvo
+    ];
+    for (const t of testes) {
+      const achado = campos.find(t);
+      if (achado) return achado;
+    }
+    return null;
+  }
+  function valorDaVariavel(chave, variaveis, dados) {
+    var _a, _b;
+    const k = chave.trim();
+    const atual = (_b = (_a = variaveis[k]) != null ? _a : variaveis[k.toLowerCase()]) != null ? _b : variaveis[normalizarNome3(k)];
+    if (atual !== void 0 && atual !== null && typeof atual !== "object") return String(atual);
+    const m = /^(.*?)\._(value|rendered_value)$/i.exec(k);
+    const campo = acharCampoDoModelo(dados.modelo, m ? m[1] : k);
+    if (!campo || !dados.linha) return "";
+    if (m && m[2].toLowerCase() === "value") {
+      const bruto = dados.modelo.valorBruto(dados.linha, campo.nome, dados.chaveDoPivo);
+      return bruto === null || bruto === void 0 ? "" : String(bruto);
+    }
+    return dados.modelo.texto(dados.linha, campo.nome, dados.chaveDoPivo, "");
+  }
+  function trocarVariaveis(texto, variaveis, dados) {
+    return String(texto).replace(/\{\{\s*([^}]+?)\s*\}\}/g, (_, chave) => valorDaVariavel(chave, variaveis, dados));
+  }
+  function montarConteudoRico(conteudo, config) {
+    try {
+      if (!tooltipRicoLigado(config, conteudo) || typeof document === "undefined") return null;
+      const dados = conteudo.dados;
+      const opcoes = { imagensExternas: config.imagensExternas === true, linkRelativo: false };
+      const nomeDoCampo = textoDoCampoHtml(config);
+      if (nomeDoCampo && dados.modelo && dados.linha) {
+        const campo = acharCampoDoModelo(dados.modelo, nomeDoCampo);
+        const celula = campo ? dados.modelo.celula(dados.linha, campo.nome, dados.chaveDoPivo) : null;
+        const html = celula && typeof celula.html === "string" ? celula.html : "";
+        const caixa = document.createElement("div");
+        caixa.className = "bl-tooltip-rico";
+        if (html.trim() && inserirHtmlSeguro(caixa, html, opcoes)) return caixa;
+      }
+      const modelo = typeof config.modeloDeTooltip === "string" ? config.modeloDeTooltip.trim() : "";
+      if (config.tooltipHtmlRico === true && modelo) {
+        const caixa = document.createElement("div");
+        caixa.className = "bl-tooltip-rico";
+        if (!inserirHtmlSeguro(caixa, modelo, opcoes)) return null;
+        for (const i of Array.from(caixa.querySelectorAll("img"))) {
+          if (!i.getAttribute("src") && i.parentNode) i.parentNode.removeChild(i);
+        }
+        const variaveis = variaveisDoConteudo(conteudo);
+        const textos = [];
+        const andar = (no) => {
+          for (const filho of Array.from(no.childNodes)) {
+            if (filho.nodeType === 3) textos.push(filho);
+            else if (filho.nodeType === 1) {
+              if (filho.hasAttribute("title")) filho.setAttribute("title", trocarVariaveis(filho.getAttribute("title"), variaveis, dados));
+              andar(filho);
+            }
+          }
+        };
+        andar(caixa);
+        for (const t of textos) t.nodeValue = trocarVariaveis(t.nodeValue, variaveis, dados);
+        if (!caixa.textContent.trim() && !caixa.querySelector("img")) return null;
+        return caixa;
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+  function mostrarTooltipRico(tooltip, conteudo, config, x, y) {
+    if (!tooltip) return false;
+    tooltip.mostrar(conteudo, x, y);
+    try {
+      if (!tooltip.visivel || tooltip.fixo || !tooltipRicoLigado(config, conteudo)) return false;
+      const rico = montarConteudoRico(conteudo, config);
+      if (!rico) return false;
+      const el = tooltip.elemento;
+      const fechar = el.querySelector(".bl-tooltip-fechar");
+      for (const filho of Array.from(el.childNodes)) if (filho !== fechar) el.removeChild(filho);
+      if (fechar) el.insertBefore(rico, fechar);
+      else el.appendChild(rico);
+      tooltip.mover(x, y);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   // src/charts/_animacao/index.js
   var CSS_ANIMACAO = `
 .an-controles{display:flex;align-items:center;gap:8px;padding:4px 8px;flex:0 0 auto;}
@@ -4797,6 +5842,44 @@
 .bc-nota{flex:0 0 auto;padding:2px 8px 4px;font-size:10px;opacity:.75;}
 `;
   var MAXIMO_DE_BARRAS = 25;
+  var OPCOES_DO_ACUMULO = {
+    acumularAoLongoDoTempo: {
+      type: "boolean",
+      label: "Acumular ao longo do tempo",
+      section: "Dados",
+      default: false
+    },
+    reiniciarAcumulado: {
+      type: "string",
+      label: "Reiniciar o acumulado",
+      section: "Dados",
+      display: "select",
+      default: "nunca",
+      values: listaDeValores([
+        { rotulo: "Nunca (padr\xE3o)", valor: "nunca" },
+        { rotulo: "A cada ano", valor: "ano" },
+        { rotulo: "A cada trimestre", valor: "trimestre" }
+      ])
+    },
+    marcarPeriodoEmCurso: {
+      type: "boolean",
+      label: "Marcar per\xEDodo em curso",
+      section: "Dados",
+      default: true
+    },
+    valorDoPeriodoNoTooltip: {
+      type: "boolean",
+      label: "Valor do per\xEDodo no tooltip",
+      section: "Dados",
+      default: true
+    }
+  };
+  function opcoesDoTooltip() {
+    const bloco = blocoDeTooltip();
+    delete bloco.acaoDoClique;
+    delete bloco.permitirHtmlDoLooker;
+    return bloco;
+  }
   var index_default = defineViz({
     id: "bar_race",
     label: "Bar Chart Race",
@@ -4866,16 +5949,45 @@
             section: "Formato",
             default: true
           }
-        }
+        },
+        OPCOES_DO_ACUMULO,
+        opcoesDoTooltip(),
+        opcoesDeImagem(),
+        opcoesDoTooltipRico()
       ),
-      { limiteDeSeries: 60 }
+      // v3.9: tooltip novo neste gráfico, desligado (config antiga = igual).
+      { limiteDeSeries: 60, mostrarTooltip: false }
     ),
     exigencia: { dimensoesMin: 1, medidasMin: 1, aceitaPivo: true, exigeLinhas: true },
     // O bar_race anima os quadros sozinho: a animação genérica (2.7) não entra.
     animacaoPropria: true,
     render(ctx) {
       const { modelo, config, tema, raiz } = ctx;
-      const matriz = extrairMatriz(modelo, config);
+      const acumular2 = config.acumularAoLongoDoTempo === true;
+      let matriz = extrairMatriz(modelo, acumular2 ? Object.assign({}, config, { limiteDeSeries: 0 }) : config);
+      let acumulado = null;
+      if (acumular2) {
+        try {
+          acumulado = prepararAcumulado(matriz, config, { hoje: /* @__PURE__ */ new Date() });
+          matriz = Object.assign({}, matriz, {
+            categorias: acumulado.categorias,
+            series: acumulado.series,
+            avisos: matriz.avisos.concat(acumulado.avisos)
+          });
+          if (config.modoDebug === true && typeof console !== "undefined" && console.log) {
+            console.log("[bar_race] acumulado", {
+              ordenavel: acumulado.ordenavel,
+              reiniciar: acumulado.reiniciar,
+              jaAcumulados: acumulado.jaAcumulados,
+              parcial: acumulado.parcial,
+              notas: acumulado.notas
+            });
+          }
+        } catch (_) {
+          acumulado = null;
+          matriz = extrairMatriz(modelo, config);
+        }
+      }
       for (const aviso of matriz.avisos) ctx.avisar(aviso);
       if (matriz.categorias.length < 2 || matriz.series.length < 2) {
         ctx.mostrarVazio(
@@ -4903,6 +6015,7 @@
       const valueFormat = matriz.medida && matriz.medida.valueFormat;
       const ehData = !!(matriz.campoDaCategoria && matriz.campoDaCategoria.ehData);
       const rotuloDoPeriodo = (categoria) => ehData ? formatarData(categoria.valorBruto, config.formatoDeData || "auto") : categoria.rotulo;
+      const rotuloDoTempo = (i) => rotuloDoPeriodo(periodos[i]) + (acumulado && acumulado.parcial && i === periodos.length - 1 ? " (parcial)" : "");
       const pista = criarEl("div", { classe: "bc-pista", pai: caixa });
       const nota = ctx.nota;
       nota.style.color = tema.textoSuave;
@@ -4917,6 +6030,8 @@
       const larguraDoRank = mostrarRank ? Math.max(18, Math.ceil((tamanhoDoRank || tema.tamanhoBase) * 1.4)) : 0;
       const inicioDaBarra = (mostrarRank ? larguraDoRank + 6 : 0) + larguraDoNome + 6;
       const barras = /* @__PURE__ */ new Map();
+      const imagem = prepararImagens({ ctx, modelo, matriz, config });
+      if (config.modoDebug === true) escreverEstruturaNoDebug(modelo, matriz);
       const fracoesDaGrade = [0.25, 0.5, 0.75, 1];
       const guias = config.mostrarGrade === false ? [] : fracoesDaGrade.map(() => {
         const g = criarEl("div", { classe: "bc-grade", pai: pista });
@@ -4924,7 +6039,14 @@
         g.style.background = tema.grade;
         return g;
       });
+      const tooltip = config.mostrarTooltip === true ? ctx.tooltip() : null;
+      let periodoAtual = -1;
       const desenhar = (instante) => {
+        const indiceDoPeriodo = Math.max(0, Math.min(periodos.length - 1, Math.round(instante)));
+        if (indiceDoPeriodo !== periodoAtual) {
+          if (tooltip && periodoAtual !== -1) tooltip.soltarEEsconder();
+          periodoAtual = indiceDoPeriodo;
+        }
         const alturaDisponivel = Math.max(20, pista.clientHeight || ctx.altura - 60);
         const alturaPedida = Number(config.alturaDaBarra) || 0;
         const alturaDaBarra = alturaPedida > 0 ? alturaPedida : Math.max(8, alturaDisponivel / visiveis - 4);
@@ -4932,9 +6054,15 @@
         const quadro = interpolarQuadro({ quadros, tempo: instante });
         const maior = config.escalaFixa === true ? maiorDeTodos : Math.max(...quadro.map((item) => item.valor), 0) || 1;
         const larguraDaPista = Math.max(60, pista.clientWidth || ctx.largura);
-        const larguraUtil = Math.max(20, larguraDaPista - inicioDaBarra - 64);
+        const medidaDaImagem = imagem ? dimensoesDaImagem(imagem.opcoes, alturaDaBarra) : null;
+        const espacoDaImagem = medidaDaImagem ? medidaDaImagem.largura + imagem.opcoes.folga + 6 : 0;
+        const inicio = imagem && imagem.opcoes.posicao === "antes" ? inicioDaBarra + espacoDaImagem : inicioDaBarra;
+        const larguraUtil = Math.max(
+          20,
+          larguraDaPista - inicio - 64 - (imagem && imagem.opcoes.posicao === "ponta" ? espacoDaImagem : 0)
+        );
         guias.forEach((g, k) => {
-          g.style.left = `${inicioDaBarra + fracoesDaGrade[k] * larguraUtil}px`;
+          g.style.left = `${inicio + fracoesDaGrade[k] * larguraUtil}px`;
         });
         const totalDoQuadro = quadro.reduce((a, item) => a + item.valor, 0);
         const vistos = /* @__PURE__ */ new Set();
@@ -4958,6 +6086,7 @@
             });
             pista.appendChild(barra.raiz);
             barras.set(item.chave, barra);
+            if (imagem) colocarImagem(barra, imagem, item, medidaDaImagem);
           }
           barra.raiz.style.top = `${item.posicao * passo}px`;
           barra.raiz.style.height = `${alturaDaBarra}px`;
@@ -4965,6 +6094,10 @@
           barra.raiz.style.width = `${larguraDaPista}px`;
           const larguraDaBarra = Math.max(1, item.valor / maior * larguraUtil);
           barra.retangulo.style.width = `${larguraDaBarra}px`;
+          if (barra.imagem && imagem.opcoes.posicao === "dentro") {
+            const cabe = larguraDaBarra >= medidaDaImagem.largura + 2 * imagem.opcoes.folga;
+            barra.imagem.style.visibility = cabe ? "" : "hidden";
+          }
           definirTexto(barra.nome, truncar(item.rotulo, Math.max(5, Math.floor(larguraDoNome / 7))));
           barra.nome.title = item.rotulo;
           if (barra.rank) definirTexto(barra.rank, String(rank));
@@ -4973,7 +6106,7 @@
               barra.valor,
               textoDoRotulo(rot, { valor: item.valor, nome: item.rotulo, total: totalDoQuadro, valueFormat })
             );
-            posicionarValor(barra, rot, larguraDaBarra);
+            posicionarValor(barra, rot, larguraDaBarra, barra.imagem && imagem.opcoes.posicao === "ponta" ? espacoDaImagem : 0);
           }
         }
         for (const [chave, barra] of barras) {
@@ -4987,7 +6120,7 @@
         hospedeiro: caixa,
         quantidade: periodos.length,
         config,
-        rotuloDoPeriodo: (i) => rotuloDoPeriodo(periodos[i]),
+        rotuloDoPeriodo: (i) => rotuloDoTempo(i),
         aoQuadro: (t) => desenhar(t),
         chaveDoEstado: "corrida"
       });
@@ -4996,10 +6129,47 @@
       tempo.botao.classList.add("bc-botao");
       tempo.barraDeTempo.classList.add("bc-tempo");
       tempo.rotulo.classList.add("bc-periodo");
+      if (tooltip) {
+        const seriePorChave = new Map(series.map((s) => [s.chave, s]));
+        const formatar = formatadorDeValueFormat(valueFormat, {});
+        const nomeDoPeriodo = matriz.campoDaCategoria && matriz.campoDaCategoria.rotuloCurto || "Per\xEDodo";
+        const nomeDaMedida = matriz.medida && matriz.medida.rotuloCurto || "Valor";
+        const texto = (v) => v === null || v === void 0 || !Number.isFinite(v) ? "\u2205" : formatar(v);
+        const conteudoDe = (alvo) => {
+          const el = alvo && alvo.closest ? alvo.closest(".bc-barra") : null;
+          if (!el) return null;
+          let chave = null;
+          for (const [k2, b] of barras) if (b.raiz === el) chave = k2;
+          const s = chave === null ? null : seriePorChave.get(chave);
+          if (!s) return null;
+          const k = periodoAtual < 0 ? 0 : periodoAtual;
+          const linhas = [{ rotulo: nomeDoPeriodo, valor: rotuloDoTempo(k) }];
+          const variaveis = { serie: s.rotulo, periodo: rotuloDoTempo(k) };
+          if (acumulado) {
+            linhas.push({ rotulo: "Acumulado", valor: texto(s.valores[k]), cor: cores.get(s.chave) });
+            variaveis.valor = texto(s.valores[k]);
+            variaveis.acumulado = variaveis.valor;
+            variaveis.no_periodo = texto(s.valoresDoPeriodo ? s.valoresDoPeriodo[k] : null);
+            if (config.valorDoPeriodoNoTooltip !== false) linhas.push({ rotulo: "No per\xEDodo", valor: variaveis.no_periodo });
+          } else {
+            linhas.push({ rotulo: nomeDaMedida, valor: texto(s.valores[k]), cor: cores.get(s.chave) });
+            variaveis.valor = texto(s.valores[k]);
+          }
+          const dados = s.ehOutros ? null : linhaDoItem(modelo, matriz, periodos[k], s);
+          return { titulo: s.rotulo, linhas, variaveis, dados };
+        };
+        ctx.eventos.on(pista, "pointermove", (ev) => {
+          const conteudo = conteudoDe(ev.target);
+          if (conteudo) mostrarTooltipRico(tooltip, conteudo, config, ev.clientX, ev.clientY);
+          else tooltip.esconder();
+        });
+        ctx.eventos.on(pista, "pointerleave", () => tooltip.esconder());
+      }
       definirTexto(
         nota,
         [
           `${series.length} s\xE9ries \xB7 ${periodos.length} per\xEDodos \xB7 ${visiveis} barras por vez`,
+          ...acumulado ? acumulado.notas : [],
           "a compara\xE7\xE3o s\xF3 vale com o gr\xE1fico PARADO: o caminho entre dois per\xEDodos passa r\xE1pido demais para ser retido",
           config.escalaFixa === true ? "escala fixa: as larguras s\xE3o compar\xE1veis entre per\xEDodos" : "ATEN\xC7\xC3O: a escala acompanha o maior do per\xEDodo \u2014 as larguras N\xC3O s\xE3o compar\xE1veis entre per\xEDodos",
           notaDeMenosMovimento(tempo.menosMovimento)
@@ -5058,11 +6228,11 @@
     raiz.appendChild(valor);
     return { raiz, rank, nome, retangulo, valor, cor };
   }
-  function posicionarValor(barra, rot, larguraDaBarra) {
+  function posicionarValor(barra, rot, larguraDaBarra, extra = 0) {
     const posicao = barra.valor.dataset.posicao;
     let base = "";
-    if (posicao === "dentro") base = "translateX(calc(-100% - 10px))";
-    else if (posicao === "centro") base = `translateX(calc(-50% - ${larguraDaBarra / 2 + 6}px))`;
+    if (posicao === "dentro") base = extra > 0 ? `translateX(calc(-100% - ${10 + extra}px))` : "translateX(calc(-100% - 10px))";
+    else if (posicao === "centro") base = `translateX(calc(-50% - ${larguraDaBarra / 2 + 6 + extra}px))`;
     const giro = rot.rotacao ? `rotate(${rot.rotacao}deg)` : "";
     barra.valor.style.transform = `${base} ${giro}`.trim();
   }
@@ -5108,5 +6278,165 @@
     }
     saida.sort((x, y) => x.posicao - y.posicao);
     return saida;
+  }
+  function valorDe(x) {
+    if (x && typeof x === "object" && !Array.isArray(x)) return x.value;
+    return x;
+  }
+  function dadosDasSeries(modelo, matriz, campoDaImagem = "") {
+    var _a;
+    const mapa = /* @__PURE__ */ new Map();
+    if (!modelo || !matriz) return mapa;
+    if (matriz.origem === "pivo") {
+      const campoDoPivo = modelo.camposDePivo && modelo.camposDePivo[0];
+      const nome = campoDoPivo && campoDoPivo.nome;
+      for (const p of modelo.pivotsDeDados || []) {
+        const bruto = p.bruto || {};
+        const meta = nome && bruto.metadata ? bruto.metadata[nome] : void 0;
+        const doCampo = campoDaImagem ? (_a = acharCelula(bruto.data, campoDaImagem)) != null ? _a : acharCelula(bruto.metadata, campoDaImagem) : void 0;
+        mapa.set(p.chave, {
+          valor: nome && bruto.data ? bruto.data[nome] : void 0,
+          html: meta && typeof meta.html === "string" ? meta.html : "",
+          valorDoCampo: valorDe(doCampo)
+        });
+      }
+    } else if (matriz.origem === "dimensao" && matriz.campoDaCategoria) {
+      const campoDaSerie = modelo.dimensoes.find((d) => d.nome !== matriz.campoDaCategoria.nome);
+      if (!campoDaSerie) return mapa;
+      for (const linha of modelo.linhas) {
+        const c = linha && linha[campoDaSerie.nome];
+        const bruto = c ? c.value : null;
+        const chave = bruto === null || bruto === void 0 ? "\u2205" : String(bruto);
+        if (mapa.has(chave)) continue;
+        mapa.set(chave, {
+          valor: bruto,
+          html: c && typeof c.html === "string" ? c.html : "",
+          valorDoCampo: campoDaImagem ? valorDe(acharCelula(linha, campoDaImagem)) : void 0
+        });
+      }
+    }
+    return mapa;
+  }
+  function escreverEstruturaNoDebug(modelo, matriz) {
+    try {
+      if (typeof console === "undefined" || !console.log) return;
+      const primeiroPivo = (modelo.pivotsDeDados || [])[0];
+      let celulaDaSerie = null;
+      if (matriz.origem === "dimensao" && matriz.campoDaCategoria) {
+        const campo = modelo.dimensoes.find((d) => d.nome !== matriz.campoDaCategoria.nome);
+        const linha = modelo.linhas[0];
+        celulaDaSerie = campo && linha ? linha[campo.nome] : null;
+      } else if (matriz.origem === "pivo" && primeiroPivo && modelo.camposDePivo[0]) {
+        const meta = primeiroPivo.bruto && primeiroPivo.bruto.metadata;
+        celulaDaSerie = meta ? meta[modelo.camposDePivo[0].nome] : null;
+      }
+      const primeira = matriz.series[0];
+      console.log("[bar_race] estrutura do piv\xF4 e da s\xE9rie", {
+        origem: matriz.origem,
+        pivo: primeiroPivo ? descreverEstrutura(primeiroPivo.bruto) : null,
+        celulaDaSerie: celulaDaSerie ? descreverEstrutura(celulaDaSerie) : null,
+        primeiraSerie: primeira ? { chave: primeira.chave, rotulo: primeira.rotulo } : null
+      });
+    } catch (_) {
+    }
+  }
+  function prepararImagens({ ctx, modelo, matriz, config }) {
+    try {
+      const opcoes = lerOpcoesDeImagem(config);
+      if (opcoes.modo === "nenhuma") return null;
+      const dados = dadosDasSeries(modelo, matriz, opcoes.campo);
+      const porChave = /* @__PURE__ */ new Map();
+      const semImagem = [];
+      for (const s of matriz.series) {
+        if (s.ehOutros) continue;
+        const d = dados.get(s.chave) || {};
+        const img = resolverImagem({ nome: s.rotulo, valor: d.valor, html: d.html, valorDoCampo: d.valorDoCampo }, opcoes);
+        if (img) porChave.set(s.chave, img);
+        else semImagem.push(s.rotulo);
+      }
+      if (config.modoDebug === true && typeof console !== "undefined" && console.log) {
+        console.log("[bar_race] imagens", {
+          modo: opcoes.modo,
+          comImagem: porChave.size,
+          semImagem: semImagem.slice(0, 20),
+          motivo: opcoes.modo === "html" && semImagem.length ? "sem celula.html ou o sanitizador n\xE3o deixou imagem/texto" : void 0
+        });
+      }
+      if (!porChave.size) return null;
+      if (!ctx.estado.cacheDeImagens) ctx.estado.cacheDeImagens = criarCacheDeImagens();
+      return { opcoes, porChave, cache: ctx.estado.cacheDeImagens };
+    } catch (_) {
+      return null;
+    }
+  }
+  function espacador(medida) {
+    const el = document.createElement("span");
+    el.className = "bl-imagem-item";
+    el.style.display = "inline-block";
+    el.style.flex = "0 0 auto";
+    el.style.width = `${medida.largura}px`;
+    el.style.height = `${medida.altura}px`;
+    return el;
+  }
+  function colocarImagem(barra, imagem, item, medida) {
+    try {
+      const { opcoes } = imagem;
+      const dados = imagem.porChave.get(item.chave);
+      const el = dados ? imagem.cache.elemento(item.chave, dados, {
+        alt: item.rotulo,
+        largura: medida.largura,
+        altura: medida.altura,
+        forma: opcoes.forma,
+        imagensExternas: opcoes.imagensExternas
+      }) : null;
+      if (opcoes.posicao === "dentro") {
+        if (!el) return;
+        barra.retangulo.style.position = "relative";
+        el.style.position = "absolute";
+        el.style.left = `${opcoes.folga}px`;
+        el.style.top = "50%";
+        el.style.transform = "translateY(-50%)";
+        el.style.margin = "";
+        barra.retangulo.appendChild(el);
+        barra.imagem = el;
+        return;
+      }
+      const caixa = el || espacador(medida);
+      caixa.style.position = "";
+      caixa.style.transform = "";
+      if (opcoes.posicao === "ponta") {
+        caixa.style.marginLeft = `${opcoes.folga}px`;
+        barra.raiz.insertBefore(caixa, barra.valor);
+      } else {
+        caixa.style.marginRight = `${opcoes.folga}px`;
+        barra.raiz.insertBefore(caixa, barra.nome);
+      }
+      barra.imagem = caixa;
+    } catch (_) {
+    }
+  }
+  var indicesDeLinhas = /* @__PURE__ */ new WeakMap();
+  function linhaDoItem(modelo, matriz, periodo, serie) {
+    try {
+      if (!modelo || !matriz || !periodo || !serie || !matriz.campoDaCategoria) return null;
+      let indice = indicesDeLinhas.get(matriz);
+      if (!indice) {
+        indice = /* @__PURE__ */ new Map();
+        const cat = matriz.campoDaCategoria.nome;
+        const campoDaSerie = matriz.origem === "dimensao" ? modelo.dimensoes.find((d) => d.nome !== cat) : null;
+        const chave = (v) => v === null || v === void 0 ? "\u2205" : String(v);
+        for (const linha2 of modelo.linhas) {
+          const k2 = chave(modelo.valorBruto(linha2, cat)) + (campoDaSerie ? `|${chave(modelo.valorBruto(linha2, campoDaSerie.nome))}` : "");
+          if (!indice.has(k2)) indice.set(k2, linha2);
+        }
+        indicesDeLinhas.set(matriz, indice);
+      }
+      const k = matriz.origem === "dimensao" ? `${periodo.chave}|${serie.chave}` : periodo.chave;
+      const linha = indice.get(k);
+      if (!linha) return null;
+      return { modelo, linha, chaveDoPivo: matriz.origem === "pivo" ? serie.chave : void 0 };
+    } catch (_) {
+      return null;
+    }
   }
 })();

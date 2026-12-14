@@ -700,9 +700,9 @@
       queryResponse && queryResponse.fields && queryResponse.fields.hidden_fields,
       config && config.query_fields_hidden
     ];
-    for (const lista of candidatos) {
-      if (Array.isArray(lista)) {
-        for (const n of lista) if (typeof n === "string") nomes.add(n);
+    for (const lista2 of candidatos) {
+      if (Array.isArray(lista2)) {
+        for (const n of lista2) if (typeof n === "string") nomes.add(n);
       }
     }
     return nomes;
@@ -2714,7 +2714,7 @@
     return saida;
   }
   function opcaoDePacoteTematico() {
-    const lista = [{ "Nenhum": "nenhum" }].concat(listarPacotes().map((p) => ({ [p.nome]: p.id })));
+    const lista2 = [{ "Nenhum": "nenhum" }].concat(listarPacotes().map((p) => ({ [p.nome]: p.id })));
     return {
       pacoteTematico: {
         type: "string",
@@ -2722,7 +2722,7 @@
         section: "Tema",
         display: "select",
         default: pacotes.has(PACOTE_PADRAO) ? PACOTE_PADRAO : "nenhum",
-        values: lista
+        values: lista2
       }
     };
   }
@@ -3010,10 +3010,10 @@
     const calcular = (itens) => {
       const icone = itens.find((i) => i.tipo === "nota" && i.estilo.posicao === "icone");
       const noFluxo = itens.filter((i) => i !== icone);
-      const larguraUtil = Math.max(20, largura - 2 * FOLGA.lateral);
+      const larguraUtil2 = Math.max(20, largura - 2 * FOLGA.lateral);
       const medir2 = (i) => {
         const reservaDoIcone = icone && i.estilo.posicao === "acima" ? FOLGA.icone + 4 : 0;
-        const larguraDoItem = Math.max(20, larguraUtil - Math.abs(i.estilo.dx) - reservaDoIcone);
+        const larguraDoItem = Math.max(20, larguraUtil2 - Math.abs(i.estilo.dx) - reservaDoIcone);
         const opts = { negrito: i.estilo.negrito, mono: i.estilo.mono };
         let linhas = i.estilo.quebrar ? linhasDoTexto(i.texto, larguraDoItem, i.estilo.tamanho, opts) : 1;
         if (i.estilo.linhas > 0) linhas = Math.min(linhas, i.estilo.linhas);
@@ -3022,7 +3022,7 @@
       };
       const topo = noFluxo.filter((i) => i.estilo.posicao === "acima").map(medir2);
       const base = noFluxo.filter((i) => i.estilo.posicao === "abaixo").map(medir2);
-      const somar = (lista) => lista.reduce((s, i) => s + i.altura, 0) + Math.max(0, lista.length - 1) * FOLGA.entreItens;
+      const somar = (lista2) => lista2.reduce((s, i) => s + i.altura, 0) + Math.max(0, lista2.length - 1) * FOLGA.entreItens;
       let alturaTopo = topo.length ? FOLGA.topo + somar(topo) : 0;
       if (icone) alturaTopo = Math.max(alturaTopo, FOLGA.topo + FOLGA.icone);
       const alturaBase = base.length ? somar(base) + FOLGA.base : 0;
@@ -4716,8 +4716,8 @@
     }
     return total;
   }
-  function colunasDaBusca(colunasVisiveis, lista) {
-    const nomes = String(lista || "").split(",").map((n) => normalizarTexto(n)).filter(Boolean);
+  function colunasDaBusca(colunasVisiveis, lista2) {
+    const nomes = String(lista2 || "").split(",").map((n) => normalizarTexto(n)).filter(Boolean);
     if (!nomes.length) return colunasVisiveis;
     const escolhidas = colunasVisiveis.filter(
       (c) => [c.rotulo, c.id, c.campo && c.campo.nome, c.campo && c.campo.rotuloCurto].filter(Boolean).some((n) => nomes.includes(normalizarTexto(n)))
@@ -4734,10 +4734,12 @@
     { rotulo: "Planilha", valor: "planilha" },
     { rotulo: "Relat\xF3rio financeiro", valor: "financeiro" },
     { rotulo: "Ranking (barras nas c\xE9lulas)", valor: "ranking" },
+    // v3.8: colunas ajustadas à largura do gráfico, sem rolagem horizontal.
+    { rotulo: "Super compacto", valor: "supercompacto" },
     { rotulo: "Mestre e detalhe", valor: "mestre" },
     { rotulo: "Se\xE7\xF5es", valor: "secoes" }
   ];
-  var LAYOUTS_DE_TABELA = /* @__PURE__ */ new Set(["tabela", "planilha", "financeiro", "ranking"]);
+  var LAYOUTS_DE_TABELA = /* @__PURE__ */ new Set(["tabela", "planilha", "financeiro", "ranking", "supercompacto"]);
   function layoutEscolhido(config) {
     const v = config && config.layoutDaTabela;
     return LAYOUTS.some((l) => l.valor === v) ? v : "tabela";
@@ -4779,8 +4781,8 @@
 .tl-celula-transp{position:absolute;box-sizing:border-box;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .tl-ordem{display:flex;gap:4px;align-items:center;}
 `;
-  function camposEscolhidos(colunasVisiveis, lista) {
-    const nomes = String(lista || "").split(",").map((n) => normalizarTexto(n)).filter(Boolean);
+  function camposEscolhidos(colunasVisiveis, lista2) {
+    const nomes = String(lista2 || "").split(",").map((n) => normalizarTexto(n)).filter(Boolean);
     if (!nomes.length) return colunasVisiveis;
     const achadas = nomes.map((n) => colunasVisiveis.find((c) => [c.rotulo, c.rotuloOriginal, c.campo && c.campo.nome].filter(Boolean).some((x) => normalizarTexto(x) === n))).filter(Boolean);
     return achadas.length ? achadas : colunasVisiveis;
@@ -4799,7 +4801,7 @@
     return grupos.filter((g) => g.colunas.length);
   }
   function desenharLayoutAlternativo(params) {
-    const { ctx, colunas, visual, estado, aoOrdenar, aoBuscar, aoSelecionarLinha, aoExportar } = params;
+    const { ctx, colunas, visual, estado, aoOrdenar, aoBuscar, aoSelecionarLinha, aoExportar, colunasComHtml } = params;
     let { itens, indicesDeDados, pintarCelula } = params;
     const { modelo, config, raiz } = ctx;
     const layout = layoutEscolhido(config);
@@ -4849,7 +4851,8 @@
       botao.type = "button";
       ctx.eventos.on(botao, "click", () => aoExportar());
     }
-    const resumo = criarEl("div", { classe: "tc-resumo", pai: barra });
+    const resumo = config.mostrarResumoDeLinhas !== false ? criarEl("div", { classe: "tc-resumo", pai: barra }) : null;
+    if (!barra.firstChild) barra.parentNode.removeChild(barra);
     const nulo = config.textoParaNulo || "\u2205";
     const linhasDeDados = () => itens.filter((i) => i.tipo !== "grupo");
     const realce = () => {
@@ -4861,7 +4864,7 @@
       const el = criarEl("div", { classe: "tl-valor", pai });
       pintarCelula({ td: el, coluna, linha, indiceDaLinha, visual, posicaoNaJanela: 0 });
       if (!el.childNodes.length) definirTexto(el, coluna.texto(linha, nulo));
-      if (r && r.colunas.has(coluna.id)) realcarTrechos(el, r.trechos);
+      if (r && r.colunas.has(coluna.id) && !el.classList.contains("tc-com-html")) realcarTrechos(el, r.trechos);
       return el;
     }
     function selecionavel(el, indice) {
@@ -4871,6 +4874,7 @@
       }
     }
     function atualizarResumo2() {
+      if (!resumo) return;
       const n = linhasDeDados().length;
       const b = String(estado.busca || "").trim();
       const partes = [b ? `${n.toLocaleString("pt-BR")} resultado(s) para "${b}"` : `${n.toLocaleString("pt-BR")} linha(s)`];
@@ -4888,23 +4892,44 @@
     const largura = () => Math.max(200, (rolagem.clientWidth || ctx.largura || 600) - 4);
     const altura = () => rolagem.clientHeight || 400;
     const gap = 10;
+    const alturaDoHtml = colunasComHtml && Number(visual.alturaDoHtml) > 0 ? Number(visual.alturaDoHtml) : 0;
+    const temHtml = (c) => !!(alturaDoHtml && c && colunasComHtml.has(c.id));
     function geometria() {
       const linhas = linhasDeDados();
       if (layout === "cartoes") {
-        const campos = camposEscolhidos(colunasVisiveis, config.camposDoCartao).slice(1);
+        const todos = camposEscolhidos(colunasVisiveis, config.camposDoCartao);
+        const campos = todos.slice(1);
         const porFaixa = Number(config.colunasDosCartoes) > 0 ? Math.floor(Number(config.colunasDosCartoes)) : Math.max(1, Math.floor(largura() / 260));
         const colunasDeCampos = Math.max(1, Math.min(3, Number(config.colunasDeCamposDoCartao) || 2));
-        const h2 = 22 + 8 + Math.ceil(campos.length / colunasDeCampos) * 34 + 16;
+        let h2 = 22 + 8 + Math.ceil(campos.length / colunasDeCampos) * 34 + 16;
+        if (alturaDoHtml && todos.some(temHtml)) {
+          let grade = 0;
+          for (let i = 0; i < campos.length; i += colunasDeCampos) {
+            grade += Math.max(...campos.slice(i, i + colunasDeCampos).map((c) => temHtml(c) ? alturaDoHtml + 16 : 34));
+          }
+          h2 = (temHtml(todos[0]) ? alturaDoHtml : 22) + 8 + grade + 16;
+        }
         return { porFaixa, alturaFaixa: h2 + gap, alturaItem: h2, colunasDeCampos, linhas };
       }
       if (layout === "secoes") {
         const secoes = lerSecoes(colunasVisiveis, config.secoesDoLayout);
         const maior = Math.max(1, ...secoes.map((s) => s.colunas.length));
-        const h2 = 26 + 22 + maior * 20 + 14;
+        let h2 = 26 + 22 + maior * 20 + 14;
+        if (alturaDoHtml && colunasVisiveis.some(temHtml)) {
+          const maiorAltura = Math.max(20, ...secoes.map((s) => s.colunas.reduce((t, c) => t + (temHtml(c) ? alturaDoHtml + 6 : 20), 0)));
+          h2 = 26 + 22 + maiorAltura + 14;
+        }
         return { porFaixa: 1, alturaFaixa: h2 + gap, alturaItem: h2, secoes, linhas };
       }
-      const h = layout === "lista" ? Math.max(48, visual.alturaLinha + 18) : Math.max(40, visual.alturaLinha + 8);
+      let h = layout === "lista" ? Math.max(48, visual.alturaLinha + 18) : Math.max(40, visual.alturaLinha + 8);
+      if (alturaDoHtml && camposDaLista().some(temHtml)) h = Math.max(h, alturaDoHtml + 12);
       return { porFaixa: 1, alturaFaixa: h, alturaItem: h, linhas };
+    }
+    function camposDaLista() {
+      const campos = camposEscolhidos(colunasVisiveis, config.camposDoCartao);
+      const textos = campos.filter((c) => !c.ehMedida);
+      const numeros2 = campos.filter((c) => c.ehMedida);
+      return [textos[0], textos[1], ...numeros2.slice(0, layout === "mestre" ? 1 : 3)].filter(Boolean);
     }
     let janela = null;
     const MARGEM = 4;
@@ -5020,7 +5045,7 @@
       const linhas = linhasDeDados();
       const larguraRotulo = 160;
       const larguraRegistro = 140;
-      const h = visual.alturaLinha;
+      const h = alturaDoHtml && colunasVisiveis.some(temHtml) ? alturaDoHtml : visual.alturaLinha;
       conteudo.style.height = `${(colunasVisiveis.length + 1) * h}px`;
       conteudo.style.width = `${larguraRotulo + linhas.length * larguraRegistro}px`;
       const esquerda = Math.max(0, rolagem.scrollLeft || 0, estado.rolagemEsquerdaDesejada || 0);
@@ -5104,6 +5129,298 @@
     };
   }
 
+  // src/charts/tabela_completa/larguras.js
+  var LARGURA_DO_NUMERO_DA_LINHA = 46;
+  var MINIMO_DO_ARRASTE = 50;
+  function positivo(valor) {
+    const n = Number(valor);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  }
+  function opcaoDeLargura(coluna) {
+    return positivo(coluna && coluna.larguraDaOpcao);
+  }
+  function larguraPadraoDe(coluna) {
+    return positivo(coluna.larguraPadrao) || positivo(coluna.largura) || 130;
+  }
+  function pxDoArraste(valor) {
+    if (typeof valor === "number") return positivo(valor);
+    return valor && typeof valor === "object" ? positivo(valor.px) : 0;
+  }
+  function prepararArrastes(estado, colunas, config) {
+    try {
+      if (!estado.larguras || typeof estado.larguras !== "object" || config && config.redefinirLarguras === true) {
+        estado.larguras = {};
+        return;
+      }
+      const porId = new Map((colunas || []).map((c) => [c.id, c]));
+      for (const id of Object.keys(estado.larguras)) {
+        const coluna = porId.get(id);
+        if (!coluna) continue;
+        const valor = estado.larguras[id];
+        const px = pxDoArraste(valor);
+        const opcao = opcaoDeLargura(coluna);
+        if (!px) delete estado.larguras[id];
+        else if (typeof valor === "number") estado.larguras[id] = { px, opcao };
+        else if (valor.opcao !== opcao) delete estado.larguras[id];
+      }
+    } catch (_) {
+      estado.larguras = {};
+    }
+  }
+  function guardarArraste(estado, coluna, px) {
+    if (!estado.larguras || typeof estado.larguras !== "object") estado.larguras = {};
+    estado.larguras[coluna.id] = { px: Math.round(px), opcao: opcaoDeLargura(coluna) };
+  }
+  function limitesDaColuna(coluna, config = {}) {
+    const maxDaColuna = positivo(coluna && coluna.larguraMaximaDaOpcao);
+    const maxGlobal = coluna && !coluna.ehMedida ? positivo(config.larguraMaximaDasColunasDeTexto) : 0;
+    const max = maxDaColuna || maxGlobal;
+    const minPedido = positivo(coluna && coluna.larguraMinimaDaOpcao);
+    const conflito = !!(minPedido && max && minPedido > max);
+    return { min: conflito ? max : minPedido, max, conflito, minPedido };
+  }
+  function faixaDoArraste(coluna, config) {
+    const { min, max } = limitesDaColuna(coluna, config);
+    const baixo = max ? Math.min(min || MINIMO_DO_ARRASTE, max) : min || MINIMO_DO_ARRASTE;
+    return { baixo, alto: max || Infinity };
+  }
+  var FOLGA_DA_CELULA = 18;
+  function larguraDoConteudo(coluna, { modelo, indices, textoNulo = "", tamanhoFonte = 12, folga = FOLGA_DA_CELULA, limite = 5e3 }) {
+    let maior = 0;
+    const n = indices ? indices.length : 0;
+    const passo = Math.max(1, Math.ceil(n / limite));
+    for (let i = 0; i < n; i += passo) {
+      const linha = modelo.linhas[indices[i]];
+      if (!linha) continue;
+      const t = coluna.texto(linha, textoNulo);
+      const s = t === "" || t === null || t === void 0 ? "" : `${coluna.prefixo || ""}${t}${coluna.sufixo || ""}`;
+      const w = larguraDoTexto(s, tamanhoFonte);
+      if (w > maior) maior = w;
+    }
+    return Math.ceil(maior + folga);
+  }
+  function larguraEfetiva(coluna, config, estado) {
+    const configurada = opcaoDeLargura(coluna);
+    const arraste = pxDoArraste(estado && estado.larguras ? estado.larguras[coluna.id] : null);
+    let px;
+    let base;
+    if (arraste) {
+      px = arraste;
+      base = "arraste";
+    } else if (configurada) {
+      px = configurada;
+      base = "op\xE7\xE3o";
+    } else {
+      px = larguraPadraoDe(coluna);
+      base = "padr\xE3o";
+    }
+    const { min, max, conflito, minPedido } = limitesDaColuna(coluna, config || {});
+    let origem = base;
+    if (max && px > max) {
+      px = max;
+      origem = "m\xE1ximo";
+    } else if (min && px < min) {
+      px = min;
+      origem = "m\xEDnimo";
+    }
+    return { px: Math.round(px), origem, base, configurada, min, max, conflito, minPedido };
+  }
+  function repartirFolga(larguras, alvos, folga, maximos = []) {
+    let resta = folga;
+    let livres = alvos.filter((i) => !maximos[i] || larguras[i] < maximos[i]);
+    for (let volta = 0; volta < 20 && resta > 0.5 && livres.length; volta++) {
+      const soma = livres.reduce((s, i) => s + Math.max(1, larguras[i]), 0);
+      let distribuido = 0;
+      for (const i of livres) {
+        let parte = resta * Math.max(1, larguras[i]) / soma;
+        if (maximos[i]) parte = Math.min(parte, maximos[i] - larguras[i]);
+        larguras[i] += parte;
+        distribuido += parte;
+      }
+      resta -= distribuido;
+      livres = livres.filter((i) => !maximos[i] || larguras[i] < maximos[i] - 0.01);
+    }
+    return Math.max(0, resta);
+  }
+  function arredondar(larguras, alvos) {
+    const soma = larguras.reduce((s, v) => s + v, 0);
+    const inteiras = larguras.map((v) => Math.floor(v));
+    const sobra = Math.round(soma) - inteiras.reduce((s, v) => s + v, 0);
+    const ultimo = alvos.length ? alvos[alvos.length - 1] : inteiras.length - 1;
+    if (ultimo >= 0 && sobra > 0) inteiras[ultimo] += sobra;
+    return inteiras;
+  }
+  function planejarLarguras({
+    colunasVisiveis,
+    config = {},
+    estado = {},
+    medirLarguraUtil,
+    medirNumero,
+    medirPreferida,
+    temNumeroDeLinha = false,
+    layout = "tabela",
+    tamanhoFonte = 12,
+    folga = FOLGA_DA_CELULA
+  }) {
+    if (layout === "supercompacto") {
+      return planoSuperCompacto({ colunasVisiveis, config, estado, medirLarguraUtil, medirNumero, medirPreferida, temNumeroDeLinha, tamanhoFonte, folga });
+    }
+    const efetivas = colunasVisiveis.map((c) => larguraEfetiva(c, config, estado));
+    let larguras = efetivas.map((e) => e.px);
+    const extra = temNumeroDeLinha ? LARGURA_DO_NUMERO_DA_LINHA : 0;
+    const exata = config.larguraExataDasColunas === true;
+    const definida = exata || efetivas.some((e) => e.origem !== "padr\xE3o" || e.min || e.max || e.conflito);
+    let modo = "auto";
+    const observacoes = efetivas.map(
+      (e) => e.conflito ? `m\xEDnimo ${e.minPedido} maior que o m\xE1ximo ${e.max}: vale o m\xE1ximo` : ""
+    );
+    const limitesDoNumero = efetivas.map(() => 0);
+    if (typeof medirNumero === "function") {
+      colunasVisiveis.forEach((coluna, i) => {
+        const e = efetivas[i];
+        if (!coluna.ehMedida || !(e.min || e.max)) return;
+        const preciso = Number(medirNumero(coluna)) || 0;
+        if (preciso > larguras[i]) {
+          const novo = e.max ? Math.min(preciso, e.max) : preciso;
+          if (novo > larguras[i]) {
+            larguras[i] = novo;
+            observacoes[i] = observacoes[i] || "alargada para o n\xFAmero inteiro";
+          }
+        }
+        if (preciso > larguras[i]) {
+          limitesDoNumero[i] = larguras[i];
+          observacoes[i] = observacoes[i] || "n\xFAmero n\xE3o cabe no m\xE1ximo: K/M/B nas c\xE9lulas";
+        }
+      });
+    }
+    if (definida) {
+      modo = exata ? "exato" : "fixo";
+      if (!exata) {
+        const util = Math.max(0, (typeof medirLarguraUtil === "function" ? Number(medirLarguraUtil()) : 0) || 0) - extra;
+        const soma = larguras.reduce((s, v) => s + v, 0);
+        const flexiveis = efetivas.map((e, i) => e.base === "padr\xE3o" && e.origem === "padr\xE3o" ? i : -1).filter((i) => i >= 0);
+        if (util > soma && flexiveis.length) {
+          const antes = larguras.slice();
+          repartirFolga(larguras, flexiveis, util - soma, efetivas.map((e) => e.max));
+          larguras = arredondar(larguras, flexiveis);
+          larguras.forEach((v, i) => {
+            if (v !== antes[i]) observacoes[i] = "recebeu folga do cont\xEAiner";
+          });
+        }
+      }
+    }
+    const larguraDaTabela = modo === "auto" ? null : larguras.reduce((s, v) => s + v, 0) + extra;
+    const linhas = colunasVisiveis.map((c, i) => ({
+      coluna: c.id,
+      rotulo: c.rotulo,
+      configurada: efetivas[i].configurada,
+      efetiva: larguras[i],
+      origem: efetivas[i].origem,
+      minimo: efetivas[i].min,
+      maximo: efetivas[i].max,
+      observacao: observacoes[i]
+    }));
+    return { modo, larguras, larguraDaTabela, linhas, limitesDoNumero };
+  }
+  function larguraMinimaGlobal(config) {
+    const n = positivo(config && config.larguraMinimaDaColuna);
+    return n ? Math.max(12, Math.min(400, n)) : 48;
+  }
+  function reduzir(larguras, alvos, excesso, minimos) {
+    let resta = excesso;
+    for (let volta = 0; volta < 20 && resta > 0.5; volta++) {
+      const livres = alvos.filter((i) => larguras[i] > minimos[i] + 0.01);
+      if (!livres.length) break;
+      const folgaTotal = livres.reduce((s, i) => s + (larguras[i] - minimos[i]), 0);
+      let tirado = 0;
+      for (const i of livres) {
+        const parte = Math.min(larguras[i] - minimos[i], resta * (larguras[i] - minimos[i]) / folgaTotal);
+        larguras[i] -= parte;
+        tirado += parte;
+      }
+      resta -= tirado;
+    }
+    return Math.max(0, resta);
+  }
+  function planoSuperCompacto({ colunasVisiveis, config, estado, medirLarguraUtil, medirNumero, medirPreferida, temNumeroDeLinha, tamanhoFonte, folga }) {
+    const efetivas = colunasVisiveis.map((c) => larguraEfetiva(c, config, estado));
+    const extra = temNumeroDeLinha ? LARGURA_DO_NUMERO_DA_LINHA : 0;
+    const util = Math.max(0, (typeof medirLarguraUtil === "function" ? Number(medirLarguraUtil()) : 0) || 0) - extra;
+    const minimoGlobal = larguraMinimaGlobal(config);
+    const larguraCompacta = Math.ceil(larguraDoTexto("-999.9M", tamanhoFonte) + folga);
+    const observacoes = efetivas.map((e) => e.conflito ? `m\xEDnimo ${e.minPedido} maior que o m\xE1ximo ${e.max}: vale o m\xE1ximo` : "");
+    const maximos = efetivas.map((e) => e.max || 0);
+    const inteiros = colunasVisiveis.map((c) => c.ehMedida && typeof medirNumero === "function" ? Number(medirNumero(c)) || 0 : 0);
+    const minimos = colunasVisiveis.map((c, i) => {
+      let m = efetivas[i].min || minimoGlobal;
+      if (c.ehMedida) m = Math.max(m, Math.min(larguraCompacta, inteiros[i] || larguraCompacta));
+      return maximos[i] ? Math.min(m, maximos[i]) : m;
+    });
+    const limitar = (v, i) => Math.max(minimos[i], maximos[i] ? Math.min(maximos[i], v) : v);
+    const fixas = efetivas.map((e) => e.base === "arraste");
+    const preferidas = colunasVisiveis.map((c, i) => {
+      const e = efetivas[i];
+      if (e.base === "arraste" || e.base === "op\xE7\xE3o") return limitar(e.px, i);
+      const conteudo = typeof medirPreferida === "function" ? Number(medirPreferida(c)) || 0 : 0;
+      return limitar(Math.max(conteudo, c.ehMedida ? inteiros[i] : 0) || e.px, i);
+    });
+    let larguras = preferidas.slice();
+    const livres = colunasVisiveis.map((_, i) => i).filter((i) => !fixas[i]);
+    const somaFixas = larguras.reduce((s, v, i) => s + (fixas[i] ? v : 0), 0);
+    const somaLivres = larguras.reduce((s, v, i) => s + (fixas[i] ? 0 : v), 0);
+    const alvo = util - somaFixas;
+    let naoCabe = false;
+    if (alvo >= somaLivres) {
+      repartirFolga(larguras, livres, alvo - somaLivres, maximos);
+    } else {
+      const texto = livres.filter((i) => !colunasVisiveis[i].ehMedida);
+      const numeros2 = livres.filter((i) => colunasVisiveis[i].ehMedida);
+      let falta = reduzir(larguras, texto, somaLivres - alvo, minimos);
+      if (falta > 0.5) falta = reduzir(larguras, numeros2, falta, minimos);
+      if (falta > 0.5) naoCabe = true;
+    }
+    larguras = arredondar(larguras, livres.length ? livres : colunasVisiveis.map((_, i) => i));
+    let total = larguras.reduce((s, v) => s + v, 0);
+    if (!naoCabe && total > util && livres.length) {
+      const ultimo = livres[livres.length - 1];
+      larguras[ultimo] = Math.max(minimos[ultimo], larguras[ultimo] - (total - util));
+      total = larguras.reduce((s, v) => s + v, 0);
+    }
+    const limitesDoNumero = larguras.map((w, i) => colunasVisiveis[i].ehMedida && inteiros[i] > w ? w : 0);
+    larguras.forEach((w, i) => {
+      if (observacoes[i]) return;
+      if (w <= minimos[i]) observacoes[i] = "no m\xEDnimo";
+      else if (maximos[i] && w >= maximos[i]) observacoes[i] = "no m\xE1ximo";
+      else if (w < preferidas[i]) observacoes[i] = "reduzida para caber";
+      if (limitesDoNumero[i]) observacoes[i] = `${observacoes[i] ? `${observacoes[i]}; ` : ""}K/M/B nas c\xE9lulas que n\xE3o cabem`;
+    });
+    const avisos = [];
+    if (naoCabe) avisos.push(`n\xE3o cabe nem no m\xEDnimo: ${total} px em ${util} px \u2014 rolagem horizontal`);
+    else if (total < util - 0.5) avisos.push("todas as colunas no m\xE1ximo: tabela mais estreita que o gr\xE1fico");
+    const linhas = colunasVisiveis.map((c, i) => ({
+      coluna: c.id,
+      rotulo: c.rotulo,
+      configurada: efetivas[i].configurada,
+      efetiva: larguras[i],
+      origem: fixas[i] ? "arraste" : maximos[i] && larguras[i] >= maximos[i] ? "m\xE1ximo" : larguras[i] <= minimos[i] ? "m\xEDnimo" : efetivas[i].base,
+      minimo: minimos[i],
+      maximo: maximos[i],
+      observacao: observacoes[i] || ""
+    }));
+    return { modo: "super", larguras, larguraDaTabela: total + extra, linhas, limitesDoNumero, avisos, util };
+  }
+  function escreverDebugDasLarguras(config, estado, plano, avisos = []) {
+    try {
+      if (!config || config.modoDebug !== true || typeof console === "undefined" || !console.log) return;
+      const resumo = { modo: plano.modo, larguraDaTabela: plano.larguraDaTabela, avisos: avisos.concat(plano.avisos || []) };
+      const assinatura = JSON.stringify([plano.linhas, resumo]);
+      if (estado && estado.ultimoDebugDeLarguras === assinatura) return;
+      if (estado) estado.ultimoDebugDeLarguras = assinatura;
+      console.log("[tabela_completa] debug \u2014 larguras", plano.linhas, resumo);
+    } catch (_) {
+    }
+  }
+
   // src/charts/tabela_completa/render.js
   var CSS4 = `
 .tc-raiz{display:flex;flex-direction:column;width:100%;height:100%;overflow:hidden;}
@@ -5119,9 +5436,15 @@
 .tc-csv-botoes{display:flex;gap:8px;align-items:center;}
 .tc-csv-botoes button{padding:3px 10px;border-radius:4px;border:1px solid;background:transparent;cursor:pointer;font:inherit;}
 .tc-tabela{border-collapse:separate;border-spacing:0;table-layout:fixed;width:max-content;min-width:100%;}
+.tc-tabela.tc-exata{min-width:0;}
+.tc-denso .tc-tabela th,.tc-denso .tc-tabela td{padding:0 4px;}
 .tc-tabela th,.tc-tabela td{padding:0 8px;overflow:hidden;text-align:left;vertical-align:middle;
   white-space:nowrap;text-overflow:ellipsis;}
 .tc-quebrar th,.tc-quebrar td{white-space:normal;word-break:break-word;}
+.tc-tabela td.tc-ex-truncar{white-space:nowrap;text-overflow:ellipsis;}
+.tc-tabela td.tc-ex-inicio{white-space:nowrap;text-overflow:clip;}
+.tc-tabela td.tc-ex-quebrar{white-space:normal;}
+.tc-clamp{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;white-space:normal;word-break:break-word;}
 .tc-tabela thead th{position:sticky;z-index:3;font-weight:600;user-select:none;}
 .tc-tabela thead th.tc-fixa{z-index:5;}
 .tc-tabela td.tc-fixa{position:sticky;z-index:2;}
@@ -5134,7 +5457,10 @@
 .tc-centro{text-align:center;}
 .tc-selecionavel{cursor:pointer;}
 .tc-vazio{padding:20px;text-align:center;opacity:.7;}
-.tc-alca{position:absolute;top:0;right:0;width:6px;height:100%;cursor:col-resize;user-select:none;}
+.tc-alca{position:absolute;top:0;right:0;width:12px;height:100%;cursor:col-resize;user-select:none;touch-action:none;z-index:2;}
+.tc-alca::after{content:'';position:absolute;top:15%;bottom:15%;right:1px;width:10px;border-radius:3px;}
+.tc-alca:hover::after{background:rgba(66,118,190,.28);}
+.tc-alca.tc-alca-ativa::after{background:rgba(66,118,190,.5);}
 .tc-th-conteudo{position:relative;display:block;overflow:hidden;text-overflow:ellipsis;}
 .tc-vertical .tc-th-conteudo{writing-mode:vertical-rl;transform:rotate(180deg);text-align:left;}
 .tc-numero-linha{opacity:.5;font-variant-numeric:tabular-nums;}
@@ -5202,6 +5528,17 @@
     const alturaLinha = Number(config.alturaDaLinha) > 0 ? Number(config.alturaDaLinha) : d.linha;
     const alturaCabecalho = Number(config.alturaDoCabecalho) > 0 ? Number(config.alturaDoCabecalho) : d.cabecalho;
     const escuro = estilo.forcarTema === "escuro" || tema.nome === "escuro";
+    const denso = layoutEscolhido(config) === "supercompacto" && !(Number(config.alturaDaLinha) > 0) && !(Number(config.alturaDoCabecalho) > 0) && !estilo.densidade && (!config.densidade || config.densidade === "normal") && (config.tamanhoDaFonte === void 0 || config.tamanhoDaFonte === null || config.tamanhoDaFonte === "" || Number(config.tamanhoDaFonte) === 12);
+    if (denso) {
+      return Object.assign(resolverVisual(Object.assign({}, config, { layoutDaTabela: "tabela" }), tema), {
+        alturaLinha: 20,
+        alturaCabecalho: 24,
+        tamanhoFonte: d.fonte - 1,
+        bordasVerticais: false,
+        denso: true,
+        folgaDaCelula: 9
+      });
+    }
     return {
       alturaLinha,
       alturaCabecalho,
@@ -5220,7 +5557,9 @@
       raio: Number(config.raioDaBorda) || 0,
       grade: !!estilo.grade,
       cartao: !!estilo.cartao,
-      escuro
+      escuro,
+      // Padding horizontal (8+8) + borda, para medir texto (v3.8).
+      folgaDaCelula: 18
     };
   }
   function ordenarIndices(indices, colunas, ordenacao, modelo) {
@@ -5265,7 +5604,7 @@
     if (busca.vazia) return indices;
     const alvo = colunasDaBusca(colunas, config.colunasDaBusca);
     const bruto = config.buscarEm === "bruto";
-    const textoDe = (coluna, linha) => {
+    const textoDe2 = (coluna, linha) => {
       if (!bruto) return coluna.texto(linha, "");
       const celula = coluna.celula(linha);
       const v = celula ? celula.value : coluna.ehMedida ? coluna.valorNumerico(linha) : null;
@@ -5273,7 +5612,7 @@
     };
     return indices.filter((i) => {
       const linha = modelo.linhas[i];
-      return busca.casa(alvo.map((coluna) => textoDe(coluna, linha)));
+      return busca.casa(alvo.map((coluna) => textoDe2(coluna, linha)));
     });
   }
   function agregar(valores2, tipo) {
@@ -5312,6 +5651,7 @@
       aoBuscar,
       aoSelecionarLinha,
       aoRedimensionar,
+      aoRedefinirLargura,
       aoExportar,
       aoAlternarGrupo,
       aoFiltrarColuna,
@@ -5323,7 +5663,7 @@
     limpar(raiz);
     injetarEstilo(raiz, CSS4 + cssDasCelulas(), "tc");
     const layout = layoutEscolhido(config);
-    const container = criarEl("div", { classe: `tc-raiz tc-layout-${layout}`, pai: raiz });
+    const container = criarEl("div", { classe: `tc-raiz tc-layout-${layout}${visual.denso ? " tc-denso" : ""}`, pai: raiz });
     container.style.background = visual.fundo;
     container.style.color = visual.texto;
     container.style.fontSize = `${visual.tamanhoFonte}px`;
@@ -5331,7 +5671,8 @@
       container.style.boxShadow = tema.sombra;
       container.style.borderRadius = `${Math.max(4, visual.raio)}px`;
     }
-    const mostrarBarra = config.mostrarBusca !== false || config.permitirExportarCsv !== false || config.permitirSelecionarLinhas !== false;
+    const mostrarResumo = config.mostrarResumoDeLinhas !== false;
+    const mostrarBarra = config.mostrarBusca !== false || config.permitirExportarCsv !== false || config.permitirSelecionarLinhas !== false && mostrarResumo;
     let resumoEl = null;
     if (mostrarBarra) {
       const barra = criarEl("div", { classe: "tc-barra", pai: container });
@@ -5352,7 +5693,7 @@
         botao.style.color = visual.texto;
         ctx.eventos.on(botao, "click", () => aoExportar());
       }
-      resumoEl = criarEl("div", { classe: "tc-resumo", pai: barra });
+      if (mostrarResumo) resumoEl = criarEl("div", { classe: "tc-resumo", pai: barra });
     }
     const rolagem = criarEl("div", { classe: "tc-rolagem", pai: container });
     const tabela = criarEl("table", {
@@ -5361,19 +5702,58 @@
     });
     const colunasVisiveis = colunas.filter((c) => c.visivel);
     const fixas = Math.max(0, Math.min(Number(config.colunasFixasAEsquerda) || 0, colunasVisiveis.length));
-    const deslocamentos = calcularDeslocamentos(colunasVisiveis, fixas, !!config.mostrarNumeroDaLinha);
+    const semCabecalho = layout === "supercompacto" && config.ocultarCabecalhoNoSuperCompacto === true;
+    const linhasDeCabecalho = semCabecalho ? 0 : (temPivo ? 2 : 1) + (config.mostrarFiltrosPorColuna ? 1 : 0) + (layout === "planilha" ? 1 : 0);
+    const alturaCabecalhoTotal = linhasDeCabecalho * visual.alturaCabecalho;
+    const plano = planoDeLarguras({
+      colunasVisiveis,
+      config,
+      estado,
+      ctx,
+      rolagem,
+      itens,
+      visual,
+      alturaCabecalhoTotal,
+      layout,
+      medirNumero: (coluna) => larguraDoConteudo(coluna, {
+        modelo,
+        indices: indicesDeDados,
+        textoNulo: params.textoNulo,
+        tamanhoFonte: visual.tamanhoFonte,
+        folga: visual.folgaDaCelula
+      }),
+      // Super compacto: maior texto entre cabeçalho (negrito) e amostra das linhas.
+      medirPreferida: (coluna) => Math.max(
+        semCabecalho ? 0 : Math.ceil(larguraDoTexto(coluna.rotulo, visual.tamanhoFonte, { negrito: true }) + visual.folgaDaCelula),
+        larguraDoConteudo(coluna, {
+          modelo,
+          indices: indicesDeDados,
+          textoNulo: params.textoNulo,
+          tamanhoFonte: visual.tamanhoFonte,
+          folga: visual.folgaDaCelula,
+          limite: 300
+        })
+      )
+    });
+    const larguras = plano.larguras;
+    if (plano.larguraDaTabela !== null) tabela.style.width = `${plano.larguraDaTabela}px`;
+    if (plano.modo === "exato" || plano.modo === "super") tabela.classList.add("tc-exata");
+    escreverDebugDasLarguras(config, estado, plano, params.avisosDeLargura || []);
+    const deslocamentos = calcularDeslocamentos(colunasVisiveis, fixas, !!config.mostrarNumeroDaLinha, larguras);
     const colgroup = criarEl("colgroup", { pai: tabela });
     if (config.mostrarNumeroDaLinha) {
       const col = criarEl("col", { pai: colgroup });
-      col.style.width = "46px";
+      col.style.width = `${LARGURA_DO_NUMERO_DA_LINHA}px`;
     }
-    for (const coluna of colunasVisiveis) {
+    const colPorId = /* @__PURE__ */ new Map();
+    colunasVisiveis.forEach((coluna, i) => {
       const col = criarEl("col", { pai: colgroup });
-      const largura = estado.larguras[coluna.id] || coluna.largura;
-      col.style.width = `${largura}px`;
-    }
-    const thead = criarEl("thead", { pai: tabela });
-    construirCabecalho({
+      col.style.width = `${larguras[i]}px`;
+      colPorId.set(coluna.id, col);
+    });
+    const arraste = criarControleDoArraste({ tabela, colunasVisiveis, larguras, colPorId, deslocamentos, fixas, config });
+    const thead = semCabecalho ? null : criarEl("thead", { pai: tabela });
+    if (thead) construirCabecalho({
       thead,
       colunasVisiveis,
       gruposDePivo,
@@ -5386,7 +5766,9 @@
       ctx,
       aoOrdenar,
       aoRedimensionar,
-      aoFiltrarColuna
+      aoRedefinirLargura,
+      aoFiltrarColuna,
+      arraste
     });
     const tbody = criarEl("tbody", { pai: tabela });
     const tfoot = config.mostrarTotais !== false ? criarEl("tfoot", { pai: tabela }) : null;
@@ -5405,8 +5787,6 @@
       });
     }
     desenharRodape();
-    const linhasDeCabecalho = (temPivo ? 2 : 1) + (config.mostrarFiltrosPorColuna ? 1 : 0) + (layout === "planilha" ? 1 : 0);
-    const alturaCabecalhoTotal = linhasDeCabecalho * visual.alturaCabecalho;
     const estadoDeDesenho = {
       rolagem,
       tbody,
@@ -5419,6 +5799,10 @@
       // scrollTop se ele fosse aplicado antes de existir conteúdo.
       topoDesejado: estado.rolagemTopo || 0,
       janelaAtual: null,
+      // "Se não couber" por coluna (3.4): modo por id (só os não herdados).
+      excesso: modosDeExcesso(colunasVisiveis),
+      // Números que não cabem no máximo (3.2): largura da coluna, por id.
+      limitesDoNumero: new Map(colunasVisiveis.map((c, i) => [c.id, plano.limitesDoNumero && plano.limitesDoNumero[i] || 0])),
       // Layout "Ranking" (5.5, v3): maior |valor| por coluna, para as barras.
       barras: layout === "ranking" ? /* @__PURE__ */ new Map() : null,
       itensDasBarras: null
@@ -5466,13 +5850,50 @@
     }
     return { rolagem, tabela, tbody, redesenharJanela: desenharJanela, atualizarDados };
   }
-  function calcularDeslocamentos(colunasVisiveis, fixas, temNumeroDeLinha) {
+  function planoDeLarguras({ colunasVisiveis, config, estado, ctx, rolagem, itens, visual, alturaCabecalhoTotal, medirNumero, medirPreferida, layout }) {
+    try {
+      return planejarLarguras({
+        colunasVisiveis,
+        config,
+        estado,
+        medirNumero,
+        medirPreferida,
+        layout,
+        tamanhoFonte: visual.tamanhoFonte,
+        folga: visual.folgaDaCelula,
+        temNumeroDeLinha: !!config.mostrarNumeroDaLinha,
+        medirLarguraUtil: () => larguraUtil(rolagem, ctx, alturaCabecalhoTotal + (itens ? itens.length : 0) * visual.alturaLinha + visual.alturaLinha)
+      });
+    } catch (_) {
+      return { modo: "auto", larguras: colunasVisiveis.map((c) => c.largura), larguraDaTabela: null, linhas: [], limitesDoNumero: [] };
+    }
+  }
+  function larguraUtil(rolagem, ctx, alturaDoConteudo) {
+    let largura = Number(rolagem && rolagem.clientWidth) || 0;
+    if (!largura) largura = Number(ctx && ctx.largura) || 0;
+    const alturaVisivel = Number(rolagem && rolagem.clientHeight) || 0;
+    if (alturaVisivel && alturaDoConteudo > alturaVisivel) largura -= larguraDaBarra(rolagem);
+    return Math.max(0, largura);
+  }
+  function larguraDaBarra(rolagem) {
+    try {
+      const prova = rolagem.ownerDocument.createElement("div");
+      prova.style.cssText = "position:absolute;top:0;left:0;width:100px;height:40px;overflow:scroll;visibility:hidden;";
+      rolagem.appendChild(prova);
+      const barra = (Number(prova.offsetWidth) || 0) - (Number(prova.clientWidth) || 0);
+      rolagem.removeChild(prova);
+      return barra > 0 && barra < 40 ? barra : 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+  function calcularDeslocamentos(colunasVisiveis, fixas, temNumeroDeLinha, larguras = null) {
     const saida = /* @__PURE__ */ new Map();
-    let acumulado = temNumeroDeLinha ? 46 : 0;
+    let acumulado = temNumeroDeLinha ? LARGURA_DO_NUMERO_DA_LINHA : 0;
     for (let i = 0; i < colunasVisiveis.length; i++) {
       if (i < fixas) {
         saida.set(colunasVisiveis[i].id, acumulado);
-        acumulado += colunasVisiveis[i].largura;
+        acumulado += larguras ? larguras[i] : colunasVisiveis[i].largura;
       }
     }
     saida.set("__numeroDeLinha__", 0);
@@ -5500,7 +5921,9 @@
     ctx,
     aoOrdenar,
     aoRedimensionar,
-    aoFiltrarColuna
+    aoRedefinirLargura,
+    aoFiltrarColuna,
+    arraste
   }) {
     const planilha = layoutEscolhido(config) === "planilha";
     const dt = planilha ? visual.alturaCabecalho : 0;
@@ -5530,7 +5953,7 @@
       }
       colunasVisiveis.forEach((coluna, i) => {
         if (coluna.tipo !== "dimensao" && !coluna.soltaNoCabecalho) return;
-        const th = criarThDeColuna({ coluna, indice: i, topo: dt, visual, config, estado, deslocamentos, fixas, ctx, aoOrdenar, aoRedimensionar });
+        const th = criarThDeColuna({ coluna, indice: i, topo: dt, visual, config, estado, deslocamentos, fixas, ctx, aoOrdenar, aoRedimensionar, aoRedefinirLargura, arraste });
         th.rowSpan = 2;
         trGrupo.appendChild(th);
       });
@@ -5554,7 +5977,7 @@
       const coluna = colunasVisiveis[i];
       if (temPivo && (coluna.tipo === "dimensao" || coluna.soltaNoCabecalho)) continue;
       tr.appendChild(
-        criarThDeColuna({ coluna, indice: i, topo, visual, config, estado, deslocamentos, fixas, ctx, aoOrdenar, aoRedimensionar })
+        criarThDeColuna({ coluna, indice: i, topo, visual, config, estado, deslocamentos, fixas, ctx, aoOrdenar, aoRedimensionar, aoRedefinirLargura, arraste })
       );
     }
     if (!config.mostrarFiltrosPorColuna) return;
@@ -5584,7 +6007,7 @@
       ctx.eventos.on(campo, "click", (ev) => ev.stopPropagation());
     });
   }
-  function criarThDeColuna({ coluna, indice, topo, visual, config, estado, deslocamentos, fixas, ctx, aoOrdenar, aoRedimensionar }) {
+  function criarThDeColuna({ coluna, indice, topo, visual, config, estado, deslocamentos, fixas, ctx, aoOrdenar, aoRedimensionar, aoRedefinirLargura, arraste }) {
     const th = criarEl("th");
     aplicarEstiloDeCabecalho(th, visual, config, topo);
     th.style.textAlign = coluna.alinhamento;
@@ -5604,35 +6027,133 @@
     }
     if (config.permitirOrdenar !== false) {
       th.classList.add("tc-ordenavel");
-      ctx.eventos.on(th, "click", (ev) => aoOrdenar(coluna.id, ev.shiftKey));
+      ctx.eventos.on(th, "click", (ev) => {
+        if (estado.fimDoArraste && Date.now() - estado.fimDoArraste < 400) return;
+        aoOrdenar(coluna.id, ev.shiftKey);
+      });
     }
+    if (arraste) arraste.registrarTh(coluna.id, th);
     if (config.permitirRedimensionarColunas !== false) {
       const alca = criarEl("div", { classe: "tc-alca", pai: th });
-      let larguraInicial = 0;
-      let xInicial = 0;
-      ctx.eventos.on(alca, "pointerdown", (ev) => {
-        ev.stopPropagation();
-        ev.preventDefault();
-        larguraInicial = estado.larguras[coluna.id] || coluna.largura;
-        xInicial = ev.clientX;
-        try {
-          alca.setPointerCapture(ev.pointerId);
-        } catch (_) {
-        }
-      });
-      ctx.eventos.on(alca, "pointermove", (ev) => {
-        if (!larguraInicial) return;
-        aoRedimensionar(coluna.id, Math.max(50, larguraInicial + (ev.clientX - xInicial)));
-      });
-      ctx.eventos.on(alca, "pointerup", (ev) => {
-        larguraInicial = 0;
-        try {
-          alca.releasePointerCapture(ev.pointerId);
-        } catch (_) {
-        }
-      });
+      ligarAlca({ alca, coluna, ctx, estado, arraste, aoRedimensionar, aoRedefinirLargura });
     }
     return th;
+  }
+  function ligarAlca({ alca, coluna, ctx, estado, arraste, aoRedimensionar, aoRedefinirLargura }) {
+    let sessao = null;
+    const parar = (ev) => {
+      if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
+    };
+    const terminar = (ev, gravar) => {
+      if (!sessao) return;
+      const atual = sessao;
+      sessao = null;
+      alca.classList.remove("tc-alca-ativa");
+      estado.fimDoArraste = Date.now();
+      try {
+        if (ev && ev.pointerId !== void 0) alca.releasePointerCapture(ev.pointerId);
+      } catch (_) {
+      }
+      if (gravar && atual.mudou()) aoRedimensionar(coluna.id, atual.largura());
+      else atual.desfazer();
+    };
+    ctx.eventos.on(alca, "pointerdown", (ev) => {
+      if (ev.button !== void 0 && ev.button !== 0) return;
+      parar(ev);
+      ev.preventDefault();
+      try {
+        sessao = arraste ? arraste.iniciar(coluna, Number(ev.clientX) || 0) : null;
+      } catch (_) {
+        sessao = null;
+      }
+      if (!sessao) return;
+      alca.classList.add("tc-alca-ativa");
+      try {
+        if (ev.pointerId !== void 0) alca.setPointerCapture(ev.pointerId);
+      } catch (_) {
+      }
+    });
+    ctx.eventos.on(alca, "pointermove", (ev) => {
+      if (!sessao) return;
+      parar(ev);
+      try {
+        sessao.mover(Number(ev.clientX) || 0);
+      } catch (_) {
+      }
+    });
+    ctx.eventos.on(alca, "pointerup", (ev) => {
+      parar(ev);
+      terminar(ev, true);
+    });
+    ctx.eventos.on(alca, "lostpointercapture", (ev) => terminar(ev, true));
+    ctx.eventos.on(alca, "pointercancel", (ev) => terminar(ev, false));
+    ctx.eventos.on(alca, "click", parar);
+    ctx.eventos.on(alca, "dblclick", (ev) => {
+      parar(ev);
+      ev.preventDefault();
+      estado.fimDoArraste = Date.now();
+      if (typeof aoRedefinirLargura === "function") aoRedefinirLargura(coluna.id);
+    });
+  }
+  var pxDe = (v) => Number(String(v || "").replace("px", "")) || 0;
+  function criarControleDoArraste({ tabela, colunasVisiveis, larguras, colPorId, deslocamentos, fixas, config }) {
+    const thPorId = /* @__PURE__ */ new Map();
+    return {
+      registrarTh(id, th) {
+        thPorId.set(id, th);
+      },
+      iniciar(coluna, x0) {
+        const col = colPorId.get(coluna.id);
+        if (!col) return null;
+        if (!tabela.style.width) {
+          const medidas = colunasVisiveis.map((c, i) => {
+            const th = thPorId.get(c.id);
+            const medida = th && typeof th.getBoundingClientRect === "function" ? th.getBoundingClientRect().width : 0;
+            return Math.round(medida > 0 ? medida : larguras[i]);
+          });
+          let soma = config.mostrarNumeroDaLinha ? LARGURA_DO_NUMERO_DA_LINHA : 0;
+          colunasVisiveis.forEach((c, i) => {
+            const alvo = colPorId.get(c.id);
+            if (alvo) alvo.style.width = `${medidas[i]}px`;
+            soma += medidas[i];
+          });
+          tabela.style.width = `${soma}px`;
+        }
+        const minimoAntes = tabela.style.minWidth;
+        tabela.style.minWidth = "0px";
+        const indice = colunasVisiveis.indexOf(coluna);
+        const inicio = pxDe(col.style.width) || larguras[indice] || coluna.largura;
+        const tabelaInicio = pxDe(tabela.style.width);
+        const { baixo, alto } = faixaDoArraste(coluna, config);
+        const fixasDepois = [];
+        if (indice >= 0 && indice < fixas) {
+          const meu = deslocamentos.get(coluna.id) || 0;
+          for (const el of Array.from(tabela.querySelectorAll(".tc-fixa"))) {
+            const left = pxDe(el.style.left);
+            if (left > meu) fixasDepois.push([el, left]);
+          }
+        }
+        let atual = inicio;
+        const aplicar = (largura) => {
+          atual = Math.round(largura);
+          const delta = atual - inicio;
+          col.style.width = `${atual}px`;
+          if (tabelaInicio) tabela.style.width = `${tabelaInicio + delta}px`;
+          for (const [el, left] of fixasDepois) el.style.left = `${left + delta}px`;
+        };
+        return {
+          mover(x) {
+            aplicar(Math.min(alto, Math.max(baixo, inicio + (x - x0))));
+          },
+          largura: () => atual,
+          mudou: () => atual !== inicio,
+          desfazer() {
+            aplicar(inicio);
+            tabela.style.minWidth = minimoAntes;
+          }
+        };
+      }
+    };
   }
   function construirRodape({ tfoot, colunasVisiveis, indicesVisiveis, visual, config, estado, deslocamentos, fixas, modelo }) {
     const tr = criarEl("tr", { pai: tfoot });
@@ -5674,7 +6195,7 @@
   function estiloDeRodape(td, visual, config) {
     td.style.background = visual.cabecalhoFundo;
     td.style.color = visual.cabecalhoTexto;
-    td.style.height = `${visual.alturaLinha}px`;
+    td.style.height = `${visual.alturaDoRodape || visual.alturaLinha}px`;
     td.style.borderTop = `2px solid ${visual.borda}`;
     if (visual.bordasVerticais) td.style.borderRight = `1px solid ${visual.borda}`;
     if (config.rodapeFixo === false) td.style.position = "static";
@@ -5699,7 +6220,7 @@
     const total = itens.length;
     const alturaUtil = rolagem.clientHeight || 400;
     const topoAtual = Math.max(rolagem.scrollTop || 0, estadoDeDesenho.topoDesejado || 0);
-    const margem = 10;
+    const margem = visual.margemDeLinhas || 10;
     const deslocamento = Math.max(0, topoAtual - alturaCabecalhoTotal);
     let inicio = Math.max(0, Math.floor(deslocamento / alturaLinha) - margem);
     let fim = Math.min(total, inicio + Math.ceil(alturaUtil / alturaLinha) + margem * 2);
@@ -5784,11 +6305,21 @@
           td.style.left = `${deslocamentos.get(coluna.id) || 0}px`;
           td.style.background = fundoBase === "transparent" ? visual.fundo : fundoBase;
         }
-        pintarCelula({ td, coluna, linha, indiceDaLinha, visual, posicaoNaJanela: i });
-        if (estadoDeDesenho.realce && estadoDeDesenho.realce.colunas.has(coluna.id)) {
+        pintarCelula({
+          td,
+          coluna,
+          linha,
+          indiceDaLinha,
+          visual,
+          posicaoNaJanela: i,
+          larguraDoNumero: estadoDeDesenho.limitesDoNumero.get(coluna.id) || 0
+        });
+        if (estadoDeDesenho.realce && estadoDeDesenho.realce.colunas.has(coluna.id) && !td.classList.contains("tc-com-html")) {
           realcarTrechos(td, estadoDeDesenho.realce.trechos);
         }
         if (estadoDeDesenho.barras && coluna.ehMedida) barraNoFundo(td, coluna, linha, itens, modelo, estadoDeDesenho);
+        const modoDeExcesso = estadoDeDesenho.excesso.get(coluna.id);
+        if (modoDeExcesso) aplicarExcesso(td, modoDeExcesso, visual);
         if (aoMenuDeContexto) {
           ctx.eventos.on(td, "contextmenu", (ev) => aoMenuDeContexto(ev, { coluna, linha, indiceDaLinha, td }));
         }
@@ -5821,6 +6352,42 @@
     const cor = comOpacidade(coluna.corDaBarra || "#4276BE", 0.22);
     td.classList.add("tc-com-barra");
     td.style.backgroundImage = `linear-gradient(90deg, ${cor} ${pct}%, transparent ${pct}%)`;
+  }
+  var MODOS_DE_EXCESSO = /* @__PURE__ */ new Set(["truncar", "quebrar", "inicio"]);
+  function modosDeExcesso(colunasVisiveis) {
+    const saida = /* @__PURE__ */ new Map();
+    for (const c of colunasVisiveis) if (MODOS_DE_EXCESSO.has(c.aoExceder)) saida.set(c.id, c.aoExceder);
+    return saida;
+  }
+  function linhasAoQuebrar(config) {
+    const n = Math.round(Number(config && config.linhasMaximasAoQuebrar));
+    return Number.isFinite(n) && n >= 1 ? Math.min(6, n) : 2;
+  }
+  function aplicarQuebraNaAltura(visual, colunasVisiveis, config) {
+    try {
+      if (!(colunasVisiveis || []).some((c) => c.aoExceder === "quebrar")) return;
+      const n = linhasAoQuebrar(config);
+      visual.linhasAoQuebrar = n;
+      visual.alturaDoRodape = visual.alturaLinha;
+      visual.alturaLinha = visual.alturaLinha * n;
+    } catch (_) {
+    }
+  }
+  function aplicarExcesso(td, modo, visual) {
+    try {
+      td.classList.add(`tc-ex-${modo}`);
+      if (modo !== "quebrar" || td.classList.contains("tc-com-html")) return;
+      if (td.querySelector("div, img, svg, canvas, table")) return;
+      const n = visual.linhasAoQuebrar || 2;
+      const clamp = td.ownerDocument.createElement("div");
+      clamp.className = "tc-clamp";
+      clamp.style.setProperty("-webkit-line-clamp", String(n));
+      const alturaDaLinha = Math.floor((visual.alturaLinha - 2) / n);
+      clamp.style.lineHeight = `${Math.max(10, Math.min(Math.round((visual.tamanhoFonte || 12) * 1.4), alturaDaLinha))}px`;
+      while (td.firstChild) clamp.appendChild(td.firstChild);
+      td.appendChild(clamp);
+    } catch (_) {
+    }
   }
   function linhaDeGrupo({ item, ctx, colunasVisiveis, visual, config, modelo, fixas, deslocamentos, aoAlternarGrupo }) {
     const tr = criarEl("tr", { classe: "tc-grupo" });
@@ -5942,6 +6509,8 @@
     const niveis = Number.isFinite(quantosNiveis) ? Math.min(quantosNiveis, dimensoes.length) : 0;
     if (niveis <= 0) return indices.map((indice) => ({ tipo: "dado", indice }));
     const colunasDeGrupo = dimensoes.slice(0, niveis);
+    const padrao = config.gruposComecamAbertos !== false;
+    const alternados = estado && estado.gruposAlternados instanceof Set ? estado.gruposAlternados : /* @__PURE__ */ new Set();
     const itens = [];
     construirNivel(indices, 0);
     function construirNivel(indicesDoNivel, nivel) {
@@ -5958,7 +6527,7 @@
       }
       for (const [rotulo, indicesDoGrupo] of grupos) {
         const chave = `${nivel}:${rotulo}`;
-        const aberto = estado.gruposFechados.has(chave) ? false : config.gruposComecamAbertos !== false;
+        const aberto = padrao !== alternados.has(chave);
         itens.push({
           tipo: "grupo",
           chave,
@@ -6557,9 +7126,13 @@
     return espacos;
   }
   var semView = (nome) => String(nome).split(".").pop();
+  function camposDasFormulas(modelo) {
+    return modelo.camposDasFormulas || modelo;
+  }
   function resolvedorDaLinha(modelo, linha, { chave = null, semPivo = false } = {}) {
     const campos = [];
-    for (const c of modelo.dimensoes) {
+    const todos = camposDasFormulas(modelo);
+    for (const c of todos.dimensoes) {
       campos.push({
         nomes: [c.nome, semView(c.nome), c.rotuloCurto, c.rotulo],
         valor: () => {
@@ -6568,7 +7141,7 @@
         }
       });
     }
-    for (const c of modelo.medidas) {
+    for (const c of todos.medidas) {
       campos.push({
         nomes: [c.nome, semView(c.nome), c.rotuloCurto, c.rotulo],
         valor: () => {
@@ -6597,7 +7170,7 @@
     };
   }
   function totalDoCampo(modelo, nome, chave, indicesVisiveis, agregar2, tipoDeAgregacao) {
-    const ehMedida = modelo.medidas.some((m) => m.nome === nome);
+    const ehMedida = camposDasFormulas(modelo).medidas.some((m) => m.nome === nome);
     if (!ehMedida) return { tem: false };
     const t = modelo.totais && modelo.totais.encontrados ? modelo.totais.porCampo[nome] : null;
     if (t) {
@@ -6686,7 +7259,8 @@
         if (e.total === "vazio" || !e.compilada.ok) return "";
         const campos = [];
         for (const nome of e.compilada.campos) {
-          const alvo = [...modelo.dimensoes, ...modelo.medidas].find(
+          const todos = camposDasFormulas(modelo);
+          const alvo = [...todos.dimensoes, ...todos.medidas].find(
             (c) => [c.nome, semView(c.nome), c.rotuloCurto, c.rotulo].some((n) => n && n.toLowerCase() === nome.toLowerCase())
           );
           if (!alvo) return "";
@@ -6964,6 +7538,17 @@
           step: 10,
           default: 180
         },
+        // v3.8: máximo das dimensões e campos de texto sem máximo próprio.
+        larguraMaximaDasColunasDeTexto: {
+          type: "number",
+          label: "Largura m\xE1x. das colunas de texto (px)",
+          section: "Formato",
+          display: "range",
+          min: 0,
+          max: 800,
+          step: 10,
+          default: 0
+        },
         colunasFixasAEsquerda: {
           type: "number",
           label: "Quantas colunas ficam fixas \xE0 esquerda",
@@ -6973,6 +7558,14 @@
           max: 5,
           step: 1,
           default: 1
+        },
+        // v3.8: desligada = a tabela estica até o gráfico (como sempre);
+        // ligada = soma exata das larguras, alinhada à esquerda.
+        larguraExataDasColunas: {
+          type: "boolean",
+          label: "Usar largura exata das colunas",
+          section: "Formato",
+          default: false
         },
         cabecalhoFixo: { type: "boolean", label: "Cabe\xE7alho fixo ao rolar", section: "Formato", default: true },
         rodapeFixo: { type: "boolean", label: "Totais fixos no rodap\xE9", section: "Formato", default: true },
@@ -6986,6 +7579,35 @@
             { rotulo: "Truncar com retic\xEAncias", valor: "truncar" },
             { rotulo: "Quebrar linha", valor: "quebrar" }
           ])
+        },
+        // v3.8: layout "Super compacto" — menor largura de uma coluna ao
+        // ajustar à largura do gráfico, e cabeçalho opcional.
+        larguraMinimaDaColuna: {
+          type: "number",
+          label: "Largura m\xEDnima da coluna",
+          section: "Formato",
+          display: "range",
+          min: 20,
+          max: 200,
+          step: 2,
+          default: 48
+        },
+        ocultarCabecalhoNoSuperCompacto: {
+          type: "boolean",
+          label: "Super compacto sem cabe\xE7alho",
+          section: "Formato",
+          default: false
+        },
+        // v3.8: linhas das colunas com "Se não couber" = Quebrar linha.
+        linhasMaximasAoQuebrar: {
+          type: "number",
+          label: "Linhas m\xE1x. ao quebrar",
+          section: "Formato",
+          display: "range",
+          min: 1,
+          max: 6,
+          step: 1,
+          default: 2
         },
         cabecalhoVertical: {
           type: "boolean",
@@ -7105,6 +7727,13 @@
           section: "Intera\xE7\xE3o",
           default: true
         },
+        // v3.8: ligada, descarta as larguras arrastadas (voltam opção/padrão).
+        redefinirLarguras: {
+          type: "boolean",
+          label: "Limpar larguras arrastadas",
+          section: "Intera\xE7\xE3o",
+          default: false
+        },
         permitirDrill: { type: "boolean", label: "Drill ao clicar na c\xE9lula", section: "Intera\xE7\xE3o", default: true },
         permitirExportarCsv: { type: "boolean", label: "Bot\xE3o de exportar CSV", section: "Intera\xE7\xE3o", default: true },
         permitirCopiar: { type: "boolean", label: "Permitir copiar (Ctrl+C / menu)", section: "Intera\xE7\xE3o", default: true },
@@ -7132,7 +7761,77 @@
           default: true
         },
         corDeSubida: { type: "string", label: "Cor quando o valor sobe", section: "Anima\xE7\xE3o", display: "color", default: "#16A34A" },
-        corDeDescida: { type: "string", label: "Cor quando o valor desce", section: "Anima\xE7\xE3o", display: "color", default: "#DC2626" }
+        corDeDescida: { type: "string", label: "Cor quando o valor desce", section: "Anima\xE7\xE3o", display: "color", default: "#DC2626" },
+        // ---------- HTML do LookML (v3.6) ----------
+        // Tudo desligado / no padrão: sem elas, a tabela é a da v3.5.
+        usarHtmlDoLookerTab: {
+          type: "boolean",
+          label: "HTML do LookML (todas)",
+          section: "Formato",
+          default: false
+        },
+        alturaDaLinhaComHtml: {
+          type: "number",
+          label: "Altura da linha (HTML)",
+          section: "Formato",
+          display: "range",
+          min: 0,
+          max: 400,
+          step: 2,
+          default: 0
+        },
+        corteDoHtml: {
+          type: "string",
+          label: "HTML maior que a linha",
+          section: "Formato",
+          display: "select",
+          default: "cortar",
+          values: listaDeValores([
+            { rotulo: "Cortar", valor: "cortar" },
+            { rotulo: "Rolar dentro da c\xE9lula", valor: "rolar" }
+          ])
+        },
+        alinhamentoDoHtmlTab: {
+          type: "string",
+          label: "Alinhar HTML",
+          section: "Formato",
+          display: "select",
+          default: "esquerda",
+          values: listaDeValores([
+            { rotulo: "Esquerda", valor: "esquerda" },
+            { rotulo: "Centro", valor: "centro" },
+            { rotulo: "Direita", valor: "direita" }
+          ])
+        },
+        diagnosticoDoHtmlTab: {
+          type: "boolean",
+          label: "Diagn\xF3stico do HTML",
+          section: "Avan\xE7ado",
+          default: false
+        },
+        // ---------- Contagem de linhas e aviso de totais (v3.7) ----------
+        // Ligadas = como sempre. Desligadas: o texto some e o espaço é liberado.
+        mostrarResumoDeLinhas: {
+          type: "boolean",
+          label: "Mostrar contagem de linhas",
+          section: "Formato",
+          default: true
+        },
+        mostrarAvisoDeTotais: {
+          type: "boolean",
+          label: "Mostrar aviso de totais",
+          section: "Dados",
+          default: true
+        },
+        // ---------- Campos ocultos pelo Looker (v3.7) ----------
+        // Ligada: campo em `hidden_fields` (e pivô em `hidden_pivots`) não vira
+        // coluna. Desligada: todas as colunas aparecem (ver ocultos.js).
+        respeitarOcultosDoLooker: {
+          type: "boolean",
+          label: "Respeitar ocultos do Looker",
+          section: "Dados",
+          default: true
+        }
       }
     );
   }
@@ -7141,7 +7840,7 @@
     const limite = Math.min(colunas.length, MAXIMO_DE_COLUNAS_CONFIGURAVEIS);
     for (let i = 0; i < limite; i++) {
       const coluna = colunas[i];
-      const chave = sanitizarChave(coluna.id);
+      const chave = coluna.chave || sanitizarChave(coluna.id);
       const secao = `Coluna: ${coluna.rotulo}`.slice(0, 48);
       saida[`col_${chave}_visivel`] = {
         type: "boolean",
@@ -7165,6 +7864,39 @@
         max: 500,
         step: 10,
         default: 0
+      };
+      saida[`col_${chave}_larguraMaxima`] = {
+        type: "number",
+        label: "Largura m\xE1xima (px, 0 = sem limite)",
+        section: secao,
+        display: "range",
+        min: 0,
+        max: 800,
+        step: 10,
+        default: 0
+      };
+      saida[`col_${chave}_larguraMinima`] = {
+        type: "number",
+        label: "Largura m\xEDnima (px, 0 = padr\xE3o)",
+        section: secao,
+        display: "range",
+        min: 0,
+        max: 800,
+        step: 10,
+        default: 0
+      };
+      saida[`col_${chave}_aoExceder`] = {
+        type: "string",
+        label: "Se n\xE3o couber",
+        section: secao,
+        display: "select",
+        default: "herdar",
+        values: listaDeValores([
+          { rotulo: "Herdar da tabela", valor: "herdar" },
+          { rotulo: "Truncar com retic\xEAncias", valor: "truncar" },
+          { rotulo: "Quebrar linha", valor: "quebrar" },
+          { rotulo: "S\xF3 o in\xEDcio do texto", valor: "inicio" }
+        ])
       };
       saida[`col_${chave}_alinhamento`] = {
         type: "string",
@@ -7340,24 +8072,63 @@
           display_size: "half"
         };
       }
+      saida[`col_${chave}_usarHtml`] = {
+        type: "boolean",
+        label: "HTML do LookML",
+        section: secao,
+        default: false
+      };
     }
     return saida;
   }
 
   // src/charts/tabela_completa/colunas.js
-  function opcaoDaColuna(config, idColuna, sufixo) {
-    return config[`col_${sanitizarChave(idColuna)}_${sufixo}`];
+  function mapaDeChaves(ids) {
+    const mapa = /* @__PURE__ */ new Map();
+    const usadas = /* @__PURE__ */ new Map();
+    const colisoes = [];
+    for (const id of ids) {
+      if (mapa.has(id)) continue;
+      const base = sanitizarChave(id);
+      let chave = base;
+      if (usadas.has(chave)) {
+        const resumo = resumoDoId(id);
+        let n = 1;
+        do {
+          const fim = n === 1 ? resumo : `${resumo}${n}`;
+          chave = `${base.slice(0, 40 - fim.length - 1)}_${fim}`;
+          n += 1;
+        } while (usadas.has(chave));
+        colisoes.push({ id, chaveAntiga: base, chave, com: usadas.get(base) });
+      }
+      usadas.set(chave, id);
+      mapa.set(id, chave);
+    }
+    return { mapa, colisoes };
   }
-  function criarFormatador(campo, config, idColuna) {
-    const formato = opcaoDaColuna(config, idColuna, "formato") || "auto";
-    const casas = Number(opcaoDaColuna(config, idColuna, "casasDecimais"));
+  function resumoDoId(id) {
+    let h = 5381;
+    const s = String(id);
+    for (let i = 0; i < s.length; i++) h = (h << 5) + h + s.charCodeAt(i) | 0;
+    return (h >>> 0).toString(36).padStart(6, "0").slice(-6);
+  }
+  function chaveDaColuna(idColuna, chaves) {
+    return chaves && chaves.get(idColuna) || sanitizarChave(idColuna);
+  }
+  function lerOpcaoDaColuna(config, idColuna, sufixo, chaves = null) {
+    return config[`col_${chaveDaColuna(idColuna, chaves)}_${sufixo}`];
+  }
+  function criarFormatador(campo, config, idColuna, chaves) {
+    const formato = lerOpcaoDaColuna(config, idColuna, "formato", chaves) || "auto";
+    const casas = Number(lerOpcaoDaColuna(config, idColuna, "casasDecimais", chaves));
     const casasSeguras = Number.isFinite(casas) ? casas : 2;
     if (formato === "auto") {
       return formatadorDeValueFormat(campo && campo.valueFormat, { casas: casasSeguras });
     }
     return criarFormatadorNumerico({ estilo: formato, casas: casasSeguras });
   }
-  function lerRegras(config, idColuna) {
+  function lerRegras(config, idColuna, chaves) {
+    const opcaoDaColuna = (c, id, sufixo) => lerOpcaoDaColuna(c, id, sufixo, chaves);
     const regras = [];
     for (let r = 1; r <= REGRAS_POR_COLUNA; r++) {
       const condicao = opcaoDaColuna(config, idColuna, `regra${r}`);
@@ -7376,6 +8147,16 @@
     return regras;
   }
   function construirColunas(modelo, config) {
+    const primeira = construirColunasComChaves(modelo, config, null);
+    try {
+      const { mapa, colisoes } = mapaDeChaves(primeira.colunas.map((c) => c.id));
+      if (!colisoes.length) return Object.assign(primeira, { colisoesDeChaves: [] });
+      return Object.assign(construirColunasComChaves(modelo, config, mapa), { colisoesDeChaves: colisoes });
+    } catch (_) {
+      return Object.assign(primeira, { colisoesDeChaves: [] });
+    }
+  }
+  function construirColunasComChaves(modelo, config, chaves) {
     const colunas = [];
     const larguraPadrao = Number(config.larguraPadraoDaColuna) || 130;
     const larguraDimensao = Number(config.larguraDasDimensoes) || 180;
@@ -7390,7 +8171,8 @@
         larguraPadrao: larguraDimensao,
         alinhamentoPadrao: "left",
         config,
-        modelo
+        modelo,
+        chaves
       }));
     }
     const calculadas = colunasCalculadas(modelo, config, { larguraPadrao });
@@ -7404,6 +8186,7 @@
         colunas.push(...doPivo.inicio);
         colunasDoGrupo.push(...doPivo.inicio);
         for (const campo of modelo.medidas) {
+          if (modelo.pivoOculto && modelo.pivoOculto(pivo.chave, campo.nome)) continue;
           const id = `med__${campo.nome}__${pivo.chave}`;
           const coluna = montarColuna({
             id,
@@ -7414,18 +8197,21 @@
             larguraPadrao,
             alinhamentoPadrao: "right",
             config,
-            modelo
+            modelo,
+            chaves
           });
           colunas.push(coluna);
           colunasDoGrupo.push(coluna);
         }
         colunas.push(...doPivo.fim);
         colunasDoGrupo.push(...doPivo.fim);
+        if (!colunasDoGrupo.length) continue;
         gruposDePivo.push({ rotulo: pivo.rotulo, chave: pivo.chave, colunas: colunasDoGrupo, ehTotal: false });
       }
       if (config.mostrarTotalDeLinha !== false) {
         const colunasDoGrupo = [];
         for (const campo of modelo.medidas) {
+          if (modelo.pivoOculto && modelo.pivoDeTotal && modelo.pivoOculto(modelo.pivoDeTotal.chave, campo.nome)) continue;
           const id = `tot__${campo.nome}`;
           const coluna = montarColuna({
             id,
@@ -7436,12 +8222,13 @@
             larguraPadrao,
             alinhamentoPadrao: "right",
             config,
-            modelo
+            modelo,
+            chaves
           });
           colunas.push(coluna);
           colunasDoGrupo.push(coluna);
         }
-        gruposDePivo.push({
+        if (colunasDoGrupo.length) gruposDePivo.push({
           rotulo: config.rotuloDoTotal || "Total",
           chave: "__total__",
           colunas: colunasDoGrupo,
@@ -7460,7 +8247,8 @@
           larguraPadrao,
           alinhamentoPadrao: "right",
           config,
-          modelo
+          modelo,
+          chaves
         }));
       }
     }
@@ -7468,14 +8256,17 @@
     const colunasVisiveis = colunas.filter((c) => c.visivel);
     return { colunas, colunasVisiveis, temPivo: modelo.temPivo, gruposDePivo, errosDeFormula: calculadas.erros };
   }
-  function montarColuna({ id, tipo, campo, pivo, rotuloPadrao, larguraPadrao, alinhamentoPadrao, config, modelo }) {
+  function montarColuna({ id, tipo, campo, pivo, rotuloPadrao, larguraPadrao, alinhamentoPadrao, config, modelo, chaves = null }) {
     const ehMedida = tipo !== "dimensao";
+    const opcaoDaColuna = (c, idColuna, sufixo) => lerOpcaoDaColuna(c, idColuna, sufixo, chaves);
     const rotuloCustomizado = (opcaoDaColuna(config, id, "rotulo") || "").trim();
     const larguraCustomizada = Number(opcaoDaColuna(config, id, "largura"));
     const alinhamento = opcaoDaColuna(config, id, "alinhamento") || "auto";
     const visivelOpcao = opcaoDaColuna(config, id, "visivel");
     return {
       id,
+      // Chave das opções desta coluna (`col_<chave>_…`), única (v3.8).
+      chave: chaveDaColuna(id, chaves),
       tipo,
       ehMedida,
       campo,
@@ -7484,6 +8275,14 @@
       rotulo: rotuloCustomizado || rotuloPadrao,
       rotuloOriginal: rotuloPadrao,
       largura: Number.isFinite(larguraCustomizada) && larguraCustomizada > 0 ? larguraCustomizada : larguraPadrao,
+      // v3.8: o valor da opção (0 = sem opção) e o padrão, para a largura
+      // efetiva (larguras.js) saber a origem e invalidar arrastes antigos.
+      larguraDaOpcao: Number.isFinite(larguraCustomizada) && larguraCustomizada > 0 ? larguraCustomizada : 0,
+      larguraPadrao,
+      larguraMaximaDaOpcao: Number(opcaoDaColuna(config, id, "larguraMaxima")) || 0,
+      larguraMinimaDaOpcao: Number(opcaoDaColuna(config, id, "larguraMinima")) || 0,
+      // "Se não couber" desta coluna (v3.8); herdar = a global quebrarTexto.
+      aoExceder: opcaoDaColuna(config, id, "aoExceder") || "herdar",
       alinhamento: alinhamento === "auto" ? alinhamentoPadrao : alinhamento,
       visivel: visivelOpcao === void 0 ? true : !!visivelOpcao,
       tipoDeCelula: opcaoDaColuna(config, id, "tipoDeCelula") || "auto",
@@ -7495,8 +8294,11 @@
       escalaDeCor: !!opcaoDaColuna(config, id, "escalaDeCor"),
       escalaCorMin: opcaoDaColuna(config, id, "escalaCorMin") || "#FFFFFF",
       escalaCorMax: opcaoDaColuna(config, id, "escalaCorMax") || "#60A5FA",
-      regras: lerRegras(config, id),
-      formatar: ehMedida ? criarFormatador(campo, config, id) : null,
+      regras: lerRegras(config, id, chaves),
+      // HTML do LookML (v3.6): da coluna OU global. Só liga de verdade se a
+      // célula trouxer `html` (ver html.js).
+      usarHtml: opcaoDaColuna(config, id, "usarHtml") === true || config.usarHtmlDoLookerTab === true,
+      formatar: ehMedida ? criarFormatador(campo, config, id, chaves) : null,
       /** Lê o valor numérico desta coluna numa linha. */
       valorNumerico(linha) {
         if (tipo === "totalDeLinha") {
@@ -7534,7 +8336,770 @@
     return colunas.filter((c) => c.ehMedida).map((c) => ({ id: c.id, rotulo: c.rotulo }));
   }
   function resumoDeColunas(colunas) {
-    return colunas.map((c) => ({ id: c.id, rotulo: c.rotuloOriginal, ehMedida: c.ehMedida }));
+    return colunas.map((c) => ({ id: c.id, chave: c.chave || sanitizarChave(c.id), rotulo: c.rotuloOriginal, ehMedida: c.ehMedida }));
+  }
+
+  // src/core/html-seguro.js
+  var TAGS_PERMITIDAS = /* @__PURE__ */ new Set([
+    // v3.4
+    "span",
+    "div",
+    "b",
+    "strong",
+    "i",
+    "em",
+    "u",
+    "small",
+    "br",
+    "p",
+    "sup",
+    "sub",
+    "img",
+    "a",
+    // v3.5 (o que o Looker nativo aceita no `html:`)
+    "table",
+    "thead",
+    "tbody",
+    "tfoot",
+    "tr",
+    "td",
+    "th",
+    "caption",
+    "ul",
+    "ol",
+    "li",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "hr",
+    "center",
+    "font",
+    "s",
+    "strike",
+    "del",
+    "ins",
+    "mark",
+    "code",
+    "pre",
+    "blockquote",
+    "abbr",
+    "wbr"
+  ]);
+  var TAGS_PROIBIDAS = /* @__PURE__ */ new Set([
+    "script",
+    "iframe",
+    "object",
+    "embed",
+    "style",
+    "link",
+    "form",
+    "input",
+    "frame",
+    "frameset",
+    "applet",
+    "base",
+    "meta",
+    "textarea",
+    "select",
+    "button",
+    "svg",
+    "math",
+    "template",
+    "noscript"
+  ]);
+  var ATRIBUTOS_GERAIS = /* @__PURE__ */ new Set(["style", "title", "class", "align", "valign", "width", "height"]);
+  var ATRIBUTOS_POR_TAG = {
+    img: /* @__PURE__ */ new Set(["src", "alt"]),
+    a: /* @__PURE__ */ new Set(["href"]),
+    font: /* @__PURE__ */ new Set(["color", "size", "face"]),
+    td: /* @__PURE__ */ new Set(["colspan", "rowspan"]),
+    th: /* @__PURE__ */ new Set(["colspan", "rowspan"]),
+    abbr: /* @__PURE__ */ new Set(["title"])
+  };
+  var CSS_PERIGOSO = /expression\s*\(|javascript\s*:|vbscript\s*:|\\|behavior\s*:|-moz-binding|image-set\s*\(|\bsrc\s*\(|position\s*:\s*(fixed|absolute)|z-index|@\s*import/i;
+  var CSS_URL = /url\s*\(/i;
+  var PROPRIEDADES_COM_IMAGEM = /* @__PURE__ */ new Set(["background", "background-image"]);
+  var DATA_IMAGEM = /^data:image\/(png|jpe?g|gif|webp);base64,[a-z0-9+/=\s]+$/i;
+  function urlSegura(valor) {
+    const v = String(valor || "").trim();
+    return /^https?:\/\/[^\s]+$/i.test(v) ? v : null;
+  }
+  function hrefRelativo(valor) {
+    const v = String(valor || "").trim();
+    return /^\/(?![/\\])[^\s\\]*$/.test(v) ? v : null;
+  }
+  function srcDeImagem(valor, imagensExternas) {
+    const absoluta = urlSegura(valor);
+    if (absoluta) return absoluta;
+    const v = String(valor || "").trim();
+    return imagensExternas && DATA_IMAGEM.test(v) ? v : null;
+  }
+  function dividirDeclaracoes(estilo) {
+    const saida = [];
+    let atual = "";
+    let parenteses = 0;
+    let aspas = "";
+    for (const ch of String(estilo || "")) {
+      if (aspas) {
+        if (ch === aspas) aspas = "";
+      } else if (ch === '"' || ch === "'") aspas = ch;
+      else if (ch === "(") parenteses += 1;
+      else if (ch === ")") parenteses = Math.max(0, parenteses - 1);
+      else if (ch === ";" && parenteses === 0) {
+        saida.push(atual);
+        atual = "";
+        continue;
+      }
+      atual += ch;
+    }
+    saida.push(atual);
+    return saida;
+  }
+  function urlsAceitas(propriedade, declaracao, imagensExternas) {
+    if (!imagensExternas || !PROPRIEDADES_COM_IMAGEM.has(propriedade)) return false;
+    const urls = declaracao.match(/url\s*\(([^)]*)\)/gi) || [];
+    if (!urls.length) return false;
+    if ((declaracao.match(/url\s*\(/gi) || []).length !== urls.length) return false;
+    return urls.every((u) => {
+      const dentro = u.replace(/^url\s*\(/i, "").replace(/\)$/, "").trim().replace(/^(['"])(.*)\1$/, "$2").trim();
+      return /^https:\/\/[^\s'"()]+$/i.test(dentro) || DATA_IMAGEM.test(dentro);
+    });
+  }
+  function anotar(relatorio, chave, valor) {
+    if (!relatorio || !Array.isArray(relatorio[chave])) return;
+    if (!relatorio[chave].includes(valor)) relatorio[chave].push(valor);
+  }
+  function estiloSeguro(estilo, opcoes) {
+    const imagensExternas = !!(opcoes && opcoes.imagensExternas === true);
+    const relatorio = opcoes && opcoes.relatorio;
+    return dividirDeclaracoes(estilo).map((d) => d.trim()).filter((d) => {
+      if (!d) return false;
+      const propriedade = d.split(":")[0].trim().toLowerCase();
+      let ok = !CSS_PERIGOSO.test(d);
+      if (ok && CSS_URL.test(d)) ok = urlsAceitas(propriedade, d, imagensExternas);
+      if (!ok) anotar(relatorio, "cssDescartado", propriedade.slice(0, 40));
+      return ok;
+    }).join("; ");
+  }
+  function valorDoAtributo(tag, nome, valor, opcoes) {
+    const v = String(valor == null ? "" : valor);
+    if (/javascript\s*:|vbscript\s*:/i.test(v)) return null;
+    switch (nome) {
+      case "style":
+        return estiloSeguro(v, opcoes) || null;
+      case "href":
+        return urlSegura(v) || (opcoes.linkRelativo ? hrefRelativo(v) : null);
+      case "src":
+        return srcDeImagem(v, opcoes.imagensExternas);
+      case "class":
+        return /^[\w\s-]*$/.test(v) && v.trim() ? v.trim() : null;
+      case "align":
+        return /^(left|right|center|justify)$/i.test(v.trim()) ? v.trim() : null;
+      case "valign":
+        return /^(top|middle|bottom|baseline)$/i.test(v.trim()) ? v.trim() : null;
+      case "width":
+      case "height":
+        return /^\d{1,5}(\.\d+)?%?$/.test(v.trim()) ? v.trim() : null;
+      case "colspan":
+      case "rowspan":
+        return /^\d{1,3}$/.test(v.trim()) ? v.trim() : null;
+      case "color":
+        return /^(#[0-9a-f]{3,8}|[a-z]{3,30}|rgba?\(\s*[\d.,%\s]+\))$/i.test(v.trim()) ? v.trim() : null;
+      case "size":
+        return /^[+-]?[1-7]$/.test(v.trim()) ? v.trim() : null;
+      case "face":
+        return /^[\w\s,'"-]{1,120}$/.test(v) ? v : null;
+      default:
+        return v;
+    }
+  }
+  var SELETOR_SIMPLES = /^(?:[a-z][a-z0-9]*)?(?:\.[a-z_-][\w-]*)*$/i;
+  function regrasDosEstilos(doc, relatorio) {
+    const saida = [];
+    const blocos = typeof doc.getElementsByTagName === "function" ? doc.getElementsByTagName("style") : doc.querySelectorAll("style");
+    if (!blocos.length) return saida;
+    for (const bloco of Array.from(blocos)) {
+      const css = String(bloco.textContent || "").replace(/\/\*[\s\S]*?\*\//g, "");
+      let i = 0;
+      while (i < css.length) {
+        const abre = css.indexOf("{", i);
+        if (abre < 0) break;
+        const seletor = css.slice(i, abre).trim();
+        let nivel = 1;
+        let j = abre + 1;
+        while (j < css.length && nivel > 0) {
+          if (css[j] === "{") nivel += 1;
+          else if (css[j] === "}") nivel -= 1;
+          j += 1;
+        }
+        const corpo = css.slice(abre + 1, j - 1);
+        i = j;
+        const semAt = seletor.replace(/^(\s*@[^;{]*;)+/, "").trim();
+        if (!semAt) continue;
+        if (semAt.startsWith("@") || corpo.includes("{")) {
+          anotar(relatorio, "seletoresIgnorados", semAt.slice(0, 60));
+          continue;
+        }
+        for (const s of semAt.split(",").map((x) => x.trim()).filter(Boolean)) {
+          if (!SELETOR_SIMPLES.test(s)) {
+            anotar(relatorio, "seletoresIgnorados", s.slice(0, 60));
+            continue;
+          }
+          let alvos = [];
+          try {
+            alvos = Array.from(doc.body.querySelectorAll(s));
+          } catch (_) {
+            anotar(relatorio, "seletoresIgnorados", s.slice(0, 60));
+            continue;
+          }
+          for (const el of alvos) saida.push([el, corpo]);
+        }
+      }
+    }
+    return saida;
+  }
+  function novoRelatorio() {
+    return { tags: [], tagsDescartadas: [], atributosDescartados: [], cssDescartado: [], seletoresIgnorados: [], motivo: "" };
+  }
+  function inserirHtmlSeguro(pai, html, opcoesCruas) {
+    let relatorio = null;
+    try {
+      const bruto = opcoesCruas && typeof opcoesCruas === "object" ? opcoesCruas : {};
+      if (bruto.relatorio && typeof bruto.relatorio === "object") {
+        relatorio = Object.assign(bruto.relatorio, novoRelatorio(), { motivo: "" });
+      }
+      const opcoes = { imagensExternas: bruto.imagensExternas === true, linkRelativo: bruto.linkRelativo === true, relatorio };
+      const sair = (motivo) => {
+        if (relatorio) relatorio.motivo = motivo;
+        return false;
+      };
+      if (!pai) return sair("false: sem elemento de destino");
+      if (typeof html !== "string" || !html.trim()) return sair("false: HTML vazio");
+      if (typeof DOMParser === "undefined") return sair("false: sem DOMParser");
+      const doc = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
+      if (!doc || !doc.body) return sair("false: HTML n\xE3o p\xF4de ser lido");
+      const doStyle = /* @__PURE__ */ new Map();
+      for (const [el, corpo] of regrasDosEstilos(doc, relatorio)) {
+        doStyle.set(el, (doStyle.has(el) ? `${doStyle.get(el)}; ` : "") + corpo);
+      }
+      const destinoDoc = pai.ownerDocument || document;
+      const frag = destinoDoc.createDocumentFragment();
+      const copiar2 = (origem, destino) => {
+        for (const no of Array.from(origem.childNodes)) {
+          if (no.nodeType === 3) {
+            destino.appendChild(destinoDoc.createTextNode(no.nodeValue));
+            continue;
+          }
+          if (no.nodeType !== 1) continue;
+          const nome = String(no.tagName || "").toLowerCase();
+          anotar(relatorio, "tags", nome);
+          if (TAGS_PROIBIDAS.has(nome)) {
+            anotar(relatorio, "tagsDescartadas", nome);
+            continue;
+          }
+          if (!TAGS_PERMITIDAS.has(nome)) {
+            anotar(relatorio, "tagsDescartadas", nome);
+            copiar2(no, destino);
+            continue;
+          }
+          const novo = destinoDoc.createElement(nome);
+          const extras = ATRIBUTOS_POR_TAG[nome];
+          const atributos = Array.from(no.attributes).map((a) => [a.name.toLowerCase(), a.value]);
+          if (doStyle.has(no)) {
+            const inline = atributos.find(([a]) => a === "style");
+            const junto = doStyle.get(no) + (inline ? `; ${inline[1]}` : "");
+            if (inline) inline[1] = junto;
+            else atributos.push(["style", junto]);
+          }
+          for (const [a, valorCru] of atributos) {
+            if (a === "target" || a === "rel") continue;
+            const permitido = !a.startsWith("on") && (ATRIBUTOS_GERAIS.has(a) || extras && extras.has(a));
+            const valor = permitido ? valorDoAtributo(nome, a, valorCru, opcoes) : null;
+            if (valor === null) {
+              if (a !== "style") anotar(relatorio, "atributosDescartados", `${nome}[${a.slice(0, 30)}]`);
+              continue;
+            }
+            novo.setAttribute(a, valor);
+            if (a === "href" && !urlSegura(valor)) novo.setAttribute("data-mv-looker", "1");
+          }
+          if (nome === "a") {
+            novo.setAttribute("target", "_blank");
+            novo.setAttribute("rel", "noopener noreferrer");
+          }
+          if (nome === "img") {
+            novo.setAttribute("referrerpolicy", "no-referrer");
+            novo.setAttribute("loading", "lazy");
+          }
+          destino.appendChild(novo);
+          copiar2(no, novo);
+        }
+      };
+      copiar2(doc.body, frag);
+      const temTexto = String(frag.textContent || "").trim() !== "";
+      const temImagem = Array.from(frag.querySelectorAll("img")).some((img) => img.hasAttribute("src"));
+      if (!temTexto && !temImagem) return sair("false: sem conte\xFAdo vis\xEDvel depois da limpeza");
+      pai.appendChild(frag);
+      if (relatorio) relatorio.motivo = "inseriu";
+      return true;
+    } catch (e) {
+      if (relatorio) relatorio.motivo = `false: erro (${String(e && e.message || e).slice(0, 80)})`;
+      return false;
+    }
+  }
+
+  // src/core/diagnostico-html.js
+  var EMAIL = /[^\s@<>"'=]+@[^\s@<>"'=]+\.[^\s@<>"'=]+/g;
+  function mascarar(texto) {
+    return String(texto == null ? "" : texto).replace(EMAIL, "[e-mail]").replace(/\d/g, "#");
+  }
+  var lista = (xs) => Array.isArray(xs) && xs.length ? xs.join(", ") : "\u2014";
+  function textoDoDiagnostico({ geral, campos }) {
+    const sn = (b) => b ? "sim" : "n\xE3o";
+    const linhas = [
+      `Looker: htmlForCell ${geral.htmlForCell ? "dispon\xEDvel" : "ausente"}; openDrillMenu ${geral.openDrillMenu ? "dispon\xEDvel" : "ausente"}`,
+      `${geral.rotuloDoTodos || "HTML do LookML (todos)"}: ${geral.htmlTodos ? "ligado" : "desligado"}; Imagens externas: ${geral.imagensExternas ? "ligada" : "desligada"}`
+    ];
+    for (const c of campos) {
+      const r = c.relatorio || {};
+      linhas.push("");
+      linhas.push(`\u2014 campo: ${c.campo}${c.rotulo && c.rotulo !== c.campo ? ` (${c.rotulo})` : ""}`);
+      linhas.push(`  HTML ligado para o campo: ${c.ligado ? "sim" : "n\xE3o (HTML desligado)"}`);
+      linhas.push(`  celula.html presente: ${sn(c.temHtmlNaCelula)}${c.temHtmlNaCelula ? ` (${c.tamanhoDoHtml} caracteres)` : ""}`);
+      if (!c.ligado) continue;
+      linhas.push(`  origem usada: ${c.origem}`);
+      if (c.html) {
+        linhas.push(`  tags encontradas: ${lista(r.tags)}`);
+        linhas.push(`  tags descartadas: ${lista(r.tagsDescartadas)}`);
+        linhas.push(`  atributos descartados: ${lista(r.atributosDescartados)}`);
+        linhas.push(`  CSS descartado: ${lista(r.cssDescartado)}`);
+        linhas.push(`  seletores de <style> ignorados: ${lista((r.seletoresIgnorados || []).map(mascarar))}`);
+        linhas.push(`  in\xEDcio do HTML: ${mascarar(c.html).slice(0, 200).replace(/\s+/g, " ")}`);
+      }
+      linhas.push(`  inserirHtmlSeguro: ${c.html ? r.motivo || (c.inseriu ? "inseriu" : "false") : "n\xE3o chamado (sem HTML)"}`);
+    }
+    return linhas.join("\n");
+  }
+  function montarPainelDeDiagnostico({ container, antesDe, dados, tema, copiar: copiar2, classe }) {
+    try {
+      const doc = container.ownerDocument || document;
+      const texto = textoDoDiagnostico(dados);
+      const painel = doc.createElement("div");
+      painel.className = classe || "mv-diagnostico";
+      const st = painel.style;
+      st.position = "relative";
+      st.boxSizing = "border-box";
+      st.margin = "0 0 8px";
+      st.padding = "6px 8px";
+      st.maxHeight = "180px";
+      st.overflow = "auto";
+      st.font = "11px/1.35 ui-monospace, Menlo, Consolas, monospace";
+      st.background = "rgba(127,127,127,.08)";
+      st.border = `1px dashed ${tema && tema.borda || "rgba(127,127,127,.4)"}`;
+      st.borderRadius = "6px";
+      st.color = tema && tema.texto || "inherit";
+      st.textAlign = "left";
+      const topo = doc.createElement("div");
+      topo.style.display = "flex";
+      topo.style.justifyContent = "space-between";
+      topo.style.alignItems = "center";
+      topo.style.gap = "8px";
+      const titulo = doc.createElement("strong");
+      titulo.textContent = "Diagn\xF3stico do HTML (linha 1)";
+      const botao = doc.createElement("button");
+      botao.type = "button";
+      botao.textContent = "copiar";
+      botao.style.font = "inherit";
+      botao.style.cursor = "pointer";
+      botao.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        try {
+          copiar2(texto, painel);
+        } catch (_) {
+        }
+      });
+      topo.appendChild(titulo);
+      topo.appendChild(botao);
+      const pre = doc.createElement("pre");
+      pre.className = "mv-diagnostico-texto";
+      pre.style.margin = "4px 0 0";
+      pre.style.whiteSpace = "pre-wrap";
+      pre.style.wordBreak = "break-word";
+      pre.style.font = "inherit";
+      pre.textContent = texto;
+      painel.appendChild(topo);
+      painel.appendChild(pre);
+      if (antesDe && antesDe.parentNode === container) container.insertBefore(painel, antesDe);
+      else container.appendChild(painel);
+      return texto;
+    } catch (_) {
+      return "";
+    }
+  }
+
+  // src/charts/tabela_completa/html.js
+  var COLUNAS_NO_DIAGNOSTICO = 20;
+  var ALINHAMENTO = { esquerda: "left", centro: "center", direita: "right" };
+  var TETO_DA_ALTURA = 240;
+  var ALTURA_SEM_MEDIDA = 110;
+  var LINHAS_MEDIDAS = 4;
+  var RESPIRO = 3;
+  var LIMITE_DO_CACHE = 1500;
+  function resumoDoHtml(html) {
+    let h = 5381;
+    for (let i = 0; i < html.length; i++) h = (h << 5) + h + html.charCodeAt(i) | 0;
+    return `${(h >>> 0).toString(36)}.${html.length}`;
+  }
+  function htmlDaCelula(celula) {
+    return celula && typeof celula.html === "string" && celula.html.trim() ? celula.html : "";
+  }
+  function textoDe(el) {
+    return String(el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 300);
+  }
+  function prepararHtmlDaTabela({ ctx, config, modelo, colunasVisiveis, layout = "tabela" }) {
+    const inativo = { ativo: false, colunas: /* @__PURE__ */ new Set(), pintar: () => false, ajustarVisual: () => {
+    } };
+    try {
+      let estilizar = function(div, limite) {
+        const st = div.style;
+        st.boxSizing = "border-box";
+        st.whiteSpace = "normal";
+        st.lineHeight = "normal";
+        st.fontVariantNumeric = "normal";
+        st.textOverflow = "clip";
+        st.padding = `${RESPIRO}px 0`;
+        if (limite) {
+          st.maxHeight = `${limite}px`;
+          st.overflow = rolar ? "auto" : "hidden";
+        }
+      }, colar = function(div, coluna, indiceDaLinha, html) {
+        const chave = `${coluna.id}|${indiceDaLinha}|${resumoDoHtml(html)}`;
+        let entrada = cache.get(chave);
+        if (!entrada) {
+          const molde = div.ownerDocument.createElement("div");
+          entrada = inserirHtmlSeguro(molde, html, opcoesDoHtml) ? molde : null;
+          if (cache.size >= LIMITE_DO_CACHE) cache.delete(cache.keys().next().value);
+          cache.set(chave, entrada);
+        }
+        if (!entrada) return false;
+        for (const no of Array.from(entrada.childNodes)) div.appendChild(no.cloneNode(true));
+        return true;
+      }, medir2 = function(visual, itens, larguras) {
+        const doc = ctx.raiz.ownerDocument;
+        const caixa = doc.createElement("div");
+        caixa.className = "tc-html-medida";
+        caixa.style.cssText = "position:absolute;left:-10000px;top:0;visibility:hidden;pointer-events:none;";
+        caixa.style.fontSize = `${visual.tamanhoFonte}px`;
+        ctx.raiz.appendChild(caixa);
+        let maior = 0;
+        try {
+          let vistas = 0;
+          for (const item of itens) {
+            if (vistas >= LINHAS_MEDIDAS) break;
+            if (!item || item.tipo === "grupo") continue;
+            vistas += 1;
+            const linha = modelo.linhas[item.indice];
+            for (const coluna of candidatas) {
+              if (!colunas.has(coluna.id)) continue;
+              const html = htmlDaCelula(coluna.celula(linha));
+              if (!html) continue;
+              const div = doc.createElement("div");
+              div.className = "tc-html";
+              estilizar(div, null);
+              const largura = larguras && larguras[coluna.id] || coluna.largura || 130;
+              div.style.width = `${Math.max(20, largura - 16)}px`;
+              if (!colar(div, coluna, item.indice, html)) continue;
+              caixa.appendChild(div);
+            }
+          }
+          for (const div of Array.from(caixa.children)) {
+            const h = Number(div.scrollHeight) || 0;
+            if (h > maior) maior = h;
+          }
+        } finally {
+          if (caixa.parentNode) caixa.parentNode.removeChild(caixa);
+        }
+        const medida = maior > 0 ? Math.ceil(maior) + 2 : ALTURA_SEM_MEDIDA;
+        return Math.min(TETO_DA_ALTURA, Math.max(visual.alturaLinha, medida));
+      }, ajustarVisual = function(visual, itens, larguras) {
+        try {
+          const fixa = Number(config.alturaDaLinhaComHtml);
+          const altura = Number.isFinite(fixa) && fixa > 0 ? Math.round(Math.min(2e3, Math.max(16, fixa))) : medir2(visual, itens, larguras);
+          if (!deTabela) {
+            visual.alturaDoHtml = altura;
+            if (!livre) alturaDoConteudo = altura;
+            return;
+          }
+          visual.alturaDoRodape = visual.alturaDoRodape || visual.alturaLinha;
+          visual.alturaLinha = altura;
+          visual.margemDeLinhas = Math.max(1, Math.ceil(120 / altura));
+          alturaDoConteudo = Math.max(8, altura - (visual.bordasHorizontais ? 1 : 0));
+        } catch (_) {
+        }
+      }, pintar = function({ td, coluna, linha, indiceDaLinha }) {
+        try {
+          if (!colunas.has(coluna.id)) return false;
+          const html = htmlDaCelula(coluna.celula(linha));
+          if (!html) return false;
+          const div = td.ownerDocument.createElement("div");
+          div.className = `tc-html${rolar ? " tc-html-rolar" : ""}`;
+          estilizar(div, alturaDoConteudo);
+          if (!colar(div, coluna, indiceDaLinha, html)) return false;
+          while (td.firstChild) td.removeChild(td.firstChild);
+          td.appendChild(div);
+          td.classList.add("tc-com-html");
+          td.classList.remove("tc-num");
+          td.style.textAlign = alinhamento;
+          td.style.verticalAlign = "top";
+          ligarLinks(ctx, div);
+          return textoDe(div);
+        } catch (_) {
+          return false;
+        }
+      };
+      const candidatas = (colunasVisiveis || []).filter((c) => c && c.usarHtml === true && typeof c.celula === "function");
+      if (!candidatas.length) return inativo;
+      const colunas = /* @__PURE__ */ new Set();
+      for (const coluna of candidatas) {
+        for (const linha of modelo.linhas) {
+          if (htmlDaCelula(coluna.celula(linha))) {
+            colunas.add(coluna.id);
+            break;
+          }
+        }
+      }
+      if (!colunas.size) return inativo;
+      const opcoesDoHtml = {
+        imagensExternas: false,
+        // Links relativos do Looker (`/dashboards/12`) só se o menu de drill
+        // existir: abrem por ele, como num tile nativo.
+        linkRelativo: !!(ctx.recursosDoLooker && ctx.recursosDoLooker.openDrillMenu)
+      };
+      const alinhamento = ALINHAMENTO[config.alinhamentoDoHtmlTab] || "left";
+      const deTabela = LAYOUTS_DE_TABELA.has(layout);
+      const livre = !deTabela && layout !== "transposta";
+      const rolar = config.corteDoHtml === "rolar";
+      let alturaDoConteudo = null;
+      const cache = /* @__PURE__ */ new Map();
+      return { ativo: true, colunas, pintar, ajustarVisual };
+    } catch (_) {
+      return inativo;
+    }
+  }
+  function ligarLinks(ctx, div) {
+    ctx.eventos.on(div, "click", (ev) => {
+      try {
+        const alvo = ev.target && typeof ev.target.closest === "function" ? ev.target.closest("a") : null;
+        if (!alvo || !div.contains(alvo)) return;
+        ev.stopPropagation();
+        if (!alvo.hasAttribute("data-mv-looker")) return;
+        ev.preventDefault();
+        const url = alvo.getAttribute("href");
+        const label = String(alvo.textContent || "").trim().slice(0, 80) || url;
+        ctx.ponte.abrirDrill({ links: [{ label, url, type: "url" }] }, ev);
+      } catch (_) {
+      }
+    });
+  }
+  function dadosDoDiagnostico({ ctx, config, modelo, colunasVisiveis }) {
+    if (config.diagnosticoDoHtmlTab !== true) return null;
+    try {
+      const doc = ctx.raiz.ownerDocument;
+      const linkRelativo = !!(ctx.recursosDoLooker && ctx.recursosDoLooker.openDrillMenu);
+      const linha = modelo.linhas[0];
+      const campos = [];
+      for (const coluna of (colunasVisiveis || []).slice(0, COLUNAS_NO_DIAGNOSTICO)) {
+        const celula = linha && typeof coluna.celula === "function" ? coluna.celula(linha) : void 0;
+        const bruto = celula && typeof celula.html === "string" ? celula.html : "";
+        const html = htmlDaCelula(celula);
+        const ligado = coluna.usarHtml === true;
+        const relatorio = {};
+        const inseriu = ligado && html ? inserirHtmlSeguro(doc.createElement("div"), html, { linkRelativo, relatorio }) : false;
+        const nome = coluna.campo && coluna.campo.nome ? coluna.campo.nome : coluna.id;
+        campos.push({
+          campo: coluna.chaveDoPivo ? `${nome} [${coluna.chaveDoPivo}]` : nome,
+          rotulo: coluna.rotulo,
+          ligado,
+          temHtmlNaCelula: bruto.trim() !== "",
+          tamanhoDoHtml: bruto.length,
+          origem: ligado ? html ? "celula.html" : "nenhuma (sem html na c\xE9lula)" : "nenhuma (HTML desligado)",
+          html: ligado ? html : "",
+          relatorio,
+          inseriu
+        });
+      }
+      return {
+        geral: {
+          htmlForCell: !!(ctx.recursosDoLooker && ctx.recursosDoLooker.htmlForCell),
+          openDrillMenu: linkRelativo,
+          htmlTodos: config.usarHtmlDoLookerTab === true,
+          rotuloDoTodos: "HTML do LookML (todas)",
+          imagensExternas: false
+        },
+        campos
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+  function colocarDiagnostico({ ctx, dados, tema, copiar: copiar2 }) {
+    if (!dados) return;
+    try {
+      const raiz = ctx.raiz;
+      const container = raiz.querySelector(".tc-raiz") || raiz;
+      const antesDe = container.querySelector(":scope > .tc-rolagem") || container.firstChild;
+      const texto = montarPainelDeDiagnostico({ container, antesDe, dados, tema, copiar: copiar2, classe: "tc-diagnostico" });
+      const painel = container.querySelector(":scope > .tc-diagnostico");
+      if (painel) {
+        painel.style.flex = "0 0 auto";
+        painel.style.margin = "4px 6px";
+      }
+      if (ctx.config && ctx.config.modoDebug === true && texto && typeof console !== "undefined") {
+        console.log("[tabela_completa] diagn\xF3stico do HTML", texto);
+      }
+    } catch (_) {
+    }
+  }
+
+  // src/charts/tabela_completa/ocultos.js
+  function fontesDeCampos(config, queryResponse) {
+    const qr = queryResponse || {};
+    return [
+      config && config.hidden_fields,
+      qr.hidden_fields,
+      qr.fields && qr.fields.hidden_fields,
+      config && config.query_fields_hidden
+    ];
+  }
+  function talvezJson(v) {
+    if (typeof v !== "string") return v;
+    const t = v.trim();
+    if (!t || !/^[[{"]/.test(t)) return v;
+    try {
+      return JSON.parse(t);
+    } catch (_) {
+      return v;
+    }
+  }
+  function listaDeNomes(valor) {
+    const v = talvezJson(valor);
+    if (Array.isArray(v)) return v.filter((n) => typeof n === "string" && n.trim()).map((n) => n.trim());
+    if (typeof v === "string") {
+      return v.split(",").map((n) => n.trim()).filter(Boolean);
+    }
+    return [];
+  }
+  function lerPivosOcultos(config) {
+    const saida = /* @__PURE__ */ new Map();
+    const v = talvezJson(config && config.hidden_pivots);
+    if (Array.isArray(v)) {
+      for (const chave of v) if (typeof chave === "string" && chave) saida.set(chave, null);
+      return saida;
+    }
+    if (!v || typeof v !== "object") return saida;
+    for (const [chave, valor] of Object.entries(v)) {
+      if (valor === false || valor === null || valor === void 0 || valor === 0 || valor === "") continue;
+      let nomes = null;
+      if (Array.isArray(valor)) nomes = listaDeNomes(valor);
+      else if (valor && typeof valor === "object" && Array.isArray(valor.measure_names)) nomes = listaDeNomes(valor.measure_names);
+      saida.set(chave, nomes && nomes.length ? new Set(nomes) : null);
+    }
+    return saida;
+  }
+  function lerOcultos(config, queryResponse) {
+    const campos = /* @__PURE__ */ new Set();
+    let pivos = /* @__PURE__ */ new Map();
+    try {
+      for (const fonte of fontesDeCampos(config, queryResponse)) {
+        for (const nome of listaDeNomes(fonte)) campos.add(nome);
+      }
+      pivos = lerPivosOcultos(config);
+    } catch (_) {
+    }
+    return { campos, pivos };
+  }
+  function semOcultos(config) {
+    const c = Object.assign({}, config);
+    c.hidden_fields = null;
+    c.query_fields_hidden = null;
+    return c;
+  }
+  function respostaSemOcultos(qr) {
+    if (!qr || typeof qr !== "object") return qr;
+    const r = Object.assign({}, qr);
+    if ("hidden_fields" in r) r.hidden_fields = null;
+    if (r.fields && typeof r.fields === "object" && "hidden_fields" in r.fields) {
+      r.fields = Object.assign({}, r.fields, { hidden_fields: null });
+    }
+    return r;
+  }
+  function modeloDaTabela(modelo, config, ponte) {
+    try {
+      if (!modelo || !config) return modelo;
+      const qr = modelo.queryResponseBruto;
+      const { campos, pivos } = lerOcultos(config, qr);
+      if (!campos.size && !pivos.size) return modelo;
+      const completo = construirModelo(modelo.linhas, respostaSemOcultos(qr), semOcultos(config), ponte || null);
+      const respeitar = config.respeitarOcultosDoLooker !== false;
+      if (!respeitar) return completo;
+      const visivel = (c) => !campos.has(c.nome);
+      return Object.assign({}, completo, {
+        dimensoes: completo.dimensoes.filter(visivel),
+        medidas: completo.medidas.filter(visivel),
+        camposDasFormulas: { dimensoes: completo.dimensoes, medidas: completo.medidas },
+        pivoOculto(chave, nome) {
+          if (!pivos.has(chave)) return false;
+          const so = pivos.get(chave);
+          return so === null || so.has(nome);
+        }
+      });
+    } catch (_) {
+      return modelo;
+    }
+  }
+  function soNomes(valor) {
+    const v = talvezJson(valor);
+    if (Array.isArray(v)) return v.filter((n) => typeof n === "string");
+    if (typeof v === "string") return listaDeNomes(v);
+    if (v && typeof v === "object") {
+      const saida = {};
+      for (const [chave, item] of Object.entries(v)) {
+        if (Array.isArray(item)) saida[chave] = item.filter((n) => typeof n === "string");
+        else if (item && typeof item === "object" && Array.isArray(item.measure_names)) {
+          saida[chave] = item.measure_names.filter((n) => typeof n === "string");
+        } else saida[chave] = !!item;
+      }
+      return saida;
+    }
+    return v === void 0 ? null : typeof v;
+  }
+  function chavesHidden(obj) {
+    const saida = {};
+    if (!obj || typeof obj !== "object") return saida;
+    for (const chave of Object.keys(obj)) {
+      if (/hidden/i.test(chave)) saida[chave] = soNomes(obj[chave]);
+    }
+    return saida;
+  }
+  function escreverDebugDosOcultos(config, modelo) {
+    try {
+      if (!config || config.modoDebug !== true || typeof console === "undefined" || !console.log) return;
+      const qr = modelo && modelo.queryResponseBruto || {};
+      const { campos, pivos } = lerOcultos(config, qr);
+      const pivosLegiveis = {};
+      for (const [chave, so] of pivos) pivosLegiveis[chave] = so === null ? "todas" : Array.from(so);
+      console.log("[tabela_completa] debug \u2014 ocultos do Looker", {
+        config: chavesHidden(config),
+        queryResponse: chavesHidden(qr),
+        queryResponseFields: chavesHidden(qr.fields),
+        camposOcultos: Array.from(campos),
+        pivosOcultos: pivosLegiveis,
+        respeitar: config.respeitarOcultosDoLooker !== false
+      });
+    } catch (_) {
+    }
   }
 
   // src/charts/tabela_completa/index.js
@@ -7553,7 +9118,11 @@
   function prepararEstado(estado, config, colunas) {
     if (!estado.larguras) estado.larguras = {};
     if (!estado.selecionadas) estado.selecionadas = /* @__PURE__ */ new Set();
-    if (!estado.gruposFechados) estado.gruposFechados = /* @__PURE__ */ new Set();
+    const padraoDosGrupos = config.gruposComecamAbertos !== false;
+    if (!(estado.gruposAlternados instanceof Set) || estado.padraoDosGrupos !== padraoDosGrupos) {
+      estado.gruposAlternados = /* @__PURE__ */ new Set();
+      estado.padraoDosGrupos = padraoDosGrupos;
+    }
     if (!estado.filtros) estado.filtros = {};
     if (estado.busca === void 0) estado.busca = "";
     if (estado.pagina === void 0) estado.pagina = 0;
@@ -7570,12 +9139,13 @@
     if (config.tratamentoDeNulos === "zero") return "0";
     return config.textoParaNulo || "\u2205";
   }
-  function criarPintorDeCelula(ctx, nulo, contextos2, porId, comparacao) {
+  function criarPintorDeCelula(ctx, nulo, contextos2, porId, comparacao, htmlDaTabela = null) {
     const { config, ponte, modelo } = ctx;
     const porFormula = regrasDeFormula(modelo, config);
-    return function pintarCelula({ td, coluna, linha, indiceDaLinha }) {
+    return function pintarCelula({ td, coluna, linha, indiceDaLinha, larguraDoNumero = 0 }) {
       const estatistica = contextos2.get(coluna.id) || null;
-      if (comparacao && coluna.ehMedida) {
+      const ehHtml = !!(htmlDaTabela && htmlDaTabela.ativo && htmlDaTabela.colunas.has(coluna.id));
+      if (comparacao && coluna.ehMedida && !ehHtml) {
         compararComAtualizacaoAnterior({ ctx, td, coluna, linha, indiceDaLinha, comparacao });
       }
       if (coluna.corDoTexto) td.style.color = coluna.corDoTexto;
@@ -7593,7 +9163,10 @@
       const efeito = avaliarRegras({ coluna, linha, contextos: contextos2, porId, textoDaCelula: textoBase });
       const desenhista = desenhistaDoTipo(coluna.tipoDeCelula) || (efeito && efeito.badge ? desenhistaDoTipo("badge") : null);
       let textoEquivalente = texto;
-      if (desenhista) {
+      const textoDoHtml = ehHtml ? htmlDaTabela.pintar({ td, coluna, linha, indiceDaLinha }) : false;
+      if (textoDoHtml !== false) {
+        textoEquivalente = textoDoHtml;
+      } else if (desenhista) {
         textoEquivalente = desenhista({
           td,
           coluna,
@@ -7614,6 +9187,7 @@
         });
       } else {
         definirTexto(td, texto);
+        if (larguraDoNumero > 0) compactarSeNaoCouber(td, coluna, linha, texto, larguraDoNumero, ctx.visualDaTabela);
       }
       td.title = textoEquivalente;
       if (efeito) {
@@ -7643,6 +9217,17 @@
         });
       }
     };
+  }
+  function compactarSeNaoCouber(td, coluna, linha, texto, largura, visual) {
+    try {
+      if (!coluna.ehMedida || !texto) return;
+      const fonte = visual && visual.tamanhoFonte || 12;
+      if (larguraDoTexto(texto, fonte) <= largura - (visual && visual.folgaDaCelula || FOLGA_DA_CELULA)) return;
+      const valor = coluna.valorNumerico(linha);
+      if (valor === null || valor === void 0 || !Number.isFinite(valor)) return;
+      definirTexto(td, `${coluna.prefixo || ""}${formatarCurto(valor)}${coluna.sufixo || ""}`);
+    } catch (_) {
+    }
   }
   function baixarCsv(conteudo, nomeDoArquivo) {
     if (typeof Blob !== "function" || typeof URL === "undefined" || !URL.createObjectURL) return false;
@@ -7751,16 +9336,18 @@
     // virtualização redesenha ao rolar: a animação genérica não entra.
     animacaoPropria: true,
     opcoesDinamicas({ modelo, config }) {
-      const { colunas } = construirColunas(modelo, config);
+      const { colunas } = construirColunas(modeloDaTabela(modelo, config), config);
       return opcoesPorColuna(resumoDeColunas(colunas), colunasNumericasParaOpcoes(colunas));
     },
     render(ctx) {
+      escreverDebugDosOcultos(ctx.config, ctx.modelo);
+      ctx.modelo = modeloDaTabela(ctx.modelo, ctx.config, ctx.ponte);
       const { modelo, config, tema, estado } = ctx;
       if (!modelo.quantidadeDeLinhas) {
         ctx.mostrarVazio();
         return;
       }
-      const { colunas, colunasVisiveis, temPivo, gruposDePivo, errosDeFormula } = construirColunas(modelo, config);
+      const { colunas, colunasVisiveis, temPivo, gruposDePivo, errosDeFormula, colisoesDeChaves } = construirColunas(modelo, config);
       for (const erro of errosDeFormula || []) ctx.avisar(erro);
       if (!colunasVisiveis.length) {
         ctx.mostrarVazio("Todas as colunas est\xE3o ocultas. Reative pelo menos uma no painel.");
@@ -7771,11 +9358,23 @@
           `A tabela tem ${colunas.length} colunas; s\xF3 as ${MAXIMO_DE_COLUNAS_CONFIGURAVEIS} primeiras t\xEAm op\xE7\xF5es pr\xF3prias no painel.`
         );
       }
-      if (config.mostrarTotais !== false && !modelo.totais.encontrados) {
+      if (config.mostrarTotais !== false && !modelo.totais.encontrados && config.mostrarAvisoDeTotais !== false) {
         ctx.avisar("O Looker n\xE3o enviou os totais; a linha de totais \xE9 calculada pela visualiza\xE7\xE3o.");
       }
       prepararEstado(estado, config, colunas);
+      prepararArrastes(estado, colunas, config);
+      const avisosDeLargura = [];
+      for (const c of colisoesDeChaves || []) {
+        avisosDeLargura.push(`chave "${c.chaveAntiga}" j\xE1 usada por ${c.com}: ${c.id} usa "col_${c.chave}_\u2026"`);
+      }
+      if (colunas.length > MAXIMO_DE_COLUNAS_CONFIGURAVEIS) {
+        avisosDeLargura.push(
+          `colunas sem op\xE7\xE3o pr\xF3pria (limite de ${MAXIMO_DE_COLUNAS_CONFIGURAVEIS}): ${colunas.slice(MAXIMO_DE_COLUNAS_CONFIGURAVEIS).map((c) => c.id).join(", ")}`
+        );
+      }
+      const htmlDaTabela = prepararHtmlDaTabela({ ctx, config, modelo, colunasVisiveis, layout: layoutEscolhido(config) });
       const visual = resolverVisual(config, tema);
+      if (LAYOUTS_DE_TABELA.has(layoutEscolhido(config))) aplicarQuebraNaAltura(visual, colunasVisiveis, config);
       ctx.visualDaTabela = visual;
       const nulo = textoParaNulo(config);
       const porId = new Map(colunas.map((c) => [c.id, c]));
@@ -7787,16 +9386,26 @@
       }
       let indicesVisiveis = calcularIndices();
       let itens = montarItens({ indices: indicesVisiveis, colunas, config, modelo, estado });
+      const larguraParaOHtml = {};
+      for (const c of colunasVisiveis) {
+        try {
+          larguraParaOHtml[c.id] = larguraEfetiva(c, config, estado).px;
+        } catch (_) {
+          larguraParaOHtml[c.id] = c.largura;
+        }
+      }
+      htmlDaTabela.ajustarVisual(visual, itens, larguraParaOHtml);
+      const diagnosticoDoHtml = dadosDoDiagnostico({ ctx, config, modelo, colunasVisiveis });
       const estatisticas = () => prepararRegras(colunas, indicesVisiveis, modelo, TIPOS_QUE_PRECISAM_DA_COLUNA);
       const comparacao = config.animarMudancaDeValor !== false && !ctx.primeiraRenderizacao ? { anteriores: estado.valoresAnteriores || null, novos: /* @__PURE__ */ new Map() } : { anteriores: null, novos: /* @__PURE__ */ new Map() };
-      let pintarCelula = criarPintorDeCelula(ctx, nulo, estatisticas(), porId, comparacao);
+      let pintarCelula = criarPintorDeCelula(ctx, nulo, estatisticas(), porId, comparacao, htmlDaTabela);
       function recalcular() {
         indicesVisiveis = calcularIndices();
         itens = montarItens({ indices: indicesVisiveis, colunas, config, modelo, estado });
       }
       function redesenhar() {
         recalcular();
-        pintarCelula = criarPintorDeCelula(ctx, nulo, estatisticas(), porId, null);
+        pintarCelula = criarPintorDeCelula(ctx, nulo, estatisticas(), porId, null, htmlDaTabela);
         desenhar({ animarEntrada: true });
       }
       function filtrarDepoisDeDigitar() {
@@ -7804,7 +9413,7 @@
         estado.timerDoFiltro = ctx.agendarTimer(() => {
           estado.timerDoFiltro = null;
           recalcular();
-          pintarCelula = criarPintorDeCelula(ctx, nulo, estatisticas(), porId, null);
+          pintarCelula = criarPintorDeCelula(ctx, nulo, estatisticas(), porId, null, htmlDaTabela);
           if (desenho && desenho.atualizarDados) desenho.atualizarDados(itens, indicesVisiveis, pintarCelula);
           else desenhar();
         }, ESPERA_DO_FILTRO);
@@ -7816,7 +9425,8 @@
         const ctxDoDesenho = layout === "planilha" ? Object.assign({}, ctx, { config: Object.assign({}, config, { mostrarNumeroDaLinha: true }) }) : ctx;
         const desenhista = LAYOUTS_DE_TABELA.has(layout) ? desenharTabela : desenharLayoutAlternativo;
         desenho = desenhista({
-          animarEntrada,
+          // Com HTML do LookML, as linhas entram sem animação (v3.6).
+          animarEntrada: animarEntrada && !htmlDaTabela.ativo,
           ctx: ctxDoDesenho,
           colunas,
           gruposDePivo,
@@ -7826,6 +9436,10 @@
           indicesDeDados: indicesVisiveis,
           estado,
           pintarCelula,
+          // Layouts alternativos (v3.7): quais colunas desenham HTML.
+          colunasComHtml: htmlDaTabela.ativo ? htmlDaTabela.colunas : null,
+          avisosDeLargura,
+          textoNulo: nulo,
           aoOrdenar(colunaId, acumular) {
             const atual = estado.ordenacao.find((o) => o.colunaId === colunaId);
             if (!acumular) {
@@ -7859,10 +9473,15 @@
             desenhar();
           },
           aoRedimensionar(colunaId, largura) {
-            estado.larguras[colunaId] = largura;
             const coluna = colunas.find((c) => c.id === colunaId);
-            if (coluna) coluna.largura = largura;
+            if (coluna) guardarArraste(estado, coluna, largura);
             desenhar();
+          },
+          aoRedefinirLargura(colunaId) {
+            if (estado.larguras && estado.larguras[colunaId] !== void 0) {
+              delete estado.larguras[colunaId];
+              desenhar();
+            }
           },
           aoExportar() {
             const csv = montarCsv(colunasVisiveis, indicesVisiveis, modelo, nulo);
@@ -7870,8 +9489,9 @@
             mostrarPainelDeCsv({ ctx, conteudo: csv, visual, tentouBaixar });
           },
           aoAlternarGrupo(chave) {
-            if (estado.gruposFechados.has(chave)) estado.gruposFechados.delete(chave);
-            else estado.gruposFechados.add(chave);
+            if (!(estado.gruposAlternados instanceof Set)) estado.gruposAlternados = /* @__PURE__ */ new Set();
+            if (estado.gruposAlternados.has(chave)) estado.gruposAlternados.delete(chave);
+            else estado.gruposAlternados.add(chave);
             redesenhar();
           },
           aoFiltrarColuna(colunaId, termo) {
@@ -7882,6 +9502,7 @@
           },
           aoMenuDeContexto: config.permitirCopiar === false ? null : abrirMenuDeContexto
         });
+        colocarDiagnostico({ ctx, dados: diagnosticoDoHtml, tema, copiar: (texto) => copiar(texto) });
       }
       function abrirMenuDeContexto(evento, { coluna, linha, indiceDaLinha }) {
         evento.preventDefault();

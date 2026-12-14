@@ -2,6 +2,12 @@
 
 Legenda: `[ ]` pendente · `[~]` em andamento · `[x]` pronta · `[!]` bloqueada
 
+**Resumo atual (2026-12-09):** versão publicada **v3.11**, 23 gráficos.
+Fases 1–3 da v3.9 prontas (tags v3.9, v3.10, v3.11); Fase 4 (higiene do
+repositório e documentação) pronta, sem tag. Pendências do dono: passos
+manuais no GitHub (`docs/SEGURANCA_REPOSITORIO.md`) e decisões em
+`docs/PARA_REVISAO.md`. A lista histórica continua abaixo.
+
 Uma visualização só vira `[x]` quando cumpre a seção 9 do `PROMPT_AGENTE.md`
 (renderiza no harness e no smoke test com todas as fixtures, passa no grep de
 segurança, tem cabeçalho + linha no MANIFEST, e está commitada e enviada).
@@ -174,3 +180,52 @@ arquivados em `_arquivados/` e não devem ser retomados:
 
 ### v3.3 — tarefa avulsa
 - [x] v3.3 Árvores se ajustam ao limite da célula (arvores_multiplas, _arvore, org_chart); tag v3.3
+- [x] Guia de fórmulas (docs/GUIA_FORMULAS.md) com teste dos exemplos (test/guia_formulas.test.mjs)
+
+### v3.4 — tarefa avulsa
+- [x] v3.4 Correções: tabela_completa (grupos expandem com "começam abertos" desligado), cartao_multivalor (medida de texto; HTML do LookML opcional); garantias contra tela em branco; tag v3.4
+
+### v3.5 — tarefa avulsa (HTML do LookML no cartao_multivalor igual ao Looker nativo)
+- [x] 3.1 Diagnóstico do HTML visível no cartão (opção `diagnosticoDoHtmlMV`)
+- [x] 3.2 `htmlDoCampo` prefere `celula.html`; ponte só se devolver HTML
+- [x] 3.3 Sanitizador mais compatível (tags, atributos, CSS, `<style>`, links relativos, `imagensExternas`)
+- [x] 3.4 Layout `mv-com-html` sem cortar nem forçar alinhamento
+- [x] 3.5 test/html_nativo_looker.test.mjs
+- [x] Garantias, build, tag, URLs, docs/GUIA_HTML_LOOKML.md
+
+### v3.6 — tarefa avulsa (HTML do LookML: ajustes do cartão e tabela_completa)
+- [x] A1 Cartão: sem sublinhado forçado quando o valor é HTML
+- [x] A2 Cartão: `alinhamentoDoHtmlMV` (Esquerda padrão, só HTML)
+- [x] A3 Cartão: tooltip sem texto cru; `tooltipComHtmlMV`
+- [x] B1 Tabela: opções (`usarHtmlDoLookerTab`, `col_<id>_usarHtml`, `alturaDaLinhaComHtml`, `corteDoHtml`, `alinhamentoDoHtmlTab`)
+- [x] B2 Tabela: célula com HTML sanitizado (busca/ordem/cópia/CSV no texto puro)
+- [x] B3 Tabela: altura FIXA da linha com HTML (medida uma vez por update)
+- [x] B4 Tabela: pivô
+- [!] B5 Tabela: cache e desempenho (5.000 linhas × 8 colunas HTML) — cache, janela e medição feitos; o critério "updateAsync ≤ 1,5× do desligado" não foi atingido de forma estável no Chrome (1,4×–2,0×; ~0,1 ms por card visível). Ver LOG
+- [x] C Tabela: `diagnosticoDoHtmlTab`
+- [x] Garantias, build, tag v3.6, URLs, docs
+
+### v3.7 — tarefa avulsa (tabela_completa: ocultos do Looker, HTML em todos os layouts, contagem de linhas)
+- [x] 3.1 Colunas ocultas pelo Looker (com e sem pivô); `respeitarOcultosDoLooker`; debug dos ocultos
+- [x] 3.2 HTML do LookML em TODOS os layouts
+- [x] 3.3 `mostrarResumoDeLinhas` e `mostrarAvisoDeTotais`
+- [x] Garantias, build, tag v3.7, URLs, docs
+
+### v3.8 — tarefa avulsa (tabela_completa: larguras, máximo/mínimo, arraste, "se não couber", super compacto)
+- [x] 3.1 Larguras por coluna (bug): função única de largura efetiva; arraste × opção; `redefinirLarguras`; `larguraExataDasColunas`; chaves únicas; debug
+- [x] 3.2 Largura máxima e mínima por coluna e global de texto
+- [x] 3.3 Redimensionar com o mouse (bug)
+- [x] 3.4 "Se não couber" por coluna; `linhasMaximasAoQuebrar`
+- [x] 3.5 Layout "Super compacto"
+- [x] Garantias, build, tag v3.8, URLs, docs (GUIA_LARGURAS_TABELA.md)
+
+### v3.9+ — tarefa avulsa (bar_race acumulado e bandeiras; imagens e tooltip rico; estética do diagrama_venn; higiene do repositório)
+Base: v3.8. Quatro fases; as três primeiras com tag própria (próximas livres).
+- [x] Fase 1 — bar_race (tag v3.9)
+  - [x] 1A Acumular ao longo do tempo (`src/core/acumular-series.js`)
+  - [x] 1B Imagem (bandeira) ao lado do nome da série + debug do pivô
+  - [x] 1C Tooltip padrão no bar_race
+  - [x] 1D Testes, garantias, build, tag, URLs
+- [x] Fase 2 — imagem-do-item.js, barras_ranking_denso, tooltip rico, kpi_vivo, cartao_multivalor, GUIA_HTML_E_IMAGENS.md (tag v3.10)
+- [x] Fase 3 — estética do diagrama_venn (estilos, controles, pré-visualização) (tag v3.11)
+- [x] Fase 4 — higiene do repositório (e-mail) e documentação (sem tag, sem dist)

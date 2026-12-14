@@ -41,11 +41,27 @@
  * Como montar o Explore: 1+ medidas (e, se quiser, dimensões de texto);
  * para "Um cartão", filtre para 1 linha (ou a primeira linha vale); para a
  * grade, uma linha por cartão (ex.: por loja ou por cliente).
+ *
+ * v3.9 (2.3 e 2.5), tudo desligado por padrão:
+ *   - Imagem por campo (`mv_<campo>_imagemModo`: Nenhuma | URL do próprio
+ *     valor | URL por modelo; `mv_<campo>_imagemModelo`), ao lado do valor,
+ *     por core/imagem-do-item.js. Vale a opção global "Imagens externas"
+ *     (https); data:image raster passa sem ela; svg e javascript: nunca.
+ *     No modo "URL do próprio valor" a imagem fica NO LUGAR do texto da URL
+ *     (que vira o alt); se a imagem falhar, o texto volta. No modo
+ *     "modelo" o valor continua ao lado ({iso} pela tabela de países).
+ *   - Tooltip rico (core/tooltip-rico.js): modelo HTML com variáveis da
+ *     linha ou o HTML de um campo. "Tooltip com HTML" (v3.6) não mudou:
+ *     só age quando o tooltip rico não foi aplicado.
  */
 
 import { defineViz } from '../../core/define-viz.js';
 import { criarEl, criarSvgEl, definirTexto, injetarEstilo } from '../../core/dom.js';
-import { criarFormatadorNumerico } from '../../core/format.js';
+import { criarFormatadorNumerico, numeroOuNulo } from '../../core/format.js';
+import { inserirHtmlSeguro } from '../../core/html-seguro.js';
+import { resolverImagem, criarCacheDeImagens } from '../../core/imagem-do-item.js';
+import { opcoesDoTooltipRico, mostrarTooltipRico } from '../../core/tooltip-rico.js';
+import { montarPainelDeDiagnostico } from '../../core/diagnostico-html.js';
 import { opcoesDeAnimacao, animarContador } from '../../core/animate.js';
 import { compilarFormula, avaliarArvore, criarResolvedor } from '../../core/formulas.js';
 import { desenharIcone as desenharIconeBase, listarIcones } from '../../core/icones.js';
@@ -81,6 +97,12 @@ const CSS = `
 .mv-item:hover.mv-com-destaque{background:rgba(127,127,127,.12);}
 .mv-rotulo{font-size:.78em;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .mv-valor{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.mv-valor.mv-com-html{white-space:normal;overflow:visible;text-overflow:clip;max-width:100%;line-height:normal;font-variant-numeric:normal;align-self:stretch;min-width:0;}
+.mv-com-html img{max-width:100%;}
+.mv-com-html table{width:100%;}
+.mv-link-html{cursor:pointer;text-decoration:none;}
+.mv-tooltip-html{margin-top:3px;white-space:normal;max-width:300px;line-height:normal;}
+.mv-tooltip-html img{max-width:100%;}
 .mv-link{text-decoration:underline;cursor:pointer;}
 .mv-selo{display:inline-block;padding:2px 10px;border-radius:999px;font-weight:700;font-size:.85em;}
 .mv-barra{height:8px;border-radius:4px;overflow:hidden;}
@@ -154,6 +176,24 @@ function opcoesGerais() {
     colunasDosItens: s('Cartão', 'number', 'Colunas dos itens (grade)', 2),
     divisoriasMV: s('Cartão', 'boolean', 'Divisórias entre blocos', true),
     secoesRecolhiveisMV: s('Cartão', 'boolean', 'Seções recolhíveis', false),
+    usarHtmlDoLookerMV: s('Cartão', 'boolean', 'HTML do LookML (todos)', false),
+    // v3.5: url(https)/data:image em background(-image) e data:image em
+    // <img> no HTML do LookML. Desligada: essas declarações são removidas.
+    imagensExternas: s('Avançado', 'boolean', 'Imagens externas', false),
+    // v3.5: painel na tela com o caminho do HTML de cada campo.
+    diagnosticoDoHtmlMV: s('Avançado', 'boolean', 'Diagnóstico do HTML', false),
+    // v3.6: alinhamento só dos valores em HTML (o nativo é à esquerda).
+    alinhamentoDoHtmlMV: s('Cartão', 'string', 'Alinhar HTML', 'esquerda', {
+      display: 'select',
+      values: listaDeValores([
+        { rotulo: 'Esquerda', valor: 'esquerda' },
+        { rotulo: 'Centro', valor: 'centro' },
+        { rotulo: 'Direita', valor: 'direita' },
+      ]),
+    }),
+    // v3.6: tooltip de campo em HTML mostra o HTML sanitizado (desligada:
+    // só o rótulo, nunca o texto cru do campo).
+    tooltipComHtmlMV: s('Avançado', 'boolean', 'Tooltip com HTML', false),
     // Cabeçalho calculado
     valorDoCabecalho: s('Cabeçalho', 'string', 'Valor do topo', 'soma', {
       display: 'select',
@@ -213,6 +253,13 @@ function opcoesGerais() {
   };
 }
 
+/** v3.9 (2.5): modos da imagem por campo. */
+const MODOS_DE_IMAGEM = [
+  { rotulo: 'Nenhuma', valor: 'nenhuma' },
+  { rotulo: 'URL do próprio valor', valor: 'valor' },
+  { rotulo: 'URL por modelo', valor: 'modelo' },
+];
+
 /** Opções por campo (dinâmicas). */
 function opcoesPorCampo(campo, ordem, ehMedida) {
   const k = `mv_${sanitizarChave(campo.nome)}_`;
@@ -239,6 +286,13 @@ function opcoesPorCampo(campo, ordem, ehMedida) {
       values: listaDeValores([{ rotulo: 'Nenhum', valor: 'nenhum' }].concat(listarIcones().map((i) => ({ rotulo: i.rotulo, valor: i.id })))),
     }),
     [`${k}meta`]: o('number', 'Meta (barra/anel; 0 = 100%)', 0),
+    [`${k}usarHtml`]: o('boolean', 'Usar HTML do LookML', false),
+    // v3.9 (2.5): imagem ao lado do valor.
+    [`${k}imagemModo`]: o('string', 'Imagem ao lado do valor', 'nenhuma', {
+      display: 'select',
+      values: listaDeValores(MODOS_DE_IMAGEM),
+    }),
+    [`${k}imagemModelo`]: o('string', 'Modelo da URL ({iso}, {valor})', ''),
   };
 }
 
@@ -266,6 +320,9 @@ function configDoCampo(config, campo, indice, ehMedida) {
     corValor: String(v('corValor', '')),
     icone: v('icone', 'nenhum'),
     meta: Number(v('meta', 0)) || 0,
+    usarHtml: v('usarHtml', false) === true,
+    imagemModo: MODOS_DE_IMAGEM.some((m) => m.valor === v('imagemModo', 'nenhuma')) ? v('imagemModo', 'nenhuma') : 'nenhuma',
+    imagemModelo: String(v('imagemModelo', '')),
   };
 }
 
@@ -303,7 +360,9 @@ export default defineViz({
     opcoesGerais(),
     OPCAO_ESTILO_DO_ICONE,
     // 5.14f (v3): ícone por valor de um campo, no topo do cartão.
-    opcoesDeIconePorValor({ secao: 'Cartão' })
+    opcoesDeIconePorValor({ secao: 'Cartão' }),
+    // v3.9 (2.3): tooltip rico (desligado).
+    opcoesDoTooltipRico()
   ),
   exigencia: { dimensoesMin: 0, medidasMin: 0, aceitaPivo: false, exigeLinhas: true },
 
@@ -340,6 +399,14 @@ export default defineViz({
     const fonte = FONTES[config.fonteMV] || tema.fonte;
     estiloDosIcones = config.estiloDoIcone === 'preenchido' ? 'preenchido' : 'contorno';
     const iconePorValor = criarIconePorValor(config);
+    // HTML do LookML (v3.5): imagens só com a opção; links relativos do
+    // Looker só se o menu de drill existir (abrem por ele).
+    const opcoesDoHtml = {
+      imagensExternas: config.imagensExternas === true,
+      linkRelativo: !!(ctx.recursosDoLooker && ctx.recursosDoLooker.openDrillMenu),
+    };
+    // "Diagnóstico do HTML" (v3.5): só com a opção ligada; primeira linha.
+    const diagnostico = config.diagnosticoDoHtmlMV === true ? [] : null;
 
     const container = criarEl('div', { classe: 'mv-raiz', pai: raiz });
     container.style.fontFamily = fonte;
@@ -449,23 +516,59 @@ export default defineViz({
         if (c.tamanhoRotulo) rot.style.fontSize = `${c.tamanhoRotulo}px`;
         if (c.corRotulo) rot.style.color = c.corRotulo;
         const celula = modelo.celula(linha, c.campo.nome);
-        const bruto = c.ehMedida ? modelo.valorNumerico(linha, c.campo.nome) : celula ? celula.value : null;
-        const texto = textoDoCampo(c, modelo, linha, bruto);
+        // Medida de texto (`type: string` no LookML, ou valor que não é
+        // número): nesta célula ela é tratada como texto, igual a uma
+        // dimensão, numa CÓPIA do config. Medidas numéricas não mudam.
+        const valorCru = celula ? celula.value : null;
+        const cc = medidaDeTexto(c, valorCru) ? { ...c, ehMedida: false } : c;
+        const bruto = cc.ehMedida ? modelo.valorNumerico(linha, c.campo.nome) : valorCru;
+        const texto = textoDoCampo(cc, modelo, linha, bruto);
         const chave = `${indiceDaLinha}|${c.campo.nome}`;
-        if (c.ehMedida) novos.set(chave, bruto);
+        if (cc.ehMedida) novos.set(chave, bruto);
         const valorEl = criarEl('div', { classe: 'mv-valor', pai: item });
         const tamanhoValor = c.tamanhoValor || (layout === 'destaque' && i === 0 ? base * 2 : base * 1.25);
         valorEl.style.fontSize = `${tamanhoValor}px`;
         if (c.corValor) valorEl.style.color = c.corValor;
-        desenharValor({ el: valorEl, c, texto, bruto, celula, tema, paleta, faixas, anim, config, modelo, linha, ctx, anteriores, chave });
-        destacarMudanca(valorEl, anteriores.get(chave), bruto, config, anim);
+        // HTML do LookML (parâmetro `html:`), se ligado e se a célula tiver.
+        // Se nada visível sobrar (ou algo falhar), segue o texto normal.
+        const ligadoHtml = c.usarHtml || config.usarHtmlDoLookerMV === true;
+        const obtido = ligadoHtml ? htmlDoCampo(ctx, celula) : null;
+        const html = obtido ? obtido.html : '';
+        const relatorio = diagnostico && indiceDaLinha === 0 ? {} : null;
+        const comHtml = !!html && inserirHtmlSeguro(valorEl, html, relatorio ? { ...opcoesDoHtml, relatorio } : opcoesDoHtml);
+        if (relatorio) anotarDiagnostico(diagnostico, { c, celula, ligadoHtml, obtido, html, relatorio, comHtml });
+        if (comHtml) {
+          valorEl.classList.add('mv-com-html');
+          // v3.6: o HTML segue o próprio alinhamento (padrão: esquerda), sem
+          // herdar o text-align do item.
+          valorEl.style.textAlign = ALINHAMENTO_DO_HTML[config.alinhamentoDoHtmlMV] || 'left';
+          if (opcoesDoHtml.linkRelativo) ligarLinksDoLooker(ctx, valorEl);
+        } else {
+          desenharValor({ el: valorEl, c: cc, texto, bruto, celula, tema, paleta, faixas, anim, config, modelo, linha, ctx, anteriores, chave });
+          destacarMudanca(valorEl, anteriores.get(chave), bruto, config, anim);
+        }
+        // v3.9 (2.5): imagem ao lado do valor (só com o modo ligado).
+        if (c.imagemModo !== 'nenhuma') {
+          colocarImagemNoValor({ estado, item, valorEl, c, celula, tamanho: tamanhoValor, imagensExternas: opcoesDoHtml.imagensExternas, chave });
+        }
         // Link do Looker: sublinhado, e o clique abre o drill.
         const temLink = celula && Array.isArray(celula.links) && celula.links.length > 0;
-        if (temLink) valorEl.classList.add('mv-link');
-        const conteudo = () => ({ titulo: c.rotulo, linhas: [{ rotulo: c.rotulo, valor: texto }] });
-        ctx.eventos.on(item, 'click', (ev) => ctx.cliqueNoItem(ev, celula, conteudo()));
+        // Com HTML do LookML, o próprio HTML decide a aparência do link.
+        if (temLink) valorEl.classList.add(comHtml ? 'mv-link-html' : 'mv-link');
+        // v3.6: campo em HTML não mostra o texto cru no tooltip: só o rótulo
+        // ou, com "Tooltip com HTML", o HTML sanitizado (por textContent/DOM).
+        const conteudo = () => (comHtml ? { titulo: c.rotulo, linhas: [] } : { titulo: c.rotulo, linhas: [{ rotulo: c.rotulo, valor: texto }] });
+        const htmlNoTooltip = comHtml && config.tooltipComHtmlMV === true ? html : '';
+        ctx.eventos.on(item, 'click', (ev) => {
+          ctx.cliqueNoItem(ev, celula, conteudo());
+          if (htmlNoTooltip && tooltip) colocarHtmlNoTooltip(tooltip, htmlNoTooltip, opcoesDoHtml, ev);
+        });
         if (tooltip) {
-          ctx.eventos.on(item, 'pointerenter', (ev) => tooltip.mostrar(conteudo(), ev.clientX, ev.clientY));
+          ctx.eventos.on(item, 'pointerenter', (ev) => {
+            // v3.9 (2.3): tooltip rico (desligado = só tooltip.mostrar, como antes).
+            const rico = mostrarTooltipRico(tooltip, { ...conteudo(), dados: { modelo, linha } }, config, ev.clientX, ev.clientY);
+            if (!rico && htmlNoTooltip) colocarHtmlNoTooltip(tooltip, htmlNoTooltip, opcoesDoHtml, ev);
+          });
           ctx.eventos.on(item, 'pointermove', (ev) => tooltip.mover(ev.clientX, ev.clientY));
           ctx.eventos.on(item, 'pointerleave', () => tooltip.esconder());
         }
@@ -490,6 +593,26 @@ export default defineViz({
     });
     estado.valoresAnteriores = novos;
 
+    if (diagnostico) {
+      const texto = montarPainelDeDiagnostico({
+        container,
+        antesDe: grade,
+        tema,
+        copiar: (t, alvo) => copiar(t, alvo, ctx, tema),
+        dados: {
+          geral: {
+            htmlForCell: !!(ctx.recursosDoLooker && ctx.recursosDoLooker.htmlForCell),
+            openDrillMenu: opcoesDoHtml.linkRelativo,
+            htmlTodos: config.usarHtmlDoLookerMV === true,
+            imagensExternas: opcoesDoHtml.imagensExternas,
+          },
+          campos: diagnostico,
+        },
+      });
+      // Com o "Modo debug" também ligado, o mesmo texto vai para o console.
+      if (config.modoDebug === true && texto && typeof console !== 'undefined') console.log('[cartao_multivalor] diagnóstico do HTML', texto);
+    }
+
     // Nota automática (componente único do núcleo, 5.1c).
     definirTexto(
       ctx.nota,
@@ -500,6 +623,172 @@ export default defineViz({
 });
 
 /* ------------------------------------------------------------------ */
+
+/**
+ * HTML do LookML de uma célula: `{ html, origem }`; `html` = '' se não há.
+ *  1. `celula.html` (o `html:` do LookML já renderizado pelo Looker) vem
+ *     SEMPRE primeiro. Até a v3.4 o retorno de `htmlForCell` tinha
+ *     prioridade, e em alguns Lookers ele devolve só o texto do valor: o
+ *     HTML era trocado por texto puro (causa raiz da v3.5).
+ *  2. Sem `celula.html`, só quando o `rendered` já traz HTML, pergunta à
+ *     ponte (`LookerCharts.Utils.htmlForCell`, como o Looker faz) e usa o
+ *     retorno SÓ se ele tiver HTML de fato (contém `<`).
+ * Nunca lança.
+ */
+function htmlDoCampo(ctx, celula) {
+  try {
+    if (!celula || typeof celula !== 'object') return { html: '', origem: 'nenhuma (célula ausente)' };
+    if (typeof celula.html === 'string' && celula.html.trim()) return { html: celula.html, origem: 'celula.html' };
+    const r = celula.rendered;
+    if (typeof r === 'string' && r.includes('<') && ctx && ctx.ponte) {
+      const doLooker = ctx.ponte.htmlDaCelula(celula, { permitido: true });
+      if (typeof doLooker === 'string' && doLooker.includes('<')) return { html: doLooker, origem: 'ponte (htmlForCell)' };
+    }
+    return { html: '', origem: 'nenhuma (sem html na célula)' };
+  } catch (e) {
+    return { html: '', origem: 'nenhuma (erro)' };
+  }
+}
+
+/** text-align do valor em HTML (`alinhamentoDoHtmlMV`). */
+const ALINHAMENTO_DO_HTML = { esquerda: 'left', centro: 'center', direita: 'right' };
+
+/**
+ * "Tooltip com HTML" (v3.6): acrescenta ao tooltip já preenchido o HTML do
+ * campo, reconstruído por `inserirHtmlSeguro` (sem links relativos: o
+ * tooltip não é clicável). Se nada sobrar, fica só o rótulo. Nunca lança.
+ */
+function colocarHtmlNoTooltip(tooltip, html, opcoesDoHtml, ev) {
+  try {
+    const el = tooltip.elemento;
+    if (!el || el.querySelector('.mv-tooltip-html')) return;
+    const caixa = el.ownerDocument.createElement('div');
+    caixa.className = 'mv-tooltip-html';
+    if (!inserirHtmlSeguro(caixa, html, { imagensExternas: opcoesDoHtml.imagensExternas, linkRelativo: false })) return;
+    const fechar = el.querySelector('.bl-tooltip-fechar');
+    if (fechar) el.insertBefore(caixa, fechar);
+    else el.appendChild(caixa);
+    if (ev && typeof tooltip.mover === 'function') tooltip.mover(ev.clientX, ev.clientY);
+  } catch (_) {
+    /* fica só o rótulo */
+  }
+}
+
+/**
+ * v3.9 (2.5): imagem do campo ao lado do valor. "URL do próprio valor": a
+ * imagem fica no lugar do texto da URL (o texto volta se a imagem falhar).
+ * "URL por modelo": o valor continua ao lado. Sem URL válida (ou sem
+ * "Imagens externas" para https), nada muda. Nunca lança.
+ */
+function colocarImagemNoValor({ estado, item, valorEl, c, celula, tamanho, imagensExternas, chave }) {
+  try {
+    const valor = celula && celula.value !== null && celula.value !== undefined ? celula.value : null;
+    if (valor === null || String(valor).trim() === '') return;
+    const imagem =
+      c.imagemModo === 'valor'
+        ? resolverImagem({ valorDoCampo: valor }, { modo: 'campo', imagensExternas })
+        : resolverImagem({ valor, nome: '' }, { modo: 'modelo', modelo: c.imagemModelo, imagensExternas, usarTabela: true, mapa: null });
+    if (!imagem) return;
+    if (!estado.cacheDeImagensMV) estado.cacheDeImagensMV = criarCacheDeImagens();
+    const altura = Math.max(12, Math.round((Number(tamanho) || 16) * 1.2));
+    const caixa = estado.cacheDeImagensMV.elemento(`mv-${chave}`, imagem, {
+      alt: c.rotulo,
+      largura: Math.round((altura * 4) / 3),
+      altura,
+      forma: 'arredondada',
+      imagensExternas,
+    });
+    if (!caixa) return;
+    const linha = valorEl.ownerDocument.createElement('div');
+    linha.className = 'mv-valor-com-imagem';
+    linha.style.display = 'flex';
+    linha.style.alignItems = 'center';
+    linha.style.gap = '6px';
+    linha.style.maxWidth = '100%';
+    linha.style.justifyContent = c.alinhamento === 'esquerda' ? 'flex-start' : c.alinhamento === 'direita' ? 'flex-end' : 'center';
+    item.insertBefore(linha, valorEl);
+    linha.appendChild(caixa);
+    linha.appendChild(valorEl);
+    if (c.imagemModo === 'valor') {
+      const img = caixa.querySelector('img');
+      if (img) {
+        valorEl.style.display = 'none';
+        img.addEventListener('error', () => {
+          valorEl.style.display = '';
+        });
+      }
+    }
+  } catch (_) {
+    /* segue sem imagem */
+  }
+}
+
+/** Guarda o diagnóstico de um campo (nunca lança). */
+function anotarDiagnostico(lista, { c, celula, ligadoHtml, obtido, html, relatorio, comHtml }) {
+  try {
+    const bruto = celula && typeof celula.html === 'string' ? celula.html : '';
+    lista.push({
+      campo: c.campo.nome,
+      rotulo: c.rotulo,
+      ligado: !!ligadoHtml,
+      temHtmlNaCelula: bruto.trim() !== '',
+      tamanhoDoHtml: bruto.length,
+      origem: obtido ? obtido.origem : 'nenhuma (HTML desligado)',
+      html,
+      relatorio,
+      inseriu: comHtml,
+    });
+  } catch (_) {
+    /* diagnóstico é opcional */
+  }
+}
+
+/**
+ * Links relativos do Looker no HTML (`<a data-mv-looker>`): o clique abre
+ * pelo menu do Looker (openDrillMenu, com um link do tipo url), como os
+ * links do `html:` nas visualizações nativas. Nunca lança.
+ */
+function ligarLinksDoLooker(ctx, valorEl) {
+  ctx.eventos.on(valorEl, 'click', (ev) => {
+    try {
+      const alvo = ev.target && typeof ev.target.closest === 'function' ? ev.target.closest('a[data-mv-looker]') : null;
+      if (!alvo || !valorEl.contains(alvo)) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      const url = alvo.getAttribute('href');
+      const label = String(alvo.textContent || '').trim().slice(0, 80) || url;
+      ctx.ponte.abrirDrill({ links: [{ label, url, type: 'url' }] }, ev);
+    } catch (_) {
+      /* sem drill: o link fica parado */
+    }
+  });
+}
+
+/** Tipos de medida do LookML cujo valor é texto (nunca número). */
+const TIPOS_DE_MEDIDA_TEXTO = new Set(['string', 'list', 'yesno', 'date', 'time']);
+
+/**
+ * A medida deve ser mostrada como texto nesta célula?
+ *  1. tipo: o campo ORIGINAL do Looker (`campo.bruto`, antes dos padrões do
+ *     data-model) tem `type` de texto (`string`, `list`, `yesno`, `date`,
+ *     `time`); o valor sai exatamente como veio (`00123` fica `00123`);
+ *  2. valor: o valor existe e não é número (`numeroOuNulo` dá null).
+ * Valor nulo ou vazio continua no caminho antigo (texto de nulo). Nunca
+ * lança: em erro, devolve false (comportamento anterior).
+ */
+export function medidaDeTexto(c, valorCru) {
+  try {
+    if (!c || !c.ehMedida) return false;
+    if (valorCru === null || valorCru === undefined) return false;
+    if (typeof valorCru === 'string' && !valorCru.trim()) return false;
+    const original = c.campo && c.campo.bruto ? c.campo.bruto : null;
+    const tipo = original && typeof original.type === 'string' ? original.type.trim().toLowerCase() : '';
+    if (TIPOS_DE_MEDIDA_TEXTO.has(tipo)) return true;
+    return numeroOuNulo(valorCru) === null;
+  } catch (e) {
+    return false;
+  }
+}
 
 function valorDoCampoPorNome(modelo, linha, campos, nome) {
   const alvo = String(nome).trim().toLowerCase();

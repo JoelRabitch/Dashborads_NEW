@@ -3,6 +3,26 @@
 Registro cronológico de decisões, andamento e pendências. Lido em toda
 retomada de sessão (ver seção 11 do `PROMPT_AGENTE.md`).
 
+## Resumo atual (2026-12-09)
+
+- Versão publicada: **v3.11** (23 gráficos; URLs em `dist/URLS.md`;
+  índice em `docs/INDEX.md`; histórico por tag em `docs/CHANGELOG.md`).
+- v3.9 em três tags: v3.9 (bar_race: acumulado, imagem, tooltip), v3.10
+  (imagens e tooltip rico em bar_race, ranking, kpi_vivo, cartão), v3.11
+  (estilos visuais do diagrama_venn). Tudo novo vem desligado.
+- Fase 4 (sem tag, sem mudança em dist/): auditoria de e-mail sem
+  reescrever o histórico (`docs/SEGURANCA_REPOSITORIO.md`), regra de
+  e-mail no `npm run seguranca`, documentação atualizada, verificador de
+  links relativos (test/links_relativos_v39), `docs/PARA_REVISAO.md`.
+- Pendências para o dono: passos manuais no GitHub (Keep my email
+  private, Block command line pushes, 2FA) e as decisões de
+  `docs/PARA_REVISAO.md`; conferências no Looker real em
+  `docs/TESTE_NO_LOOKER.md` (seções v3.9).
+- Instabilidade conhecida: "org_chart — volume grande (5.000 linhas)" pode
+  passar do tempo com a suíte inteira e a máquina carregada (passa sozinho).
+
+O histórico completo continua abaixo, em ordem cronológica.
+
 ---
 
 ## Sessão 1 — 2026-10-21
@@ -3682,3 +3702,721 @@ RELATORIO_MELHORIAS), npm run opcoes, testar-sem-pacotes, tag v3.3, urls.
   d4ff048540cc946c8fba7cd576bc85c1b446e96d. v3.1 e v3.2 intocadas.
   `npm run urls -- v3.3` em commit separado.
 PRÓXIMA AÇÃO: nenhuma no agente; o usuário confere TESTE_NO_LOOKER.md (v3.3).
+- Guia de fórmulas: docs/GUIA_FORMULAS.md + test/guia_formulas.test.mjs (exemplos conferidos no interpretador). Possíveis defeitos, NÃO corrigidos: (1) o limite "profundidade 40" conta níveis da gramática (~8 por aninhamento), então só 4 níveis passam: IF(TRUE, IF(TRUE, IF(TRUE, IF(TRUE, IF(TRUE, 1, 0), 0), 0), 0), 0) dá "fórmula aninhada demais", e ((((( 1 ))))) também; (2) espaço de uso Colorir com erro de escrita é ignorado sem aviso (colunasCalculadas só avisa uso Coluna; regrasDeFormula filtra compilada.ok).
+
+## v3.4 — correções tabela_completa (grupos) e cartao_multivalor (texto/HTML) (início 2026-11-26)
+
+### Início
+- Estava no branch local `correcoes-cartao-tabela` (= main, sem commits
+  próprios) com alterações NÃO commitadas de uma tentativa anterior desta
+  mesma tarefa (src da tabela e do cartão, `src/core/html-seguro.js`, um
+  teste). Nada foi descartado: `git checkout agente/novas-viz` levou as
+  alterações junto (sem conflito) e o código foi refeito em cima delas,
+  conforme a tarefa. `.vscode/` e um arquivo de nome estranho na raiz
+  ficaram intocados e fora dos commits.
+- E-mail do Git deste repositório: NÃO era o noreply; configurado só no
+  repositório (sem --global) para o noreply do GitHub.
+- Build limpo (cópia da HEAD em pasta temporária): não altera nada versionado.
+
+### Item A — tabela_completa: grupos não expandiam com "começam abertos" desligado
+- `estado.gruposFechados` → `estado.gruposAlternados` (alternâncias em
+  relação ao padrão) + `estado.padraoDosGrupos` (se a opção muda, as
+  alternâncias são limpas). `montarItens` usa um Set defensivo (estado sem
+  o Set não lança). Vale para o layout financeiro (mesmo `montarItens`).
+  Nenhum outro uso de `gruposFechados` em src/ ou test/.
+
+### Item B — cartao_multivalor: medida de texto aparecia "—"
+- `medidaDeTexto(c, valorCru)`: valor nulo/vazio → caminho antigo ("—").
+  Regra 1 (tipo): `type` do campo ORIGINAL do Looker (`campo.bruto`, antes
+  dos padrões do data-model) em {string, list, yesno, date, time} → texto,
+  preservando o valor (`00123`). O Looker manda nas medidas
+  `type` = tipo do LookML (`sum`, `count`, `string`…) e `is_numeric`; para
+  `type: string` o `is_numeric` vem false/ausente — por isso o critério é
+  o `type`, não o `is_numeric` (ausente viraria false para qualquer campo).
+  Regra 2 (valor): valor não nulo com `numeroOuNulo(valor) === null` → texto.
+  A célula usa uma CÓPIA `{...c, ehMedida:false}`; medidas numéricas não mudam.
+  Decisão: string vazia continua "—" (nunca célula vazia).
+
+### Item C — cartao_multivalor: HTML do LookML (desligado)
+- Opções novas: `usarHtmlDoLookerMV` (Cartão, "HTML do LookML (todos)";
+  o painel encurta para "Cartão · HTML do LookML" pelo limite de 30) e
+  `mv_<campo>_usarHtml` ("Usar HTML do LookML"), ambas false.
+- `src/core/html-seguro.js`: reconstrói nó a nó via DOMParser; devolve
+  true/false e nunca lança; sem nada visível (ou sem DOMParser, ou erro)
+  devolve false e o cartão usa o texto. Melhoria sobre a referência: `img`
+  só conta como visível se ficou com `src`.
+- Com HTML: classe `mv-com-html`, sem contador/destaque. Tooltip e duplo
+  clique continuam com o texto puro.
+- B e C estão no mesmo commit: mexem no mesmo bloco do `render`.
+
+### Garantias (test/garantias_cartao_tabela.test.mjs, nos bundles de dist/)
+- Fumaça: normal, opções ligadas/desligadas, config antiga, zero linhas,
+  nulos, HTML malformado/50 KB/só proibidas/javascript:, DOMParser
+  indefinido, sanitizador lançando, htmlForCell lançando: sem exceção,
+  done() a cada update, texto não vazio.
+- Config antiga com chaves novas ausentes/undefined/null/false: innerHTML idêntico.
+- Não regressão contra `git show v3.3:biblioteca/dist/*.js` (animação
+  desligada na comparação): texto igual em medidas numéricas, dimensões,
+  tabela sem agrupamento e agrupada (aberta; fechada antes do clique). Só
+  a medida de texto muda ("—" → "Ativo").
+- Integridade: `node --check`, começa com `/*!`, mesmo id/label da v3.3,
+  todas as opções antigas presentes com o mesmo padrão.
+- Testes que falham antes: rodados contra a cópia da v3.3, 36 de 45 dos
+  testes A/B/C falharam (os que passaram são guardas de regressão).
+
+### Verificação
+- `npm test`: 1044 testes, 1043 ok, 1 pulado, 0 falhas. `npm run
+  seguranca`: sem violação. `npm run opcoes`: só ids novos (`*usarHtml*`),
+  nenhum removido. Build 2x: a 2ª não altera nada.
+- Tamanhos (bytes, LF): cartao_multivalor 223452 → 228517 (+5065);
+  tabela_completa 330986 → 331437 (+451).
+
+### Publicação v3.4
+- Commits (branch `agente/novas-viz`, enviado): e68745c (A), fbbfb9e (B e
+  C, bundles), d4a4ed5 (testes A–C), f43cc7d (garantias + LOG).
+- Tag NOVA `v3.4` (anotada) em fbbfb9e (último commit que alterou
+  biblioteca/dist), enviada. v3.1–v3.3 intocadas. `git ls-tree v3.4`: 23
+  bundles; cartao_multivalor.js e tabela_completa.js começam com `/*!`.
+- `npm run urls -- v3.4` em commit separado.
+PRÓXIMA AÇÃO: nenhuma no agente; conferir no Looker real (ver resumo final).
+
+## v3.5 — HTML do LookML no cartao_multivalor igual ao Looker nativo (início 2026-12-07)
+- Estado inicial: branch `agente/novas-viz` em 9aa3e70, igual à origin.
+  `git diff` vazio: os 22 `docs/opcoes/*.depois.json` marcados como
+  modificados só diferem em fim de linha (CRLF); o arquivo solto na raiz
+  "de texto e HTML no cartao…" é a saída de um `git diff` salva por engano
+  numa sessão anterior. Nada descartado, nada disso entra em commit.
+- `npm run build` limpo: 23/23, nada versionado alterado.
+- Diagnóstico inicial (leitura do código):
+  (b) CONFIRMADA: `htmlDoCampo` usava o retorno de `htmlForCell` quando
+  não vazio, mesmo sem HTML; o teste da v3.4 trocava `htmlForCell` por um
+  que devolve `c.html` e por isso não pegou. Com o `htmlForCell` padrão
+  do ambiente de testes (devolve o valor), o cartão mostra só o texto.
+  (c) CONFIRMADA: `font`, `center`, `table`, `ul/li`, `h1–h6`, `hr` e
+  `<style>` perdem a formatação; `href` relativo cai.
+  (a) descartada sem pivô: `modelo.celula` devolve a célula crua com
+  `html`. Com pivô o cartão recusa a consulta (`aceitaPivo: false`).
+  (d) parcial: `.mv-valor` tem `font-variant-numeric:tabular-nums` e,
+  sendo item flex centralizado, a largura encolhe (tabela não ocupa 100%).
+  (e) descartada: o ramo de HTML roda em todo layout e modo.
+- Só `cartao_multivalor` importa `html-seguro.js`.
+
+### Causa raiz (v3.5)
+- (b) principal: `htmlDoCampo` preferia o retorno de
+  `LookerCharts.Utils.htmlForCell` a `celula.html`. Quando o Looker devolve
+  só o texto do valor, o HTML do LookML era trocado por texto puro. O teste
+  da v3.4 escondia isso porque trocava `htmlForCell` por um que devolvia
+  `c.html`. Corrigido: `celula.html` primeiro; a ponte só sem `celula.html`,
+  com `rendered` contendo HTML, e só se devolver HTML.
+- (c) também: `font`, `center`, `table`, listas, títulos, `hr`, `<style>`,
+  `url()` e `href` relativo perdiam a formatação. Corrigido no sanitizador.
+- (d) parcial: `tabular-nums`, `line-height` herdado e largura encolhida
+  (item flex centralizado). Corrigido no CSS de `mv-com-html`.
+- (a) descartada sem pivô (célula crua com `html` chega); o cartão recusa
+  pivô (`aceitaPivo: false`), comportamento mantido. (e) descartada.
+
+### Itens
+- 3.2 a40c35f; 3.3 377a0af; 3.4 4940c5b; 3.1 cc8d0b6; garantias fedb16b;
+  guia 22917b0 (docs/GUIA_HTML_LOOKML.md).
+- Opções novas (aba Mais, desligadas): `imagensExternas` ("Imagens
+  externas"), `diagnosticoDoHtmlMV` ("Diagnóstico do HTML").
+  `npm run opcoes`: só esses dois ids a mais; nenhum removido/alterado.
+- Testes da v3.4 que exigiam `<table>` removida passaram a usar
+  `section/article` (ainda fora da lista); é a mudança pedida em 3.3.
+- Teste novo é `.test.mjs` (o `npm test` só roda `test/*.test.mjs`).
+
+### Verificação
+- `npm test`: 1113 testes, 1112 ok, 1 pulado (o mesmo de antes), 0 falhas.
+  `npm run seguranca`: sem violação. Build 2x: a 2ª não altera nada.
+- Config antiga (chaves novas ausentes/undefined/null/false): texto e DOM
+  dos cartões IDÊNTICOS ao bundle `v3.4` (git show), 3 fixtures.
+- `git diff --stat v3.4 -- biblioteca/dist`: só `cartao_multivalor.js`
+  (e URLS.*). Os outros 22 bundles byte a byte iguais (testado).
+- Tamanho (bytes, LF): cartao_multivalor 228517 → 244005 (+15488).
+- `node --check` nos 23 bundles; id/label iguais à v3.4.
+
+### Publicação v3.5
+- Tag NOVA `v3.5` (anotada) em cc8d0b6 (último commit de biblioteca/dist),
+  enviada. v3.1–v3.4 intocadas. `git ls-tree v3.5`: 23 bundles;
+  cartao_multivalor.js começa com `/*!`.
+- `npm run urls -- v3.5` em commit separado.
+- Trocar no Looker só a URL do `cartao_multivalor` (os outros não mudaram).
+PRÓXIMA AÇÃO: nenhuma no agente; conferir no Looker real com "Diagnóstico do HTML".
+
+## v3.6 — HTML do LookML: ajustes do cartão e tabela_completa (2026-12-07)
+Início: branch `agente/novas-viz` em dia com origin (434e3d4); build limpo
+não altera nada versionado. Alterações locais pré-existentes mantidas sem
+mexer: `.vscode/`, arquivo solto na raiz e `docs/opcoes/*.depois.json` (só
+fim de linha). Próxima tag livre: v3.6.
+
+### Itens (v3.6)
+- A1 eb4edc8: o valor em HTML já não ganhava `mv-link` desde a v3.5; ficou
+  coberto por teste (sem sublinhado, cursor pointer, clique abre o drill).
+- A2 9529ba8: `alinhamentoDoHtmlMV` (Estilo; Esquerda padrão, só HTML).
+- A3 f5d4ebf: tooltip de campo em HTML sem o texto cru; `tooltipComHtmlMV`
+  (Mais, desligada) mostra o HTML sanitizado.
+- B1: opções da tabela (todas desligadas/padrão); `npm run opcoes`: só ids
+  novos. B2: novo `tabela_completa/html.js`. B3: altura FIXA (opção ou
+  medida 1x por update, teto 240, 110 sem layout). B4: pivô já coberto
+  (teste). B5 4cffd0d: cache (coluna, linha, hash; 1.500), janela ~120 px,
+  medição 4 linhas; `html-seguro` usa getElementsByTagName('style').
+  C ef02687: `diagnosticoDoHtmlTab`; diagnóstico movido para
+  `core/diagnostico-html.js`.
+- Garantias: test/garantias_html_v36.test.mjs (80 testes).
+
+### [!] B5: desempenho
+- jsdom não mede isso (CSS em JS: 10–20 ms por card). Teste estrutural
+  conta leituras do DOMParser. Medição real: `node
+  test/desempenho_tabela_html.mjs` (Chrome headless, 5.000 × 8 cards):
+  desligado ~11 ms; ligado 18–23 ms (1,4×–2,0×, oscilando); rolagem com
+  salto grande ~50 ms de JS. Piso: ~56 cards visíveis × ~0,1 ms. Critério
+  de 1,5× não estável; deixado registrado.
+
+### Verificação
+- `npm test`: 1238 testes, 1237 ok, 1 pulado (o de sempre), 0 falhas.
+  `npm run seguranca`: sem violação. Build 2x: a 2ª não altera nada.
+- Config antiga: texto, DOM e alturas IDÊNTICOS ao bundle v3.5 (cartão e
+  tabela, várias fixtures). Mudaram só cartao_multivalor e tabela_completa;
+  os outros 21 bundles byte a byte iguais à v3.5.
+- Tamanho (bytes, LF): cartao_multivalor 244005 → 246177; tabela_completa
+  331437 → 359273. node --check nos 23; id/label iguais.
+- Tag v3.6 em ef02687 (último commit de dist), enviada; 23 bundles; /*!.
+PRÓXIMA AÇÃO: nenhuma no agente; conferir no Looker real.
+
+## v3.7 — tabela_completa: ocultos do Looker, HTML em todos os layouts, contagem de linhas (início 2026-12-07)
+Início: branch `agente/novas-viz` em dia com origin (e18e4eb); e-mail/nome
+do git já corretos; build limpo não altera nada versionado. Alterações
+locais pré-existentes mantidas sem mexer: `.vscode/`, arquivo solto na raiz
+e `docs/opcoes/*.depois.json` (só fim de linha). Tags existentes até v3.6;
+próxima livre: v3.7. Tamanho antes: tabela_completa 359273 bytes.
+
+### Investigação 3.1 (antes de mexer)
+- `core/data-model.js` (`descobrirCamposOcultos`) JÁ remove das listas de
+  dimensões/medidas os nomes em `config.hidden_fields`,
+  `queryResponse.hidden_fields`, `queryResponse.fields.hidden_fields` e
+  `config.query_fields_hidden` (só arrays de strings). `normalizarConfig`
+  não descarta chaves desconhecidas, então `config.hidden_fields` chega ao
+  modelo. Sonda no simulador com o bundle v3.6: com
+  `config.hidden_fields: ['vendas']` a coluna SOME, com e sem pivô.
+- Conclusão: se no Looker real a coluna continua, o Looker NÃO está
+  entregando os ocultos num desses formatos (ou entrega em outra chave).
+  Nada nas fixtures nem no código confirma o formato real; `hidden_pivots`
+  não aparece em lugar nenhum do repositório. Não dá para confirmar sem o
+  Looker real → tratamento defensivo + saída no "Modo debug" com toda chave
+  de `config`/`queryResponse` que contenha "hidden", para o usuário mandar.
+- Pivô oculto: aceito, sem confirmação, `config.hidden_pivots` como objeto
+  indexado pela chave do pivô (valor `true`, lista de medidas, ou objeto
+  com `measure_names`), lista de chaves, ou texto JSON. Na dúvida (valor
+  falso/nulo), nada some.
+- Não mexer em `core/` (mudaria os outros 22 bundles): tudo dentro da
+  tabela (`tabela_completa/ocultos.js`).
+- 3.1 feito: `tabela_completa/ocultos.js`. Com ocultos presentes, remonta o
+  modelo SEM o filtro do núcleo: colunas só com os visíveis, fórmulas com
+  todos (`camposDasFormulas`), `pivoOculto(chave, nome)` nas colunas
+  pivotadas e no total de linha (grupo vazio some). Sem ocultos: o mesmo
+  objeto de modelo de antes (config antiga idêntica). Opção
+  `respeitarOcultosDoLooker` ("Respeitar ocultos do Looker", Dados, ligada;
+  o rótulo pedido tinha 34 caracteres, acima do limite de 30). Desligada:
+  NENHUM oculto do Looker é aplicado (todas as colunas aparecem, como hoje no
+  Looker real); o aviso amarelo do núcleo "N campo(s) ocultos ... ignorados"
+  continua vindo do core quando `config.hidden_fields` existe (não mexemos
+  no core). Modo debug: `[tabela_completa] debug — ocultos do Looker` com as
+  chaves "hidden" de config/queryResponse/fields (só nomes e chaves de pivô).
+- 3.2 feito: no simulador, o HTML JÁ aparecia nos 4 layouts de tabela
+  (tabela, planilha, financeiro, ranking: mesmo render.js) e sumia nos 5
+  alternativos (cartões, lista, transposta, mestre, seções), porque o
+  index.js só preparava o HTML para LAYOUTS_DE_TABELA. Agora todos usam o
+  mesmo `prepararHtmlDaTabela` (cache e janela da v3.6; nada duplicado).
+  Cartões/lista/mestre/seções: HTML sem max-height; o campo com HTML ganha
+  a altura medida 1x (ou a da opção) e o item cresce — ainda UMA altura por
+  layout (virtualização intacta). Transposta: grade de altura fixa da v3.6
+  (`alturaDaLinhaComHtml`, `corteDoHtml`). Sem realce na célula HTML;
+  `<a>` não seleciona; diagnóstico já aparecia em todos.
+- 3.3 feito: `mostrarResumoDeLinhas` ("Mostrar contagem de linhas",
+  Estilo) e `mostrarAvisoDeTotais` ("Mostrar aviso de totais", Dados),
+  ligadas por padrão. Desligada, a contagem não é criada (nem
+  "resultado(s)", nem "selecionada(s)", nem a soma da seleção); se a barra
+  ficaria vazia ela não entra no DOM (tabela: sem busca/CSV; alternativos:
+  sem busca/CSV/"Ordenar por"), e a área rolável ocupa o espaço. Aviso de
+  totais desligado: `ctx.avisar` não é chamado → o aviso fica display:none;
+  a linha de totais continua.
+
+### Verificação (v3.7)
+- Garantias: test/garantias_v37.test.mjs (23 testes): fumaça nos 9 layouts
+  (com/sem pivô, com/sem ocultos, zero linhas, nulos, HTML malformado,
+  DOMParser indefinido, sanitizador lançando, grupos abertos/fechados,
+  totais, resumo ligado/desligado); config antiga (ausente/undefined/null
+  e `respeitarOcultosDoLooker: false` sem ocultos) com texto, DOM e alturas
+  IDÊNTICOS ao bundle v3.6 em todos os layouts (e com HTML ligado nos 4 de
+  tabela). Mudanças DE PROPÓSITO: ocultos presentes (3.1) e HTML ligado nos
+  layouts alternativos (3.2).
+- `npm test`: 1299 testes, 1298 ok, 1 pulado (o de sempre), 0 falhas.
+  `npm run seguranca`: sem violação. Build 2x: a 2ª não altera nada.
+  `npm run opcoes`: só ids novos (3).
+- Só tabela_completa mudou em dist/ (`git diff --stat v3.6 -- dist`: ela e
+  URLS.*); os outros 22 bundles byte a byte iguais à v3.6. node --check ok;
+  id/label iguais. Tamanho (bytes, LF): 359273 → 368027.
+- Tag v3.7 em 49660a0 (último commit de dist), enviada; 23 bundles; /*!.
+  URLs: c3ee9da. Guia: 99da9ad.
+PRÓXIMA AÇÃO: nenhuma no agente; conferir no Looker real (ocultos: mandar a
+saída do Modo debug se a coluna oculta continuar aparecendo).
+
+## v3.8 — tarefa avulsa (tabela_completa: larguras, máximo/mínimo, arraste, "se não couber", super compacto)
+Início: base `v3.7` (última tag v3.*), branch agente/novas-viz, build limpo sem
+alterar nada versionado. `docs/opcoes/*.depois.json` já apareciam modificados
+só por fim de linha (diff vazio): deixados como estão, sem versionar.
+
+### Reprodução (3.1 e 3.3) — sonda no Chrome headless com o bundle v3.7 e testes
+- (a) CONFIRMADA: depois de um arraste, `estado.larguras[id]` vence a opção
+  para sempre (opção 100 depois do arraste: a coluna continua em 196 px).
+- (b) CONFIRMADA, e pior do que parecia: `width:max-content` faz o Chrome
+  IGNORAR o `table-layout:fixed` (tabela em layout automático). Tile largo
+  (900 px, soma 440): opção 300 → 474 px, 60 → 257 px (a folga é repartida
+  pelo `min-width:100%`); tile estreito: 60 → 106 px (a coluna não fica
+  menor que o texto). A opção "quase não faz nada" no Looker.
+- (c) CONFIRMADA: `sanitizarChave` corta em 40 caracteres; com pivô e nomes
+  de campo do Looker (view.campo) longos, as colunas pivotadas dividem a MESMA
+  chave (5 colunas, 3 chaves no teste): a opção de uma vale para as outras.
+  Colunas além de 20 ficam sem opção (já havia aviso).
+- (d) CONFIRMADA em parte: `calcularDeslocamentos` (colunas congeladas) usa
+  `coluna.largura` e o `<col>` usa `estado.larguras || coluna.largura`: depois
+  de um arraste + updateAsync, os `left` das congeladas não batem com o
+  `<col>`. `html.ajustarVisual` lê `estado.larguras` como número.
+- 3.3 (i) CONFIRMADA: cada `pointermove` chama `desenhar()`; a alça sai do
+  DOM no 1º movimento (só 16 de 80 px entram, e no jsdom 20 de 80).
+
+### 3.1 feito — larguras por coluna
+- `larguras.js`: `larguraEfetiva` é a função ÚNICA (arraste → opção → padrão,
+  depois mínimo/máximo); `planejarLarguras` dá o plano do desenho; render
+  (<col>, largura da tabela, `left` das congeladas) e o HTML (`ajustarVisual`)
+  usam essa função. Rodapé e grupos seguem o <colgroup>.
+- (a) arraste guardado como `{px, opcao}`; se a opção da coluna muda, o
+  arraste cai. Número puro (v3.7, em memória) é aceito. `redefinirLarguras`
+  ("Limpar larguras arrastadas", Interação, desligada).
+- (b) com alguma largura configurada/arrastada/limitada, a tabela ganha
+  `width` = soma das larguras: o `table-layout:fixed` passa a valer, a coluna
+  fica EXATA (inclusive menor que o texto, com reticências). Soma menor que o
+  contêiner: a folga vai para as colunas sem largura própria (as configuradas
+  ficam exatas); se todas tiverem, o `min-width:100%` estica como antes.
+  `larguraExataDasColunas` ("Usar largura exata das colunas", Formato,
+  desligada): tabela = soma, sem esticar, à esquerda.
+- (c) `mapaDeChaves`: a 1ª coluna de cada chave mantém a antiga; as seguintes
+  ganham `<base>_<resumo6>`; aviso no debug. Colunas além de 20: aviso no debug.
+- MUDANÇA DE PROPÓSITO (só quando há largura configurada/arrastada): a tabela
+  sai do layout automático; o conteúdo longo não alarga mais as colunas.
+  Sem nada configurado: <col> e tabela idênticos à v3.7 (modo `auto`).
+- Testes: tabela_larguras_v38 (jsdom) e tabela_larguras_navegador_v38
+  (Chrome headless real; pulado sem navegador). `npm test`: 1310, 0 falhas.
+
+### 3.2 feito — largura máxima e mínima
+- Por coluna: `col_<id>_larguraMaxima` e `col_<id>_larguraMinima` (range
+  0–800, passo 10, padrão 0). Global `larguraMaximaDasColunasDeTexto`
+  (Formato): dimensões e calculadas de texto sem máximo próprio; a da
+  coluna vence. `limitesDaColuna` dentro da `larguraEfetiva`: vale para a
+  largura fixa, o padrão e o arraste (`faixaDoArraste`, piso 50 ou o mínimo).
+- Mínimo > máximo: a coluna fica NO máximo; o debug escreve "mínimo X maior
+  que o máximo Y: vale o máximo".
+- Números (coluna de medida com limite): a largura do número inteiro mais
+  largo (medida-texto.js, até 5.000 linhas ou amostra) vence a configurada,
+  até o máximo; se nem no máximo couber, só as células que não cabem saem
+  em K/M/B (`formatarCurto`), com o texto inteiro no `title` (busca, cópia
+  e CSV não mudam). Sem limite: como antes.
+- HTML do LookML: cortado na largura da coluna (o td já tinha
+  overflow:hidden; com a tabela em layout fixo, a largura passa a valer).
+- Conferido no Chrome: global de texto 120 px real, número inteiro cabe,
+  K/M/B cabe em 50 px, célula HTML com 150 px.
+
+### 3.3 feito — redimensionar com o mouse
+- Reprodução no Chrome com o bundle v3.7: (i) CONFIRMADA (alça fora do DOM no
+  1º `pointermove`; +60 px vira +10); (ii) CONFIRMADA (tile largo: +10 px vira
+  +14 pela folga); (iii) CONFIRMADA (é a hipótese a do 3.1); (iv) METADE: a
+  alça NÃO está coberta (`elementFromPoint` = alça), mas o clique ao soltar
+  ORDENAVA a coluna (a alça já tinha sumido, o clique caía no <th>); (v)
+  refutada: planilha/financeiro/ranking usam `desenharTabela`.
+- Correção: `ligarAlca` + `criarControleDoArraste` (render.js). Durante o
+  arraste só o <col>, a largura da tabela (sem min-width) e o `left` das
+  congeladas à direita mudam; ao soltar, `guardarArraste` e UM redesenho.
+  Tabela ainda em layout automático: no pointerdown a geometria atual é
+  congelada (medindo TODOS os <th> antes de escrever). Faixa: mínimo/máximo
+  da coluna (piso 50). `pointercancel` desfaz; `lostpointercapture` encerra.
+  Clique da alça com stopPropagation e o clique do <th> ignorado até 400 ms
+  depois de um arraste. Duplo clique: volta à opção ou ao padrão. Alça com
+  12 px de área de acerto, faixa de 10 px com destaque ao passar o mouse,
+  `touch-action:none`, z-index 2.
+- Conferido no Chrome: tile largo, estreito, exata, encolher, pivô,
+  congeladas, planilha e duplo clique; nenhum ordena.
+
+### 3.4 feito — "Se não couber" por coluna
+- `col_<id>_aoExceder` ("Se não couber"): Herdar da tabela (padrão) |
+  Truncar com reticências | Quebrar linha | Só o início do texto. A da
+  coluna vence a global `quebrarTexto` (que continua). `linhasMaximasAoQuebrar`
+  ("Linhas máx. ao quebrar", Formato, 1–6, padrão 2).
+- DECISÃO: só a escolha EXPLÍCITA "Quebrar linha" na coluna multiplica a
+  altura. Colunas em "herdar" com a global em "Quebrar linha" seguem como na
+  v3.7 (quebram dentro da altura de sempre), senão configs antigas com a
+  global em "quebrar" mudariam de altura.
+- Altura: `alturaDaLinha × N`, FIXA para todas as linhas e grupos (a
+  virtualização continua com altura fixa); rodapé com a altura de sempre.
+  Conteúdo da célula num `.tc-clamp` (-webkit-line-clamp N; reticências além
+  de N linhas; texto inteiro no `title`). Célula com HTML ou desenho rico:
+  só a classe. HTML: `alturaDaLinhaComHtml` vence; altura medida = maior das duas.
+- Conferido no Chrome (N = 1, 2, 3, 6): alturas fixas, linhas encostadas
+  antes e depois de rolar, clamp cortando; "só o início" = nowrap + clip.
+
+### 3.5 feito — layout "Super compacto"
+- DECISÃO: valor `supercompacto` em `LAYOUTS` e `LAYOUTS_DE_TABELA` (desenhado
+  por `desenharTabela`), e não uma opção `ajustarALargura`: os layouts já são
+  o lugar da "estrutura", e o HTML/quebra/arraste/grupos/totais vêm de graça.
+  `layoutDaTabela` continua com padrão `tabela`.
+- Opções: `larguraMinimaDaColuna` ("Largura mínima da coluna", Formato, 48)
+  e `ocultarCabecalhoNoSuperCompacto` ("Super compacto sem cabeçalho", desligada).
+- `planoSuperCompacto` (larguras.js): soma = largura útil da área de rolagem
+  (menos a barra vertical se o conteúdo rola), recalculada a cada updateAsync
+  e a cada redimensionamento (ResizeObserver do núcleo → render). Mínimo da
+  coluna ou 48 (números: ao menos o K/M/B); preferida = arraste (exato),
+  `col_<id>_largura`, ou o maior texto entre cabeçalho (negrito) e 300 linhas
+  de amostra; sobra proporcional (máximos seguram, o resto vai para quem não
+  tem máximo; todas no máximo → tabela mais estreita, à esquerda); falta:
+  reduz texto primeiro, depois números, até o mínimo; nem assim → rolagem
+  horizontal e aviso no debug. Nenhuma coluna some.
+- Visual denso (linha 20, cabeçalho 24, fonte 11, padding 4, sem bordas
+  verticais) só com `alturaDaLinha`, `alturaDoCabecalho`, `densidade` e
+  `tamanhoDaFonte` no padrão.
+- Conferido no Chrome com barras clássicas de 15 px: 3/8/20 colunas, com e
+  sem barra, congeladas, pivô de dois níveis e tile redimensionado ocupam
+  exatamente a largura útil; nenhum número cortado. (Achado: a flag
+  `--hide-scrollbars=false` zerava as barras no headless; tirada do helper.)
+
+### Verificação (v3.8)
+- Garantias: test/garantias_v38.test.mjs (25 testes): fumaça nos 10 layouts
+  (com/sem pivô, zero linhas, uma coluna, só nulos, textos longos com
+  quebra, grupos + totais, HTML; opções novas no padrão e TODAS ligadas;
+  ResizeObserver indisponível; tile com largura 0); config antiga (chaves
+  novas ausentes/undefined/null/false/no padrão) com texto, DOM e geometria
+  (alturas e larguras de <tr> e <col>) IDÊNTICOS ao bundle v3.7 nos 9
+  layouts antigos (com pivô, grupos, global "quebrar", congeladas + número
+  da linha, HTML ligado). Busca, ordenação, seleção, cópia e CSV com o texto
+  completo no super compacto com K/M/B. Regra de ouro em todos os layouts.
+- Mudanças DE PROPÓSITO (fora da comparação): coluna com largura
+  configurada/arrastada/limitada (tabela em layout fixo, 3.1); colunas que
+  dividiam a mesma chave passam a ter a sua (3.1 c); CSS da alça (3.3).
+- Testes de navegador (Chrome headless, test/navegador.mjs): 5 testes,
+  geometria real de 3.1 a 3.5; pulados se não houver Chrome/Edge.
+- `npm test`: 1368 testes, 1367 ok, 1 pulado (o de sempre), 0 falhas.
+  `npm run seguranca`: sem violação. Build 2x: a 2ª não altera nada.
+  `npm run opcoes`: só ids novos (6 globais e 3 por coluna: redefinirLarguras,
+  larguraExataDasColunas, larguraMaximaDasColunasDeTexto,
+  linhasMaximasAoQuebrar, larguraMinimaDaColuna,
+  ocultarCabecalhoNoSuperCompacto; col_<id>_larguraMaxima, _larguraMinima,
+  _aoExceder) e o valor "supercompacto" na lista de Layout.
+- Só tabela_completa mudou em dist/ (`git diff --stat v3.7 -- dist`: ela e
+  URLS.*); os outros 22 bundles byte a byte iguais à v3.7. node --check ok;
+  id/label iguais. Tamanho (bytes, LF): 368027 → 400258.
+- Tag v3.8 em 2ad7502 (último commit de dist), enviada; 23 bundles; /*!.
+  URLs: 6e15c16.
+PRÓXIMA AÇÃO: nenhuma no agente; conferir no Looker real (roteiro em
+docs/TESTE_NO_LOOKER.md, seção v3.8).
+
+---
+
+## Sessão — 2026-12-08 — bar_race (acúmulo, bandeiras, tooltip), imagens e tooltip rico, estética do diagrama_venn, higiene
+
+### Início
+- Branch `agente/novas-viz`, remoto conferido, `git pull`: já
+  atualizado. `user.email` do repositório já é o `noreply`.
+- Alterações locais encontradas: `docs/opcoes/*.depois.json` (21 arquivos)
+  marcados como modificados, mas `git diff` vazio (só fim de linha LF/CRLF);
+  `.vscode/` e um arquivo solto na raiz (não versionados). Nada descartado.
+  Não é trabalho anterior incompleto.
+- `npm run build` limpo: 23/23 "[igual]"; nada versionado mudou.
+- Tags: última `v3.*` local e remota = **v3.8** → BASE desta tarefa.
+
+### Leitura do bar_race (antes do 1A)
+- Séries: `extrairMatriz` (core/series.js), origem por `origemDasSeries`
+  (auto → pivô se houver; senão 2ª dimensão; senão medidas). Períodos =
+  valores distintos da 1ª dimensão NA ORDEM DAS LINHAS (não ordena).
+  Valores somados por (série, período) com `acumular` (soma duplicatas).
+- `limiteDeSeries` (padrão 60 no bar_race) e `agruparRestoEmOutros` são
+  aplicados DENTRO do `extrairMatriz` (`aplicarLimite`): mantém as maiores
+  pela soma de |valores| e soma o resto em "Outros".
+- Cada período vira um quadro (`quadroDoPeriodo`): séries com valor nulo
+  ficam FORA do quadro (não aparecem); ordenado por valor desc e nome.
+  `interpolarQuadro` interpola valor e posição entre quadros.
+- Escala: "Escala fixa" usa o maior valor de todos os quadros; senão o
+  maior do quadro corrente. Percentual do rótulo = valor / total do quadro.
+  Rank = ordem visual no quadro.
+- Não havia tooltip nem hover no bar_race.
+
+### 1A feito — Acumular ao longo do tempo
+- `src/core/acumular-series.js`: `chaveDoPeriodo` (ano, ano-mês, data,
+  data e hora ISO, `2026-Q3`), `acumularSeries` (ordem cronológica estável;
+  fora de ordem → ordem recebida + nota), `limitarSeriesAcumuladas` (limite
+  DEPOIS do acúmulo: mantém as de maior |acumulado| em algum período; o
+  "Outros" soma acumulados e valores do período), `parecemJaAcumulados`
+  (≥ 2 séries com ≥ 6 pontos e ≥ 80% delas nunca diminuem e crescem em
+  metade dos passos), `periodoEmCurso` (data injetável) e
+  `prepararAcumulado` (tudo junto, com as notas).
+- DECISÃO: antes do primeiro valor de uma série o acumulado é null (a série
+  ainda não entrou na corrida, como antes); depois dele, período sem linha =
+  0 e o acumulado repete. No reinício, o acumulado volta a 0.
+- bar_race: opções na aba Dados `acumularAoLongoDoTempo` (desligada),
+  `reiniciarAcumulado` (nunca | ano | trimestre), `marcarPeriodoEmCurso`
+  (ligada) e `valorDoPeriodoNoTooltip` (ligada); as duas últimas só valem
+  com o acúmulo ligado (senão a config antiga mudaria). A matriz sai SEM
+  limite e o módulo aplica o limite depois. Falha no módulo → caminho antigo.
+  Debug: `[bar_race] acumulado` no console com o modo debug.
+- Teste do módulo (13) com a fixture sintética 30 séries × 54 meses
+  (test/fixtures/corrida.mjs) contra soma manual independente.
+
+### 1C feito — tooltip padrão no bar_race
+- Bloco de tooltip do kit (sem `acaoDoClique` e `permitirHtmlDoLooker`, que
+  não teriam efeito). DECISÃO: `mostrarTooltip` vem DESLIGADO no bar_race
+  (opção nova; regra "toda opção nova desligada"): o usuário liga em Mais.
+- Um listener delegado na pista (pointermove/pointerleave); conteúdo do
+  período inteiro corrente: período, valor (ou "Acumulado" e "No período").
+  Solta e esconde a cada troca de período; o updateAsync já esconde.
+- test/bar_race_v39.test.mjs (bundle): config antiga (ausentes, undefined,
+  null, false, padrão) com texto e DOM IDÊNTICOS ao bundle v3.8 em 4
+  fixtures, com e sem animação; ranking e valores do último período =
+  soma manual (pivô, sem pivô, embaralhado); "(parcial)"; reinício;
+  diagnóstico; "Outros"; tooltip; regra de ouro; fumaça.
+- Garantias antigas (v3.5–v3.8) comparavam o dist/ ATUAL com a tag
+  anterior; passaram a comparar o bundle PUBLICADO na própria tag (a
+  garantia de cada release continua testada; mudanças posteriores de
+  propósito não quebram mais o teste).
+
+### 1B — investigação: de onde vêm o nome e o HTML da série
+- `bar_race` → `extrairMatriz`: com pivô, série = `modelo.pivotsDeDados[i]`
+  (chave = `pivots[].key`, rótulo = `metadata[campo].rendered` ou
+  `data[campo]`); sem pivô, série = valor da 2ª dimensão na linha
+  (`row[campo].value`, rótulo pelo `textForCell`/`rendered`).
+- O data-model guarda o pivô cru em `pivotsDeDados[i].bruto` (`key`,
+  `is_total`, `data`, `metadata`, e o que mais o Looker mandar, ex.
+  `labels`); a célula da dimensão é `{value, rendered, html?, links?}`.
+- A documentação pública da API de visualização descreve `pivots[]` com
+  `key`, `is_total`, `data` e `metadata`, mas NÃO garante `html` no
+  `metadata` do cabeçalho do pivô (incerto; o `html:` do LookML chega com
+  certeza nas células de dimensão). Por isso a imagem não depende só do
+  `html:`: há os modos "URL de um campo" (lê `pivots[].data[campo]` ou a
+  linha) e "URL por modelo" (tabela de países + mapa do usuário).
+- Modo debug: `[bar_race] estrutura do pivô e da série` (só chaves e tipos
+  do 1º pivô e da célula da série, e a 1ª série) e `[bar_race] imagens`
+  (modo, quantas com imagem, as sem imagem). CONFERIR NO LOOKER REAL se o
+  `metadata` do pivô traz `html`.
+
+### 1B feito — imagem (bandeira) ao lado do nome
+- `src/core/imagem-do-item.js` criado JÁ NA FASE 1 (é o módulo que o 2.1
+  pede): assim o bar_race nasce usando o módulo compartilhado e não
+  precisa de refatoração na Fase 2. Tabela de 41 nomes → ISO, mapa do
+  usuário com prioridade, modelo `{iso}`/`{valor}` (só https, sem espaço),
+  validação (`data:image` raster sempre; http(s) só com "Imagens
+  externas"; svg e `javascript:` nunca), cache por série (mesmo elemento
+  quando a barra sai e volta ao top N; vive em `ctx.estado` entre
+  redesenhos), lista de URLs que falharam (não tenta de novo), listener
+  `error` remove a imagem.
+- Opções (ids novos; Estilo, sem prefixo; "Imagens externas" em Mais, com
+  o mesmo id/rótulo do cartão): `imagemDaSerie` ("Imagem ao lado do nome":
+  Nenhuma | HTML do campo da série | URL de um campo | URL por modelo),
+  `campoDaImagem`, `modeloDaImagem`, `usarTabelaDePaises` (ligada),
+  `mapaDeCodigos`, `alturaDaImagem` (0 = linha), `formaDaImagem`,
+  `posicaoDaImagem` (antes | dentro | ponta), `folgaDaImagem` (4),
+  `imagensExternas`.
+- DECISÃO: o rótulo de `imagemDaSerie` é "Imagem ao lado do nome" (serve
+  igual no kpi_vivo e no ranking, onde não há "série").
+- DECISÃO: no modo HTML, se o HTML sanitizado tiver <img>, só ela entra no
+  espaço da imagem (o nome já é escrito ao lado) e a URL dela segue a
+  mesma regra (https só com "Imagens externas"); sem <img>, o HTML
+  sanitizado inteiro, cortado no espaço.
+- Espaço reservado SÓ quando alguma série tem imagem: antes do nome, a
+  barra começa `largura + folga + 6` px depois; na ponta, a largura útil
+  encolhe o mesmo; dentro, a imagem só aparece se couber na barra. Séries
+  sem imagem ganham um espaço vazio do mesmo tamanho (nomes alinhados).
+  Nenhuma série com imagem (ou "Imagens externas" desligada com modelo
+  https): layout idêntico à v3.8.
+- Segurança: o módulo não tem URL literal; a checagem `npm run seguranca`
+  NÃO precisou de exceção (o modelo da URL é digitado pelo usuário).
+
+### Verificação da Fase 1
+- `npm run opcoes`: só ids novos no bar_race (acúmulo 4, tooltip 9, imagem 10); 111 opções em 4 abas.
+- `npm test`: 1410 testes, 1409 ok, 1 pulado (o de sempre), 0 falhas. `npm run seguranca`: sem violação.
+  Build 2x: a 2ª não altera nada.
+- dist/ alterado: só `bar_race.js` (os outros 22 byte a byte iguais à v3.8). node --check ok; id/label iguais.
+  Tamanho (bytes, LF): 209408 → 256519.
+- Tag **v3.9** em eba8dd3 (último commit de dist), enviada; 23 bundles; /*!.
+  URLs: `npm run urls -- v3.9` (commit "docs: URLs da v3.9").
+
+## Fase 2 — imagem-do-item.js, barras_ranking_denso, tooltip rico, kpi_vivo, cartao_multivalor
+
+### 2.1 — módulo compartilhado
+- `src/core/imagem-do-item.js` já existe desde a Fase 1 (o bar_race nasceu
+  usando-o); nada a refatorar. Mesmos ids e rótulos em todos os gráficos.
+
+### 2.3 feito — tooltip rico
+- DECISÃO: o tooltip rico mora em `src/core/tooltip-rico.js`, NÃO dentro
+  de `core/tooltip.js`: o tooltip.js entra em quase todos os bundles, e
+  qualquer linha nova nele mudaria os bytes dos gráficos fora do escopo
+  (testado: mudou). A "flag" é o import: só bar_race, barras_ranking_denso
+  e cartao_multivalor registram `opcoesDoTooltipRico()` e chamam
+  `mostrarTooltipRico(tooltip, conteudo, config, x, y)`, que monta o
+  padrão e, se o rico se aplicar, TROCA o conteúdo (o "×" fica).
+- Opções (Mais, prefixo Tooltip): `tooltipHtmlRico` ("Tooltip com HTML
+  completo") e `campoDoTooltipHtml` ("Campo do tooltip (HTML)"), desligadas.
+- Regra de ouro: o modelo é sanitizado por `inserirHtmlSeguro` PRIMEIRO;
+  depois as variáveis são trocadas só nos nós de texto e no `title`.
+  Imagens que ficaram sem `src` são retiradas. Variáveis: as atuais e
+  `{{ view.campo }}`, `{{ view.campo._value }}`,
+  `{{ view.campo._rendered_value }}`, `{{ campo }}` (nome, sem view,
+  rótulo curto, rótulo; sem maiúsculas). Variável do tooltip vence campo.
+- Linha de dados entregue: bar_race = (período × série): pivô → linha do
+  período + chave do pivô; 2ª dimensão → 1ª linha do par; "Outros" é
+  agregado → padrão. Ranking → a linha do item.
+
+### 2.2 feito — barras_ranking_denso
+- Imagem com as opções do 1B, resolvida em `montarLinha` (só linhas
+  visíveis da lista virtual), cache por linha em `ctx.estado`. Antes do
+  nome (espaço vazio nas linhas sem imagem), dentro da barra (só se
+  couber) ou na ponta (o rótulo "fora" anda largura + folga).
+- Fonte: html = `celula.html` da dimensão do nome; campo = valor na linha;
+  modelo = `{iso}` pelo nome e `{valor}` = valor bruto do nome.
+- test/barras_ranking_v39 (bundle): config antiga com texto e DOM iguais à
+  v3.8 (4 fixtures × 5 variações), tooltip padrão com o mesmo texto,
+  imagem só nas linhas visíveis (2.000 linhas), posições, tooltip rico,
+  regra de ouro, fumaça.
+
+### 2.4 feito — kpi_vivo
+- DIVERGÊNCIA com o pedido (registrada): no kpi_vivo a "grade" é um
+  cartão por MEDIDA (não por linha) e o título não vem de célula (é o
+  rótulo da medida ou a opção "Título"). Então: HTML do LookML só no
+  VALOR, e a imagem do título usa a 1ª linha (modo campo) ou o título
+  (modo modelo) — igual em todos os cartões da grade no modo campo.
+- `usarHtmlDoLookerKpi` ("HTML do LookML (KPI)", Estilo): com UMA linha
+  no período atual, o número vira o `celula.html` sanitizado, estático
+  (sem contagem); variação, meta e sparkline seguem dos números. Várias
+  linhas (valor somado), sem html ou sanitizador false: texto normal.
+- Imagem: `opcoesDeImagem({modos: nenhuma|campo|modelo, sem posição})`,
+  antes do texto do título. Sem tooltip (fora do escopo).
+- test/kpi_vivo_v39 (bundle): config antiga igual à v3.8 (4 fixtures × 5
+  variações), HTML estático, imagem, regra de ouro, fumaça.
+
+### 2.5 feito — cartao_multivalor (e 2.3 no cartão)
+- Por campo: `mv_<campo>_imagemModo` ("Imagem ao lado do valor":
+  nenhuma | valor | modelo) e `mv_<campo>_imagemModelo` ("Modelo da URL
+  ({iso}, {valor})"), via `resolverImagem`/`criarCacheDeImagens`; usa a
+  opção global `imagensExternas` que já existia (v3.5). O HTML do LookML
+  (v3.5/v3.6) não mudou.
+- DECISÃO: no modo "URL do próprio valor" a imagem fica no lugar do texto
+  da URL (o texto fica escondido e volta se a imagem falhar); no modo
+  "modelo" o valor continua ao lado. Altura = 1,2 × tamanho do valor.
+- Tooltip rico: `opcoesDoTooltipRico()`; `dados: {modelo, linha}`; o
+  "Tooltip com HTML" (v3.6) só age quando o rico não foi aplicado
+  (sem duplicar comportamento).
+- test/cartao_v39 (6): config antiga igual à v3.8 (4 fixtures × 5),
+  opções, modos de imagem, erro da imagem, tooltip rico + v3.6, fumaça.
+
+### 2.6 feito — docs/GUIA_HTML_E_IMAGENS.md
+- Modos de imagem, bandeiras no bar_race com e sem pivô, "Imagens
+  externas" e a política de conteúdo do Looker (domínio liberado pelo
+  administrador), tooltip rico com `html:`, tags/atributos aceitos (da
+  lista do html-seguro.js), limites por gráfico e o que NÃO dá (HTML em
+  SVG, Liquid no modelo). Exemplos genéricos (img.example.com, Série A).
+
+### Fase 2 — verificação e publicação
+- `npm run opcoes` ok; `npm run build` duas vezes (a 2ª não mudou nada);
+  `npm run seguranca`: nenhuma violação.
+- `npm test`: 1437 testes, 1435 passam, 1 pulado, 1 falha de TEMPO:
+  "org_chart — volume grande (5.000 linhas)" (22 s com a suíte inteira
+  rodando). Sozinho passa em 5 s; o bundle do org_chart é byte a byte
+  igual ao da v3.9 (garantias_v39_fase2). Registrado como instabilidade
+  de carga da máquina, sem mudança de código.
+- Só 4 bundles mudaram em relação à v3.9: bar_race, barras_ranking_denso,
+  kpi_vivo, cartao_multivalor. node --check e `/*!` ok.
+- Tamanhos (bytes, LF), v3.9 → v3.10: bar_race 256519 → 263134;
+  barras_ranking_denso 207747 → 241182; kpi_vivo 263164 → 290160;
+  cartao_multivalor 246177 → 261776.
+- Tag v3.10 (anotada) em 0f51e14; URLs (23 gráficos, `@v3.10` e hash)
+  em commit separado.
+
+## Fase 3 — estética do diagrama_venn
+
+- Estilos só no layout Moderno (`moderno.js`), em `estilos.js`:
+  `resolverEstilo` devolve `ativo:false` com "Atual" + opções novas em
+  automático, e NENHUM caminho novo é executado (DOM idêntico à v3.10,
+  testado no Moderno, Clássico, tema escuro e com opções salvas).
+- 11 opções novas (aba Estilo): estiloVisualDoVenn, paletaDoVenn,
+  preenchimentoDoVenn, sombraDoVenn, brilhoDoVenn, misturaDasInterseccoes,
+  fundoDoVenn, estiloDosNumeros, estiloDosNomes, efeitoDeEntradaDoVenn,
+  areasPeloTotalDoVenn (boolean, desligada).
+- Precedência: o estilo só muda opacidadeDoPreenchimento,
+  espessuraDoContorno e paleta quando estão no padrão declarado (lido da
+  própria definição das opções); cor_<conjunto> e corDoRotulo escolhidos
+  continuam valendo.
+- Contraste ≥ 4,5:1 (WCAG): `corComContraste` contra halo/pílula/região
+  misturada sobre o fundo; etiqueta: preto ou branco. O teste recalcula o
+  contraste sozinho (sem o código do gráfico).
+- Pílula/etiqueta: a folga entra na caixa de cada bloco (`caixaDe`), então
+  o anti-colisão existente vale para ela.
+- Filtro SVG (sombra/brilho) em try/catch: sem filtro, desenha sem ele.
+- Entrada: só na 1ª renderização, com animações e sem reduzir movimento.
+- DECISÃO: "Áreas pelo total" é aproximada (raio × √(total/maior), 0,6–1,
+  mesmos centros): proporção exata das interseções pede outro layout.
+- Bug achado pelo teste: o spread devolvia o NOME da paleta no lugar das
+  cores (corrigido em estilos.js).
+- test/venn_estilos_v39 (10 testes), test/venn_visual.html (galeria, 7
+  estilos, 2/3/5 conjuntos, claro/escuro, controles; conferida em jsdom),
+  docs/GUIA_VENN_ESTILOS.md. Galeria em SVG estático: não feita
+  (opcional; a página já mostra os 7 lado a lado).
+
+### Fase 3 — verificação e publicação
+- `npm run opcoes` ok; build duas vezes (a 2ª não mudou nada);
+  `npm run seguranca`: nenhuma violação.
+- `npm test`: 1449 testes, 1448 passam, 0 falhas, 1 pulado.
+- Só o diagrama_venn mudou em relação à v3.10 (garantias_v39_fase3);
+  node --check e `/*!` ok.
+- Tamanho (bytes, LF): diagrama_venn 267764 → 288757.
+- Tag v3.11 (anotada) em 68abc08; URLs (23 gráficos, `@v3.11` e hash)
+  no commit 1d6f539.
+
+## Fase 4 — higiene do repositório e documentação (sem tag, sem dist)
+
+### 4.1 Auditoria de e-mail (sem reescrever o histórico)
+- `git log --all`, pares autor/committer: 127 commits com e-mail pessoal
+  (domínio gmail.com) como autor e committer, de 2026-10-21 a 2026-11-10;
+  63 com `@users.noreply.github.com` (2026-11-26 a 2026-12-09); 14 com
+  autor noreply e committer GitHub (web), 2026-10-21 a 2026-11-03.
+- Conteúdo dos arquivos versionados: nenhum e-mail pessoal. Achados por
+  arquivo: test/html_nativo_looker.test.mjs 1 (domínio exemplo.com),
+  test/tabela_html_v36.test.mjs 1 (domínio exemplo.com) — trocados por
+  example.com (só o texto do exemplo e a regex do teste; o gráfico
+  tabela_completa não foi tocado).
+- `npm run seguranca` ganhou a regra de e-mail (src/, docs/, test/, dist/,
+  README.md, package.json, LOG.md, TAREFAS.md; permitidos noreply do
+  GitHub e example.*; a saída mostra só o domínio). Primeira versão usava
+  uma regex global quadrática (236 s num texto de 400 KB sem "@"); agora
+  parte de cada "@" (1,5 s no repositório inteiro). Teste:
+  test/checagem_emails_v39.test.mjs.
+- docs/SEGURANCA_REPOSITORIO.md: por que o histórico não foi reescrito,
+  passos manuais no GitHub, opções avançadas NÃO executadas.
+
+### 4.2 Documentação
+- README.md: tabela dos 23 gráficos (id, label, formato dos dados, URL da
+  tag como `<base>@v3.11/…`, sem o nome da conta — regra 5.15b), guias
+  novos na tabela de documentação, princípio de segurança com a exceção
+  controlada das imagens e a regra de e-mail.
+- docs/INDEX.md (novo): os 23 gráficos e todos os documentos.
+- docs/CHANGELOG.md: uma entrada por tag, v3.1 a v3.11, com as datas de
+  `git log -1 --format=%ad --date=short <tag>`.
+- ARQUITETURA (módulos da v3.9), GUIA_HTML_LOOKML (imagem por campo e
+  tooltip rico no cartão; "Imagens externas"), COMPAT (suposições da
+  v3.9). GUIA_FORMULAS sem mudança (nada mudou nas fórmulas).
+- test/links_relativos_v39: todo link relativo dos .md versionados existe.
+- docs/PARA_REVISAO.md: candidatos a obsoletos, nada apagado.
+- Resumo atual no topo do LOG e do TAREFAS (histórico mantido).
+
+### 4.3 Verificação final (sem tag, sem `npm run urls`)
+- Build duas vezes: dist/ sem nenhuma mudança; `git diff 1d6f539 -- dist`
+  (commit das URLs da v3.11) vazio. Contra a própria tag v3.11 só aparecem
+  dist/URLS.md e URLS.csv, que são sempre commitados DEPOIS da tag.
+- `npm run seguranca` (com a regra de e-mail): nenhuma violação.
+- `npm test`: 1454 testes, 1452 passam, 1 pulado, 1 falha de tempo — o
+  mesmo "org_chart — volume grande" (21,6 s com a suíte inteira; sozinho,
+  5,7 s). Bundle do org_chart inalterado desde a v3.8.

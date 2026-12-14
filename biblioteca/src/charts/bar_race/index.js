@@ -35,6 +35,21 @@
  *
  * Campos: 1 dimensão de tempo (o eixo) + séries de um pivô, de uma
  * segunda dimensão ou de várias medidas.
+ *
+ * v3.9 — "Acumular ao longo do tempo" (aba Dados, desligado por padrão):
+ * use a medida MENSAL (ou do período). O gráfico acumula POR SÉRIE, em
+ * ordem cronológica, sem depender da ordem das linhas nem do pivô
+ * (`core/acumular-series.js`). NÃO use o `running_total` do Looker aqui:
+ * sem pivô ele soma atravessando as séries e, com pivô, entre as colunas
+ * do pivô (ver docs/COMPAT.md). Opções: reiniciar a cada ano/trimestre,
+ * marcar o período em curso ("(parcial)") e o valor do período no tooltip.
+ * Com o acúmulo, o limite de séries e o "Outros" valem sobre os
+ * acumulados; escala fixa, percentuais, posições e rank também.
+ *
+ * v3.9 — tooltip padrão (módulo compartilhado `core/tooltip.js`): série,
+ * período e valor (com o acúmulo: "Acumulado" e "No período"). "Mostrar
+ * tooltip" vem DESLIGADO neste gráfico (opção nova). Some a cada troca de
+ * período e a cada atualização.
  */
 
 import { defineViz } from '../../core/define-viz.js';
@@ -44,7 +59,18 @@ import { truncar } from '../../core/format.js';
 import { corDoItem, lerContorno, aplicarContorno, aplicarPreenchimento } from '../../core/cores.js';
 import { lerRotulos, textoDoRotulo, estilizarRotulo, lerNumero } from '../../core/rotulos.js';
 import { extrairMatriz, tratarNulos, opcaoDeOrigemDasSeries } from '../../core/series.js';
-import { formatarData } from '../../core/format.js';
+import { formatarData, formatadorDeValueFormat } from '../../core/format.js';
+import { prepararAcumulado } from '../../core/acumular-series.js';
+import {
+  opcoesDeImagem,
+  lerOpcoesDeImagem,
+  resolverImagem,
+  criarCacheDeImagens,
+  dimensoesDaImagem,
+  acharCelula,
+  descreverEstrutura,
+} from '../../core/imagem-do-item.js';
+import { opcoesDoTooltipRico, mostrarTooltipRico } from '../../core/tooltip-rico.js';
 import {
   CSS_ANIMACAO,
   opcoesDeAnimacao,
@@ -59,6 +85,8 @@ import {
   blocoDeRotulos,
   blocoDeTema,
   blocoAvancado,
+  blocoDeTooltip,
+  listaDeValores,
 } from '../../core/options-kit.js';
 
 const CSS = `
@@ -75,6 +103,51 @@ const CSS = `
 
 /** Acima disso as barras ficam com menos de 10 px e nada é seguível. */
 const MAXIMO_DE_BARRAS = 25;
+
+/** v3.9 (1A): acúmulo por série. Tudo desligado = igual à v3.8. */
+const OPCOES_DO_ACUMULO = {
+  acumularAoLongoDoTempo: {
+    type: 'boolean',
+    label: 'Acumular ao longo do tempo',
+    section: 'Dados',
+    default: false,
+  },
+  reiniciarAcumulado: {
+    type: 'string',
+    label: 'Reiniciar o acumulado',
+    section: 'Dados',
+    display: 'select',
+    default: 'nunca',
+    values: listaDeValores([
+      { rotulo: 'Nunca (padrão)', valor: 'nunca' },
+      { rotulo: 'A cada ano', valor: 'ano' },
+      { rotulo: 'A cada trimestre', valor: 'trimestre' },
+    ]),
+  },
+  marcarPeriodoEmCurso: {
+    type: 'boolean',
+    label: 'Marcar período em curso',
+    section: 'Dados',
+    default: true,
+  },
+  valorDoPeriodoNoTooltip: {
+    type: 'boolean',
+    label: 'Valor do período no tooltip',
+    section: 'Dados',
+    default: true,
+  },
+};
+
+/**
+ * v3.9 (1C): o bloco de tooltip do kit, sem o que não tem efeito aqui (a
+ * corrida não tem drill nem células do Looker no tooltip).
+ */
+function opcoesDoTooltip() {
+  const bloco = blocoDeTooltip();
+  delete bloco.acaoDoClique;
+  delete bloco.permitirHtmlDoLooker;
+  return bloco;
+}
 
 export default defineViz({
   id: 'bar_race',
@@ -145,9 +218,14 @@ export default defineViz({
           section: 'Formato',
           default: true,
         },
-      }
+      },
+      OPCOES_DO_ACUMULO,
+      opcoesDoTooltip(),
+      opcoesDeImagem(),
+      opcoesDoTooltipRico()
     ),
-    { limiteDeSeries: 60 }
+    // v3.9: tooltip novo neste gráfico, desligado (config antiga = igual).
+    { limiteDeSeries: 60, mostrarTooltip: false }
   ),
   exigencia: { dimensoesMin: 1, medidasMin: 1, aceitaPivo: true, exigeLinhas: true },
   // O bar_race anima os quadros sozinho: a animação genérica (2.7) não entra.
@@ -156,7 +234,34 @@ export default defineViz({
   render(ctx) {
     const { modelo, config, tema, raiz } = ctx;
 
-    const matriz = extrairMatriz(modelo, config);
+    // v3.9 (1A): com o acúmulo, o limite de séries vem DEPOIS (sobre os
+    // acumulados); por isso a matriz sai sem limite e o módulo aplica.
+    const acumular = config.acumularAoLongoDoTempo === true;
+    let matriz = extrairMatriz(modelo, acumular ? Object.assign({}, config, { limiteDeSeries: 0 }) : config);
+    let acumulado = null;
+    if (acumular) {
+      try {
+        acumulado = prepararAcumulado(matriz, config, { hoje: new Date() });
+        matriz = Object.assign({}, matriz, {
+          categorias: acumulado.categorias,
+          series: acumulado.series,
+          avisos: matriz.avisos.concat(acumulado.avisos),
+        });
+        if (config.modoDebug === true && typeof console !== 'undefined' && console.log) {
+          console.log('[bar_race] acumulado', {
+            ordenavel: acumulado.ordenavel,
+            reiniciar: acumulado.reiniciar,
+            jaAcumulados: acumulado.jaAcumulados,
+            parcial: acumulado.parcial,
+            notas: acumulado.notas,
+          });
+        }
+      } catch (_) {
+        // Falhou: comportamento anterior (sem acúmulo).
+        acumulado = null;
+        matriz = extrairMatriz(modelo, config);
+      }
+    }
     for (const aviso of matriz.avisos) ctx.avisar(aviso);
 
     if (matriz.categorias.length < 2 || matriz.series.length < 2) {
@@ -195,6 +300,9 @@ export default defineViz({
     const ehData = !!(matriz.campoDaCategoria && matriz.campoDaCategoria.ehData);
     const rotuloDoPeriodo = (categoria) =>
       ehData ? formatarData(categoria.valorBruto, config.formatoDeData || 'auto') : categoria.rotulo;
+    // v3.9: "(parcial)" só no último período, só se ele for o corrente.
+    const rotuloDoTempo = (i) =>
+      rotuloDoPeriodo(periodos[i]) + (acumulado && acumulado.parcial && i === periodos.length - 1 ? ' (parcial)' : '');
 
     const pista = criarEl('div', { classe: 'bc-pista', pai: caixa });
     const nota = ctx.nota; // 5.1c: texto automático da nota
@@ -217,6 +325,10 @@ export default defineViz({
     const inicioDaBarra = (mostrarRank ? larguraDoRank + 6 : 0) + larguraDoNome + 6;
     const barras = new Map();
 
+    // v3.9 (1B): imagem ao lado do nome. Desligada: nada muda no layout.
+    const imagem = prepararImagens({ ctx, modelo, matriz, config });
+    if (config.modoDebug === true) escreverEstruturaNoDebug(modelo, matriz);
+
     // Linhas de grade: criadas uma vez por desenho completo; cada quadro só
     // as reposiciona (a largura útil pode mudar com a pista).
     const fracoesDaGrade = [0.25, 0.5, 0.75, 1];
@@ -230,7 +342,16 @@ export default defineViz({
             return g;
           });
 
+    // v3.9 (1C): tooltip padrão; solto a cada troca de período.
+    const tooltip = config.mostrarTooltip === true ? ctx.tooltip() : null;
+    let periodoAtual = -1;
+
     const desenhar = (instante) => {
+      const indiceDoPeriodo = Math.max(0, Math.min(periodos.length - 1, Math.round(instante)));
+      if (indiceDoPeriodo !== periodoAtual) {
+        if (tooltip && periodoAtual !== -1) tooltip.soltarEEsconder();
+        periodoAtual = indiceDoPeriodo;
+      }
       const alturaDisponivel = Math.max(20, pista.clientHeight || ctx.altura - 60);
       const alturaPedida = Number(config.alturaDaBarra) || 0;
       const alturaDaBarra =
@@ -243,9 +364,17 @@ export default defineViz({
         : Math.max(...quadro.map((item) => item.valor), 0) || 1;
 
       const larguraDaPista = Math.max(60, pista.clientWidth || ctx.largura);
-      const larguraUtil = Math.max(20, larguraDaPista - inicioDaBarra - 64);
+      // v3.9 (1B): espaço da imagem SÓ com ela ligada (antes do nome: a
+      // barra começa depois; na ponta: a barra encolhe para caber).
+      const medidaDaImagem = imagem ? dimensoesDaImagem(imagem.opcoes, alturaDaBarra) : null;
+      const espacoDaImagem = medidaDaImagem ? medidaDaImagem.largura + imagem.opcoes.folga + 6 : 0;
+      const inicio = imagem && imagem.opcoes.posicao === 'antes' ? inicioDaBarra + espacoDaImagem : inicioDaBarra;
+      const larguraUtil = Math.max(
+        20,
+        larguraDaPista - inicio - 64 - (imagem && imagem.opcoes.posicao === 'ponta' ? espacoDaImagem : 0)
+      );
       guias.forEach((g, k) => {
-        g.style.left = `${inicioDaBarra + fracoesDaGrade[k] * larguraUtil}px`;
+        g.style.left = `${inicio + fracoesDaGrade[k] * larguraUtil}px`;
       });
       // Total do quadro: base do "percentual" no conteúdo do rótulo.
       const totalDoQuadro = quadro.reduce((a, item) => a + item.valor, 0);
@@ -267,6 +396,7 @@ export default defineViz({
           });
           pista.appendChild(barra.raiz);
           barras.set(item.chave, barra);
+          if (imagem) colocarImagem(barra, imagem, item, medidaDaImagem);
         }
 
         barra.raiz.style.top = `${item.posicao * passo}px`;
@@ -275,6 +405,11 @@ export default defineViz({
         barra.raiz.style.width = `${larguraDaPista}px`;
         const larguraDaBarra = Math.max(1, (item.valor / maior) * larguraUtil);
         barra.retangulo.style.width = `${larguraDaBarra}px`;
+        if (barra.imagem && imagem.opcoes.posicao === 'dentro') {
+          // Dentro da barra: só aparece se couber inteira.
+          const cabe = larguraDaBarra >= medidaDaImagem.largura + 2 * imagem.opcoes.folga;
+          barra.imagem.style.visibility = cabe ? '' : 'hidden';
+        }
         definirTexto(barra.nome, truncar(item.rotulo, Math.max(5, Math.floor(larguraDoNome / 7))));
         barra.nome.title = item.rotulo;
         if (barra.rank) definirTexto(barra.rank, String(rank));
@@ -283,7 +418,7 @@ export default defineViz({
             barra.valor,
             textoDoRotulo(rot, { valor: item.valor, nome: item.rotulo, total: totalDoQuadro, valueFormat })
           );
-          posicionarValor(barra, rot, larguraDaBarra);
+          posicionarValor(barra, rot, larguraDaBarra, barra.imagem && imagem.opcoes.posicao === 'ponta' ? espacoDaImagem : 0);
         }
       }
 
@@ -303,7 +438,7 @@ export default defineViz({
       hospedeiro: caixa,
       quantidade: periodos.length,
       config,
-      rotuloDoPeriodo: (i) => rotuloDoPeriodo(periodos[i]),
+      rotuloDoPeriodo: (i) => rotuloDoTempo(i),
       aoQuadro: (t) => desenhar(t),
       chaveDoEstado: 'corrida',
     });
@@ -316,11 +451,51 @@ export default defineViz({
     tempo.barraDeTempo.classList.add('bc-tempo');
     tempo.rotulo.classList.add('bc-periodo');
 
+    if (tooltip) {
+      const seriePorChave = new Map(series.map((s) => [s.chave, s]));
+      const formatar = formatadorDeValueFormat(valueFormat, {});
+      const nomeDoPeriodo = (matriz.campoDaCategoria && matriz.campoDaCategoria.rotuloCurto) || 'Período';
+      const nomeDaMedida = (matriz.medida && matriz.medida.rotuloCurto) || 'Valor';
+      const texto = (v) => (v === null || v === undefined || !Number.isFinite(v) ? '∅' : formatar(v));
+      const conteudoDe = (alvo) => {
+        const el = alvo && alvo.closest ? alvo.closest('.bc-barra') : null;
+        if (!el) return null;
+        let chave = null;
+        for (const [k, b] of barras) if (b.raiz === el) chave = k;
+        const s = chave === null ? null : seriePorChave.get(chave);
+        if (!s) return null;
+        const k = periodoAtual < 0 ? 0 : periodoAtual;
+        const linhas = [{ rotulo: nomeDoPeriodo, valor: rotuloDoTempo(k) }];
+        const variaveis = { serie: s.rotulo, periodo: rotuloDoTempo(k) };
+        if (acumulado) {
+          linhas.push({ rotulo: 'Acumulado', valor: texto(s.valores[k]), cor: cores.get(s.chave) });
+          variaveis.valor = texto(s.valores[k]);
+          variaveis.acumulado = variaveis.valor;
+          variaveis.no_periodo = texto(s.valoresDoPeriodo ? s.valoresDoPeriodo[k] : null);
+          if (config.valorDoPeriodoNoTooltip !== false) linhas.push({ rotulo: 'No período', valor: variaveis.no_periodo });
+        } else {
+          linhas.push({ rotulo: nomeDaMedida, valor: texto(s.valores[k]), cor: cores.get(s.chave) });
+          variaveis.valor = texto(s.valores[k]);
+        }
+        // v3.9 (2.3): a linha de dados do item (período × série) para o
+        // tooltip rico; "Outros" é agregado e fica no padrão.
+        const dados = s.ehOutros ? null : linhaDoItem(modelo, matriz, periodos[k], s);
+        return { titulo: s.rotulo, linhas, variaveis, dados };
+      };
+      ctx.eventos.on(pista, 'pointermove', (ev) => {
+        const conteudo = conteudoDe(ev.target);
+        if (conteudo) mostrarTooltipRico(tooltip, conteudo, config, ev.clientX, ev.clientY);
+        else tooltip.esconder();
+      });
+      ctx.eventos.on(pista, 'pointerleave', () => tooltip.esconder());
+    }
+
     // ---------- Nota ----------
     definirTexto(
       nota,
       [
         `${series.length} séries · ${periodos.length} períodos · ${visiveis} barras por vez`,
+        ...(acumulado ? acumulado.notas : []),
         'a comparação só vale com o gráfico PARADO: o caminho entre dois períodos passa rápido demais para ser retido',
         config.escalaFixa === true
           ? 'escala fixa: as larguras são comparáveis entre períodos'
@@ -394,11 +569,12 @@ function montarBarra({
  * barra (o fluxo normal do flex); "dentro" volta para dentro da ponta;
  * "centro" vai para o meio da barra. A rotação do painel vem por último.
  */
-function posicionarValor(barra, rot, larguraDaBarra) {
+function posicionarValor(barra, rot, larguraDaBarra, extra = 0) {
   const posicao = barra.valor.dataset.posicao;
   let base = '';
-  if (posicao === 'dentro') base = 'translateX(calc(-100% - 10px))';
-  else if (posicao === 'centro') base = `translateX(calc(-50% - ${larguraDaBarra / 2 + 6}px))`;
+  // `extra` (v3.9): a imagem "na ponta" fica entre a barra e o valor.
+  if (posicao === 'dentro') base = extra > 0 ? `translateX(calc(-100% - ${10 + extra}px))` : 'translateX(calc(-100% - 10px))';
+  else if (posicao === 'centro') base = `translateX(calc(-50% - ${larguraDaBarra / 2 + 6 + extra}px))`;
   const giro = rot.rotacao ? `rotate(${rot.rotacao}deg)` : '';
   barra.valor.style.transform = `${base} ${giro}`.trim();
 }
@@ -478,4 +654,205 @@ export function interpolarQuadro({ quadros, tempo }) {
 
   saida.sort((x, y) => x.posicao - y.posicao);
   return saida;
+}
+
+/* ------------------------------------------------------------------ */
+/* v3.9 (1B): imagem (bandeira) ao lado do nome da série               */
+/* ------------------------------------------------------------------ */
+
+/** Valor de uma célula do Looker ou de um valor cru de `pivots[].data`. */
+function valorDe(x) {
+  if (x && typeof x === 'object' && !Array.isArray(x)) return x.value;
+  return x;
+}
+
+/**
+ * O que cada série traz para a imagem: o valor bruto (para `{valor}` e a
+ * tabela de países), o `html` do LookML e o valor do "Campo com a URL".
+ *  - pivô: `pivots[].data[campo]` e `pivots[].metadata[campo]` (o `html`,
+ *    se o Looker mandar ali; ver o modo debug);
+ *  - 2ª dimensão: a célula da série na 1ª linha em que ela aparece (e o
+ *    campo da URL nessa mesma linha);
+ *  - uma série por medida: só o nome.
+ */
+export function dadosDasSeries(modelo, matriz, campoDaImagem = '') {
+  const mapa = new Map();
+  if (!modelo || !matriz) return mapa;
+  if (matriz.origem === 'pivo') {
+    const campoDoPivo = modelo.camposDePivo && modelo.camposDePivo[0];
+    const nome = campoDoPivo && campoDoPivo.nome;
+    for (const p of modelo.pivotsDeDados || []) {
+      const bruto = p.bruto || {};
+      const meta = nome && bruto.metadata ? bruto.metadata[nome] : undefined;
+      const doCampo = campoDaImagem
+        ? (acharCelula(bruto.data, campoDaImagem) ?? acharCelula(bruto.metadata, campoDaImagem))
+        : undefined;
+      mapa.set(p.chave, {
+        valor: nome && bruto.data ? bruto.data[nome] : undefined,
+        html: meta && typeof meta.html === 'string' ? meta.html : '',
+        valorDoCampo: valorDe(doCampo),
+      });
+    }
+  } else if (matriz.origem === 'dimensao' && matriz.campoDaCategoria) {
+    const campoDaSerie = modelo.dimensoes.find((d) => d.nome !== matriz.campoDaCategoria.nome);
+    if (!campoDaSerie) return mapa;
+    for (const linha of modelo.linhas) {
+      const c = linha && linha[campoDaSerie.nome];
+      const bruto = c ? c.value : null;
+      const chave = bruto === null || bruto === undefined ? '∅' : String(bruto);
+      if (mapa.has(chave)) continue;
+      mapa.set(chave, {
+        valor: bruto,
+        html: c && typeof c.html === 'string' ? c.html : '',
+        valorDoCampo: campoDaImagem ? valorDe(acharCelula(linha, campoDaImagem)) : undefined,
+      });
+    }
+  }
+  return mapa;
+}
+
+/** Modo debug: estrutura do 1º pivô e da 1ª célula da série (chaves e tipos). */
+function escreverEstruturaNoDebug(modelo, matriz) {
+  try {
+    if (typeof console === 'undefined' || !console.log) return;
+    const primeiroPivo = (modelo.pivotsDeDados || [])[0];
+    let celulaDaSerie = null;
+    if (matriz.origem === 'dimensao' && matriz.campoDaCategoria) {
+      const campo = modelo.dimensoes.find((d) => d.nome !== matriz.campoDaCategoria.nome);
+      const linha = modelo.linhas[0];
+      celulaDaSerie = campo && linha ? linha[campo.nome] : null;
+    } else if (matriz.origem === 'pivo' && primeiroPivo && modelo.camposDePivo[0]) {
+      const meta = primeiroPivo.bruto && primeiroPivo.bruto.metadata;
+      celulaDaSerie = meta ? meta[modelo.camposDePivo[0].nome] : null;
+    }
+    const primeira = matriz.series[0];
+    console.log('[bar_race] estrutura do pivô e da série', {
+      origem: matriz.origem,
+      pivo: primeiroPivo ? descreverEstrutura(primeiroPivo.bruto) : null,
+      celulaDaSerie: celulaDaSerie ? descreverEstrutura(celulaDaSerie) : null,
+      primeiraSerie: primeira ? { chave: primeira.chave, rotulo: primeira.rotulo } : null,
+    });
+  } catch (_) {
+    /* o debug nunca derruba o gráfico */
+  }
+}
+
+/**
+ * Resolve a imagem de cada série uma vez por desenho. null = sem imagem
+ * (opção desligada, nenhuma série com imagem ou falha): layout de antes.
+ */
+function prepararImagens({ ctx, modelo, matriz, config }) {
+  try {
+    const opcoes = lerOpcoesDeImagem(config);
+    if (opcoes.modo === 'nenhuma') return null;
+    const dados = dadosDasSeries(modelo, matriz, opcoes.campo);
+    const porChave = new Map();
+    const semImagem = [];
+    for (const s of matriz.series) {
+      if (s.ehOutros) continue;
+      const d = dados.get(s.chave) || {};
+      const img = resolverImagem({ nome: s.rotulo, valor: d.valor, html: d.html, valorDoCampo: d.valorDoCampo }, opcoes);
+      if (img) porChave.set(s.chave, img);
+      else semImagem.push(s.rotulo);
+    }
+    if (config.modoDebug === true && typeof console !== 'undefined' && console.log) {
+      console.log('[bar_race] imagens', {
+        modo: opcoes.modo,
+        comImagem: porChave.size,
+        semImagem: semImagem.slice(0, 20),
+        motivo: opcoes.modo === 'html' && semImagem.length ? 'sem celula.html ou o sanitizador não deixou imagem/texto' : undefined,
+      });
+    }
+    if (!porChave.size) return null;
+    // Cache por série que sobrevive aos redesenhos: a barra que sai e
+    // volta ao top N (ou um redimensionamento) não recarrega a imagem.
+    if (!ctx.estado.cacheDeImagens) ctx.estado.cacheDeImagens = criarCacheDeImagens();
+    return { opcoes, porChave, cache: ctx.estado.cacheDeImagens };
+  } catch (_) {
+    return null;
+  }
+}
+
+/** Espaço vazio do mesmo tamanho (série sem imagem): os nomes alinham. */
+function espacador(medida) {
+  const el = document.createElement('span');
+  el.className = 'bl-imagem-item';
+  el.style.display = 'inline-block';
+  el.style.flex = '0 0 auto';
+  el.style.width = `${medida.largura}px`;
+  el.style.height = `${medida.altura}px`;
+  return el;
+}
+
+/** Põe a imagem na barra, na posição escolhida. Falhou: a barra fica como está. */
+function colocarImagem(barra, imagem, item, medida) {
+  try {
+    const { opcoes } = imagem;
+    const dados = imagem.porChave.get(item.chave);
+    const el = dados
+      ? imagem.cache.elemento(item.chave, dados, {
+        alt: item.rotulo,
+        largura: medida.largura,
+        altura: medida.altura,
+        forma: opcoes.forma,
+        imagensExternas: opcoes.imagensExternas,
+      })
+      : null;
+    if (opcoes.posicao === 'dentro') {
+      if (!el) return;
+      barra.retangulo.style.position = 'relative';
+      el.style.position = 'absolute';
+      el.style.left = `${opcoes.folga}px`;
+      el.style.top = '50%';
+      el.style.transform = 'translateY(-50%)';
+      el.style.margin = '';
+      barra.retangulo.appendChild(el);
+      barra.imagem = el;
+      return;
+    }
+    const caixa = el || espacador(medida);
+    caixa.style.position = '';
+    caixa.style.transform = '';
+    if (opcoes.posicao === 'ponta') {
+      caixa.style.marginLeft = `${opcoes.folga}px`;
+      barra.raiz.insertBefore(caixa, barra.valor);
+    } else {
+      caixa.style.marginRight = `${opcoes.folga}px`;
+      barra.raiz.insertBefore(caixa, barra.nome);
+    }
+    barra.imagem = caixa;
+  } catch (_) {
+    /* sem imagem: o nome e a barra continuam */
+  }
+}
+
+/**
+ * v3.9 (2.3): a linha de dados de (período, série), para o tooltip rico.
+ * Pivô: a linha do período e a chave do pivô; 2ª dimensão: a 1ª linha com
+ * esse período e essa série; uma série por medida: a linha do período.
+ * Várias linhas para o mesmo par (somadas na matriz): vale a primeira.
+ */
+const indicesDeLinhas = new WeakMap();
+export function linhaDoItem(modelo, matriz, periodo, serie) {
+  try {
+    if (!modelo || !matriz || !periodo || !serie || !matriz.campoDaCategoria) return null;
+    let indice = indicesDeLinhas.get(matriz);
+    if (!indice) {
+      indice = new Map();
+      const cat = matriz.campoDaCategoria.nome;
+      const campoDaSerie = matriz.origem === 'dimensao' ? modelo.dimensoes.find((d) => d.nome !== cat) : null;
+      const chave = (v) => (v === null || v === undefined ? '∅' : String(v));
+      for (const linha of modelo.linhas) {
+        const k = chave(modelo.valorBruto(linha, cat)) + (campoDaSerie ? `|${chave(modelo.valorBruto(linha, campoDaSerie.nome))}` : '');
+        if (!indice.has(k)) indice.set(k, linha);
+      }
+      indicesDeLinhas.set(matriz, indice);
+    }
+    const k = matriz.origem === 'dimensao' ? `${periodo.chave}|${serie.chave}` : periodo.chave;
+    const linha = indice.get(k);
+    if (!linha) return null;
+    return { modelo, linha, chaveDoPivo: matriz.origem === 'pivo' ? serie.chave : undefined };
+  } catch (_) {
+    return null;
+  }
 }

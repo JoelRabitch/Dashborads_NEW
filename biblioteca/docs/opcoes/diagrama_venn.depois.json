@@ -54,6 +54,105 @@
     "dinamica": false
   },
   {
+    "id": "estiloVisualDoVenn",
+    "label": "Estilo visual do Venn",
+    "rotuloCompleto": "Estilo visual do Venn",
+    "section": "Estilo",
+    "type": "string",
+    "default": "atual",
+    "dinamica": false
+  },
+  {
+    "id": "paletaDoVenn",
+    "label": "Paleta do Venn",
+    "rotuloCompleto": "Paleta do Venn",
+    "section": "Estilo",
+    "type": "string",
+    "default": "auto",
+    "dinamica": false
+  },
+  {
+    "id": "preenchimentoDoVenn",
+    "label": "Preenchimento do Venn",
+    "rotuloCompleto": "Preenchimento do Venn",
+    "section": "Estilo",
+    "type": "string",
+    "default": "auto",
+    "dinamica": false
+  },
+  {
+    "id": "sombraDoVenn",
+    "label": "Sombra do Venn",
+    "rotuloCompleto": "Sombra do Venn",
+    "section": "Estilo",
+    "type": "string",
+    "default": "auto",
+    "dinamica": false
+  },
+  {
+    "id": "brilhoDoVenn",
+    "label": "Brilho nas bordas",
+    "rotuloCompleto": "Brilho nas bordas",
+    "section": "Estilo",
+    "type": "string",
+    "default": "auto",
+    "dinamica": false
+  },
+  {
+    "id": "misturaDasInterseccoes",
+    "label": "Mistura das interseções",
+    "rotuloCompleto": "Mistura das interseções",
+    "section": "Estilo",
+    "type": "string",
+    "default": "auto",
+    "dinamica": false
+  },
+  {
+    "id": "fundoDoVenn",
+    "label": "Fundo do Venn",
+    "rotuloCompleto": "Fundo do Venn",
+    "section": "Estilo",
+    "type": "string",
+    "default": "auto",
+    "dinamica": false
+  },
+  {
+    "id": "estiloDosNumeros",
+    "label": "Estilo dos números",
+    "rotuloCompleto": "Estilo dos números",
+    "section": "Estilo",
+    "type": "string",
+    "default": "auto",
+    "dinamica": false
+  },
+  {
+    "id": "estiloDosNomes",
+    "label": "Estilo dos nomes",
+    "rotuloCompleto": "Estilo dos nomes",
+    "section": "Estilo",
+    "type": "string",
+    "default": "auto",
+    "dinamica": false
+  },
+  {
+    "id": "efeitoDeEntradaDoVenn",
+    "label": "Efeito de entrada",
+    "rotuloCompleto": "Efeito de entrada",
+    "section": "Estilo",
+    "type": "string",
+    "default": "auto",
+    "dinamica": false
+  },
+  {
+    "id": "areasPeloTotalDoVenn",
+    "label": "Áreas pelo total (aprox.)",
+    "rotuloCompleto": "Áreas pelo total (aprox.)",
+    "section": "Estilo",
+    "type": "boolean",
+    "default": false,
+    "dinamica": false
+  },
+  {
     "id": "paleta",
     "label": "Cor · Paleta de cores",
     "rotuloCompleto": "Cor · Paleta de cores",

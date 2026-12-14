@@ -189,3 +189,66 @@ linha de diagnóstico ligada).
 - [ ] Fonte real × estimada: se algum rótulo ainda encostar na borda, aumente "Árvore · Folga do texto (%)" (padrão 10) e anote o valor que resolveu.
 - [ ] org_chart estreito (esquerda → direita e de cima para baixo): o cartão cresce até o maior nome; se não cabe, fonte, quebra e escala; nenhum texto sai do cartão nem fica cortado na borda da área.
 - [ ] dot_plot_denso e os outros gráficos: sem mudança visual.
+
+## v3.8 — tabela_completa: larguras, arraste, "se não couber" e super compacto
+
+Guia: `docs/GUIA_LARGURAS_TABELA.md`. Troque só o Main da `tabela_completa`
+pela URL da v3.8.
+
+- [ ] Sem mexer em nada: a tabela de um dashboard existente está igual à de antes.
+- [ ] "Coluna X · Largura (px)" = 300 num tile largo: a coluna X fica com 300 px (as outras pegam a sobra). Mude para 80: a coluna fica estreita, com "…" e o texto inteiro ao passar o mouse.
+- [ ] Ligue "Usar largura exata das colunas": a tabela para de esticar e sobra espaço à direita.
+- [ ] Arraste a borda direita de um cabeçalho: a coluna acompanha o mouse, e soltar NÃO ordena. Duplo clique na borda: volta à largura da opção. Depois de arrastar, mude a "Largura (px)" no painel: vale a do painel.
+- [ ] Arraste com colunas congeladas e numa tabela com pivô; repita em Planilha, Relatório financeiro e Ranking.
+- [ ] "Largura máx. das colunas de texto (px)" = 150: as dimensões longas ficam com no máximo 150 px. "Coluna X · Largura máxima" numa coluna de número muito estreita: os números que não cabem aparecem como 1.2M, nunca com "…".
+- [ ] "Coluna X · Se não couber" = Quebrar linha: todas as linhas ficam mais altas (× "Linhas máx. ao quebrar") e o texto passa a ter até N linhas; role a tabela inteira e confira que nada se sobrepõe. Teste também "Só o início do texto".
+- [ ] "Layout" = Super compacto com 3, 8 e 20 colunas: tudo cabe sem rolagem horizontal. Redimensione o tile (modo de edição) e confira que as colunas se refazem. Com "Altura da linha" ≠ 0, vale a sua altura.
+- [ ] Ligue "Modo debug" e procure `[tabela_completa] debug — larguras` no console (F12): uma linha por coluna com a largura configurada, a efetiva e a origem. Se algo não bater no Looker real, mande essa saída.
+
+## v3.9 (Fase 1) — bar_race: acumulado, bandeiras e tooltip
+
+Troque só o Main do `bar_race` pela URL da tag da Fase 1 (ver
+`dist/URLS.md`). Use a medida MENSAL (não o `running_total`).
+
+- [ ] Sem mexer em nada: a corrida de um dashboard existente está igual à de antes (sem tooltip, sem imagem).
+- [ ] Ligue "Acumular ao longo do tempo" (Dados), com pivô por série e também sem pivô (mês + série como dimensões): no último período as séries NÃO ficam empatadas; a nota diz "valores acumulados ao longo do tempo, por série".
+- [ ] Ordene a consulta por outra coluna (ou inverta a ordem do mês): o resultado não muda.
+- [ ] "Reiniciar o acumulado" = A cada ano: em janeiro as barras recomeçam; a nota diz "(reinicia a cada ano)".
+- [ ] No mês corrente, o rótulo do período termina com "(parcial)" (só no último). Desligue "Marcar período em curso": some.
+- [ ] Mande de propósito uma medida já acumulada: a nota sugere "os valores já parecem acumulados: desligue esta opção".
+- [ ] Ligue "Tooltip · Mostrar tooltip" (Mais): ao passar o mouse aparecem série, período, "Acumulado" e "No período"; ao trocar de período (play ou arrastando) o tooltip some.
+- [ ] Bandeiras: "Imagem ao lado do nome" = URL por modelo, "Modelo da URL" com `{iso}` de um serviço de bandeiras liberado pelo administrador, e "Imagens externas" (Mais) ligada. As bandeiras aparecem antes do nome, acompanham a barra e não piscam na animação. Teste "Na ponta da barra" e "Dentro da barra".
+- [ ] A política de segurança (CSP) do Looker precisa permitir o domínio das imagens; se não aparecer nada, abra o console (F12) e procure bloqueio de `img-src`.
+- [ ] Ligue "Modo debug" e copie a saída `[bar_race] estrutura do pivô e da série`: ela mostra se o pivô traz `metadata.<campo>.html` (necessário para o modo "HTML do campo da série" com pivô).
+
+## v3.9 (Fase 2) — imagens e tooltip rico
+
+Guia: `docs/GUIA_HTML_E_IMAGENS.md`. Troque o Main de `bar_race`,
+`barras_ranking_denso`, `kpi_vivo` e `cartao_multivalor` pela URL da tag
+da Fase 2 (ver `dist/URLS.md`). Os outros 19 não mudaram.
+
+- [ ] Sem mexer em nada: os quatro gráficos de um dashboard existente estão iguais aos de antes.
+- [ ] barras_ranking_denso com muitas linhas: "Imagem ao lado do nome" = Campo com URL (ou URL por modelo) e "Imagens externas" ligada. As imagens aparecem antes do nome; role a lista: só as linhas visíveis carregam (aba Rede do F12). Teste "Dentro da barra" e "Na ponta".
+- [ ] Ranking e bar_race: "Imagem ao lado do nome" = HTML do LookML num campo com `html: <img src="…">`. Se nada aparecer com pivô, use "Campo" ou "Modelo" (o Looker nem sempre manda o `html` do pivô).
+- [ ] Tooltip rico: "Tooltip · Mostrar tooltip" ligado, "Tooltip com HTML completo" ligado e "Tooltip · Modelo" = `<div style="font-weight:600">{{ view.campo }}</div><small>{{ view.medida._rendered_value }}</small>` (troque pelos seus campos). Passe o mouse no bar_race, no ranking e no cartão.
+- [ ] "Tooltip · Campo do tooltip (HTML)" = um campo com `html:`: o tooltip mostra esse HTML (com cores e negrito).
+- [ ] Ponha num dado `<b>teste</b>`: no tooltip rico ele aparece como TEXTO (com os sinais < >), nunca em negrito.
+- [ ] kpi_vivo: "HTML do LookML (KPI)" ligado com uma medida que tenha `html:` e UMA linha no período atual: o número vira o HTML. Variação e sparkline continuam. Imagem antes do título: "Imagem ao lado do nome" = Campo (1ª linha) ou Modelo (`{valor}` = título).
+- [ ] cartao_multivalor: "Campo X · Imagem ao lado do valor" = URL do próprio valor num campo que traz a URL: a imagem fica no lugar do texto. URL por modelo: a imagem fica ao lado do valor. "Tooltip com HTML" (v3.6) continua igual com o tooltip rico desligado.
+- [ ] Imagem que não aparece: confira "Imagens externas" e se o administrador liberou o domínio na política de conteúdo do Looker (console F12: bloqueio de `img-src`).
+
+## v3.9 (Fase 3) — estilos do Diagrama de Venn
+
+Guia: `docs/GUIA_VENN_ESTILOS.md`. Troque só o Main do `diagrama_venn`
+pela URL da tag da Fase 3 (ver `dist/URLS.md`). Antes, se quiser, abra
+`test/venn_visual.html` no navegador para ver os 7 estilos lado a lado.
+
+- [ ] Sem mexer em nada: o Venn de um dashboard existente está igual ao de antes (Moderno e Clássico).
+- [ ] "Estilo visual do Venn" (Estilo): passe por Suave, Vívido, Contorno, Vidro, Escuro e Editorial. Em cada um, nenhum número ou nome fica sobre outro, e todos são fáceis de ler.
+- [ ] Com o tema do dashboard escuro, repita Suave e Editorial: os textos continuam legíveis.
+- [ ] Passe o mouse e clique numa região em cada estilo: a região se destaca, o clique fixa, Esc solta.
+- [ ] Mude "Cor · Opacidade do preenchimento" para 0,7 e escolha Suave: vale o 0,7 (o estilo não passa por cima do que você mudou). Escolha uma cor própria para um conjunto: ela continua.
+- [ ] "Sombra do Venn" = Nenhuma com o estilo Suave: some só a sombra.
+- [ ] Recarregue o dashboard: as formas crescem/surgem uma vez. Com "Animação · Ativar animações" desligado, ou com "reduzir movimento" no sistema, não há efeito.
+- [ ] "Áreas pelo total (aprox.)": o conjunto com o maior total fica maior.
+- [ ] Baixe o dashboard em PDF: o Venn aparece (com ou sem a sombra, conforme o exportador).

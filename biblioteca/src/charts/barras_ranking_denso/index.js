@@ -59,6 +59,15 @@ import {
   blocoDeTema,
   blocoAvancado,
 } from '../../core/options-kit.js';
+import {
+  opcoesDeImagem,
+  lerOpcoesDeImagem,
+  resolverImagem,
+  criarCacheDeImagens,
+  dimensoesDaImagem,
+  acharCelula,
+} from '../../core/imagem-do-item.js';
+import { opcoesDoTooltipRico, mostrarTooltipRico } from '../../core/tooltip-rico.js';
 
 const CSS = `
 .br-posicao{flex:0 0 auto;text-align:right;font-variant-numeric:tabular-nums;opacity:.6;}
@@ -161,7 +170,10 @@ export default defineViz({
           section: 'Formato',
           default: true,
         },
-      }
+      },
+      // v3.9 (2.2 e 2.3): imagem ao lado do nome e tooltip rico (desligados).
+      opcoesDeImagem(),
+      opcoesDoTooltipRico()
     ),
     { mostrarTooltip: true }
   ),
@@ -272,6 +284,10 @@ export default defineViz({
 
     const tooltip = ctx.tooltip();
 
+    // v3.9 (2.2): imagem ao lado do nome, resolvida só para as linhas
+    // VISÍVEIS (montarLinha só roda para elas). Desligada: null.
+    const imagem = prepararImagemDoRanking({ ctx, modelo, campoDoNome, config, alturaDaLinha });
+
     const lista = criarListaVirtual({
       ctx,
       itens,
@@ -298,6 +314,7 @@ export default defineViz({
           contorno,
           larguraDoTrilho,
           valueFormat: medida.valueFormat,
+          imagem,
         }),
     });
 
@@ -347,6 +364,8 @@ export default defineViz({
             : []),
         ],
         variaveis: { categoria: item.nome, valor, serie: medida.rotuloCurto, percentual },
+        // v3.9 (2.3): a linha de dados do item, para o tooltip rico.
+        dados: { modelo, linha: modelo.linhas[item.indiceDaLinha] },
       };
     };
 
@@ -357,7 +376,7 @@ export default defineViz({
           tooltip.esconder();
           return;
         }
-        tooltip.mostrar(conteudoDe(item), ev.clientX, ev.clientY);
+        mostrarTooltipRico(tooltip, conteudoDe(item), config, ev.clientX, ev.clientY);
       });
       ctx.eventos.on(lista.conteudo, 'pointerleave', () => tooltip.esconder());
     }
@@ -425,7 +444,7 @@ export function geometriaDaBarra({ valor, maximo, minimo }) {
 function montarLinha({
   item, alturaDaLinha, larguraDoNome, maximo, minimo, temNegativos,
   referencia, topN, cor, corDeDestaque, tema, config, rot, total, contorno,
-  larguraDoTrilho, valueFormat,
+  larguraDoTrilho, valueFormat, imagem = null,
 }) {
   const linha = document.createElement('div');
   linha.className = 'br-linha';
@@ -452,6 +471,13 @@ function montarLinha({
   nome.style.color = tema.texto;
   nome.title = item.nome;
   nome.textContent = truncar(item.nome, Math.max(6, Math.floor(larguraDoNome / 7)));
+  // v3.9 (2.2): imagem antes do nome (espaço reservado só com ela ligada).
+  const elImagem = imagem ? imagem.elementoDe(item) : null;
+  if (imagem && imagem.opcoes.posicao === 'antes') {
+    const caixa = elImagem || imagem.espacador();
+    caixa.style.marginRight = `${imagem.opcoes.folga}px`;
+    linha.appendChild(caixa);
+  }
   linha.appendChild(nome);
 
   const trilho = document.createElement('div');
@@ -470,6 +496,30 @@ function montarLinha({
   aplicarPreenchimento(barra, corDaBarra, config);
   aplicarContorno(barra, contorno);
   trilho.appendChild(barra);
+
+  // v3.9 (2.2): imagem dentro da barra (só se couber) ou na ponta.
+  let espacoNaPonta = 0;
+  if (elImagem && imagem.opcoes.posicao === 'dentro') {
+    const { folga } = imagem.opcoes;
+    if (geometria.largura * larguraDoTrilho >= imagem.medida.largura + 2 * folga) {
+      elImagem.style.position = 'absolute';
+      elImagem.style.top = '50%';
+      elImagem.style.transform = 'translateY(-50%)';
+      elImagem.style[geometria.paraDireita ? 'left' : 'right'] = `${folga}px`;
+      barra.appendChild(elImagem);
+    }
+  } else if (elImagem && imagem.opcoes.posicao === 'ponta') {
+    const { folga } = imagem.opcoes;
+    const pontaDaBarra = geometria.paraDireita ? geometria.inicio + geometria.largura : geometria.inicio;
+    elImagem.style.position = 'absolute';
+    elImagem.style.top = '50%';
+    elImagem.style.left = `${pontaDaBarra * 100}%`;
+    elImagem.style.transform = geometria.paraDireita
+      ? `translate(${folga}px, -50%)`
+      : `translate(calc(-100% - ${folga}px), -50%)`;
+    trilho.appendChild(elImagem);
+    espacoNaPonta = imagem.medida.largura + folga;
+  }
 
   if (temNegativos) {
     const zero = document.createElement('div');
@@ -505,7 +555,7 @@ function montarLinha({
     // cortado. Se não cabe à direita, vai para dentro da barra.
     if (posicao === 'fora' && geometria.paraDireita) {
       const lugar = posicaoDoRotuloNaBorda({
-        x: (geometria.inicio + geometria.largura) * larguraDoTrilho,
+        x: (geometria.inicio + geometria.largura) * larguraDoTrilho + espacoNaPonta,
         limite: larguraDoTrilho,
         texto,
         tamanho: rot.tamanho,
@@ -517,7 +567,13 @@ function montarLinha({
     // A "ponta" da barra: à direita para positivos, à esquerda para negativos.
     const ponta = geometria.paraDireita ? geometria.inicio + geometria.largura : geometria.inicio;
     const paraDentro = geometria.paraDireita ? 'translate(calc(-100% - 4px), -50%)' : 'translate(4px, -50%)';
-    const paraFora = geometria.paraDireita ? 'translate(4px, -50%)' : 'translate(calc(-100% - 4px), -50%)';
+    let paraFora = geometria.paraDireita ? 'translate(4px, -50%)' : 'translate(calc(-100% - 4px), -50%)';
+    // v3.9: com a imagem na ponta, o rótulo "fora" vai depois dela.
+    if (espacoNaPonta > 0) {
+      paraFora = geometria.paraDireita
+        ? `translate(${4 + espacoNaPonta}px, -50%)`
+        : `translate(calc(-100% - ${4 + espacoNaPonta}px), -50%)`;
+    }
     let esquerda = ponta;
     let deslocamento = posicao === 'dentro' ? paraDentro : paraFora;
     if (posicao === 'centro') {
@@ -535,4 +591,79 @@ function montarLinha({
   }
 
   return linha;
+}
+
+/* ------------------------------------------------------------------ */
+/* v3.9 (2.2): imagem ao lado do nome                                  */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Contexto da imagem do ranking, ou null (desligada ou falha: layout de
+ * antes). A imagem de cada item é resolvida e criada só quando a linha
+ * fica VISÍVEL (a lista é virtualizada) e fica em cache por linha: rolar
+ * para longe e voltar não recarrega.
+ *
+ * Fonte por modo: "html" = `celula.html` da dimensão do nome; "campo" = o
+ * valor do campo na linha; "modelo" = `{iso}` pelo nome (tabela + mapa) e
+ * `{valor}` = valor bruto do nome.
+ */
+function prepararImagemDoRanking({ ctx, modelo, campoDoNome, config, alturaDaLinha }) {
+  try {
+    const opcoes = lerOpcoesDeImagem(config);
+    if (opcoes.modo === 'nenhuma') return null;
+    const medida = dimensoesDaImagem(opcoes, Math.max(8, alturaDaLinha - 4));
+    if (!ctx.estado.cacheDeImagens) ctx.estado.cacheDeImagens = criarCacheDeImagens();
+    const cache = ctx.estado.cacheDeImagens;
+    return {
+      opcoes,
+      medida,
+      espacador() {
+        const el = document.createElement('span');
+        el.className = 'bl-imagem-item';
+        el.style.display = 'inline-block';
+        el.style.flex = '0 0 auto';
+        el.style.width = `${medida.largura}px`;
+        el.style.height = `${medida.altura}px`;
+        return el;
+      },
+      elementoDe(item) {
+        try {
+          const linha = modelo.linhas[item.indiceDaLinha];
+          const celula = linha ? linha[campoDoNome.nome] : null;
+          const dados = resolverImagem({
+            nome: item.nome,
+            valor: celula ? celula.value : null,
+            html: celula && typeof celula.html === 'string' ? celula.html : '',
+            valorDoCampo: opcoes.campo ? valorDaCelula(acharCelula(linha, opcoes.campo)) : undefined,
+          }, opcoes);
+          if (!dados) return null;
+          const el = cache.elemento(`linha-${item.indiceDaLinha}`, dados, {
+            alt: item.nome,
+            largura: medida.largura,
+            altura: medida.altura,
+            forma: opcoes.forma,
+            imagensExternas: opcoes.imagensExternas,
+          });
+          if (el) {
+            // Estado limpo: a mesma caixa pode ter estado em outra posição.
+            el.style.position = '';
+            el.style.top = '';
+            el.style.left = '';
+            el.style.right = '';
+            el.style.transform = '';
+            el.style.marginRight = '';
+          }
+          return el;
+        } catch (_) {
+          return null;
+        }
+      },
+    };
+  } catch (_) {
+    return null;
+  }
+}
+
+function valorDaCelula(x) {
+  return x && typeof x === 'object' && !Array.isArray(x) ? x.value : x;
 }

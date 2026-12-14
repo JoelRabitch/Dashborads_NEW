@@ -274,6 +274,17 @@ export function opcoesEstaticas() {
         step: 10,
         default: 180,
       },
+      // v3.8: máximo das dimensões e campos de texto sem máximo próprio.
+      larguraMaximaDasColunasDeTexto: {
+        type: 'number',
+        label: 'Largura máx. das colunas de texto (px)',
+        section: 'Formato',
+        display: 'range',
+        min: 0,
+        max: 800,
+        step: 10,
+        default: 0,
+      },
       colunasFixasAEsquerda: {
         type: 'number',
         label: 'Quantas colunas ficam fixas à esquerda',
@@ -283,6 +294,14 @@ export function opcoesEstaticas() {
         max: 5,
         step: 1,
         default: 1,
+      },
+      // v3.8: desligada = a tabela estica até o gráfico (como sempre);
+      // ligada = soma exata das larguras, alinhada à esquerda.
+      larguraExataDasColunas: {
+        type: 'boolean',
+        label: 'Usar largura exata das colunas',
+        section: 'Formato',
+        default: false,
       },
       cabecalhoFixo: { type: 'boolean', label: 'Cabeçalho fixo ao rolar', section: 'Formato', default: true },
       rodapeFixo: { type: 'boolean', label: 'Totais fixos no rodapé', section: 'Formato', default: true },
@@ -296,6 +315,35 @@ export function opcoesEstaticas() {
           { rotulo: 'Truncar com reticências', valor: 'truncar' },
           { rotulo: 'Quebrar linha', valor: 'quebrar' },
         ]),
+      },
+      // v3.8: layout "Super compacto" — menor largura de uma coluna ao
+      // ajustar à largura do gráfico, e cabeçalho opcional.
+      larguraMinimaDaColuna: {
+        type: 'number',
+        label: 'Largura mínima da coluna',
+        section: 'Formato',
+        display: 'range',
+        min: 20,
+        max: 200,
+        step: 2,
+        default: 48,
+      },
+      ocultarCabecalhoNoSuperCompacto: {
+        type: 'boolean',
+        label: 'Super compacto sem cabeçalho',
+        section: 'Formato',
+        default: false,
+      },
+      // v3.8: linhas das colunas com "Se não couber" = Quebrar linha.
+      linhasMaximasAoQuebrar: {
+        type: 'number',
+        label: 'Linhas máx. ao quebrar',
+        section: 'Formato',
+        display: 'range',
+        min: 1,
+        max: 6,
+        step: 1,
+        default: 2,
       },
       cabecalhoVertical: {
         type: 'boolean',
@@ -418,6 +466,13 @@ export function opcoesEstaticas() {
         section: 'Interação',
         default: true,
       },
+      // v3.8: ligada, descarta as larguras arrastadas (voltam opção/padrão).
+      redefinirLarguras: {
+        type: 'boolean',
+        label: 'Limpar larguras arrastadas',
+        section: 'Interação',
+        default: false,
+      },
       permitirDrill: { type: 'boolean', label: 'Drill ao clicar na célula', section: 'Interação', default: true },
       permitirExportarCsv: { type: 'boolean', label: 'Botão de exportar CSV', section: 'Interação', default: true },
       permitirCopiar: { type: 'boolean', label: 'Permitir copiar (Ctrl+C / menu)', section: 'Interação', default: true },
@@ -447,6 +502,79 @@ export function opcoesEstaticas() {
       },
       corDeSubida: { type: 'string', label: 'Cor quando o valor sobe', section: 'Animação', display: 'color', default: '#16A34A' },
       corDeDescida: { type: 'string', label: 'Cor quando o valor desce', section: 'Animação', display: 'color', default: '#DC2626' },
+
+      // ---------- HTML do LookML (v3.6) ----------
+      // Tudo desligado / no padrão: sem elas, a tabela é a da v3.5.
+      usarHtmlDoLookerTab: {
+        type: 'boolean',
+        label: 'HTML do LookML (todas)',
+        section: 'Formato',
+        default: false,
+      },
+      alturaDaLinhaComHtml: {
+        type: 'number',
+        label: 'Altura da linha (HTML)',
+        section: 'Formato',
+        display: 'range',
+        min: 0,
+        max: 400,
+        step: 2,
+        default: 0,
+      },
+      corteDoHtml: {
+        type: 'string',
+        label: 'HTML maior que a linha',
+        section: 'Formato',
+        display: 'select',
+        default: 'cortar',
+        values: listaDeValores([
+          { rotulo: 'Cortar', valor: 'cortar' },
+          { rotulo: 'Rolar dentro da célula', valor: 'rolar' },
+        ]),
+      },
+      alinhamentoDoHtmlTab: {
+        type: 'string',
+        label: 'Alinhar HTML',
+        section: 'Formato',
+        display: 'select',
+        default: 'esquerda',
+        values: listaDeValores([
+          { rotulo: 'Esquerda', valor: 'esquerda' },
+          { rotulo: 'Centro', valor: 'centro' },
+          { rotulo: 'Direita', valor: 'direita' },
+        ]),
+      },
+      diagnosticoDoHtmlTab: {
+        type: 'boolean',
+        label: 'Diagnóstico do HTML',
+        section: 'Avançado',
+        default: false,
+      },
+
+      // ---------- Contagem de linhas e aviso de totais (v3.7) ----------
+      // Ligadas = como sempre. Desligadas: o texto some e o espaço é liberado.
+      mostrarResumoDeLinhas: {
+        type: 'boolean',
+        label: 'Mostrar contagem de linhas',
+        section: 'Formato',
+        default: true,
+      },
+      mostrarAvisoDeTotais: {
+        type: 'boolean',
+        label: 'Mostrar aviso de totais',
+        section: 'Dados',
+        default: true,
+      },
+
+      // ---------- Campos ocultos pelo Looker (v3.7) ----------
+      // Ligada: campo em `hidden_fields` (e pivô em `hidden_pivots`) não vira
+      // coluna. Desligada: todas as colunas aparecem (ver ocultos.js).
+      respeitarOcultosDoLooker: {
+        type: 'boolean',
+        label: 'Respeitar ocultos do Looker',
+        section: 'Dados',
+        default: true,
+      },
     }
   );
 }
@@ -464,7 +592,9 @@ export function opcoesPorColuna(colunas, colunasNumericas = []) {
 
   for (let i = 0; i < limite; i++) {
     const coluna = colunas[i];
-    const chave = sanitizarChave(coluna.id);
+    // Chave única da coluna (v3.8, colunas.js/mapaDeChaves); sem colisão,
+    // é a de sempre.
+    const chave = coluna.chave || sanitizarChave(coluna.id);
     const secao = `Coluna: ${coluna.rotulo}`.slice(0, 48);
 
     saida[`col_${chave}_visivel`] = {
@@ -489,6 +619,43 @@ export function opcoesPorColuna(colunas, colunasNumericas = []) {
       max: 500,
       step: 10,
       default: 0,
+    };
+    // v3.8: limites da largura (0 = como antes). O máximo vale também para
+    // a largura fixa e o arraste; mínimo maior que o máximo: vale o máximo.
+    saida[`col_${chave}_larguraMaxima`] = {
+      type: 'number',
+      label: 'Largura máxima (px, 0 = sem limite)',
+      section: secao,
+      display: 'range',
+      min: 0,
+      max: 800,
+      step: 10,
+      default: 0,
+    };
+    saida[`col_${chave}_larguraMinima`] = {
+      type: 'number',
+      label: 'Largura mínima (px, 0 = padrão)',
+      section: secao,
+      display: 'range',
+      min: 0,
+      max: 800,
+      step: 10,
+      default: 0,
+    };
+    // v3.8: "Se não couber" só nesta coluna (herdar = a global "Texto que
+    // não cabe"). Quebrar linha: altura fixa × "Linhas máx. ao quebrar".
+    saida[`col_${chave}_aoExceder`] = {
+      type: 'string',
+      label: 'Se não couber',
+      section: secao,
+      display: 'select',
+      default: 'herdar',
+      values: listaDeValores([
+        { rotulo: 'Herdar da tabela', valor: 'herdar' },
+        { rotulo: 'Truncar com reticências', valor: 'truncar' },
+        { rotulo: 'Quebrar linha', valor: 'quebrar' },
+        { rotulo: 'Só o início do texto', valor: 'inicio' },
+      ]),
     };
     saida[`col_${chave}_alinhamento`] = {
       type: 'string',
@@ -669,6 +836,14 @@ export function opcoesPorColuna(colunas, colunasNumericas = []) {
         display_size: 'half',
       };
     }
+
+    // HTML do LookML só nesta coluna (v3.6); a global liga todas.
+    saida[`col_${chave}_usarHtml`] = {
+      type: 'boolean',
+      label: 'HTML do LookML',
+      section: secao,
+      default: false,
+    };
   }
 
   return saida;

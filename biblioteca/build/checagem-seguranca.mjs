@@ -13,12 +13,18 @@
  *    explicando que não usamos `window.open`): não são código executável.
  *    O script distingue comentário de código.
  *
+ * E-mails (v3.9, Fase 4): nenhum endereço de e-mail em src/, docs/, test/,
+ * dist/, README.md, package.json, LOG.md e TAREFAS.md, exceto
+ * `@users.noreply.github.com` e domínios `example.*` (exemplos). Vale
+ * também dentro de comentários (é privacidade, não código). A saída mostra
+ * só o arquivo, a linha e o DOMÍNIO, nunca o endereço inteiro.
+ *
  * Uso: `npm run seguranca` (sai com código 1 se achar violação real).
  */
 
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, resolve, dirname, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const RAIZ = resolve(__dirname, '..');
@@ -44,17 +50,55 @@ const PADROES = [
 const PASTAS = ['src', 'dist'];
 const EXTENSOES = new Set(['.js', '.mjs', '.css', '.html']);
 
-function listarArquivos(dir) {
+// E-mails: onde procurar e o que é permitido.
+const PASTAS_DE_EMAIL = ['src', 'docs', 'test', 'dist'];
+const ARQUIVOS_DE_EMAIL = ['README.md', 'package.json', 'LOG.md', 'TAREFAS.md'];
+const EXTENSOES_DE_EMAIL = new Set(['.js', '.mjs', '.cjs', '.css', '.html', '.md', '.json', '.csv', '.txt', '.svg']);
+// Domínio logo depois do "@" (âncora "y": só a partir da posição dada).
+const DOMINIO = /([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})\b/y;
+const CARACTERE_LOCAL = /[A-Za-z0-9._%+-]/;
+
+/** Domínio permitido: noreply do GitHub ou example.* (exemplos). */
+export function dominioPermitido(dominio) {
+  const d = String(dominio).toLowerCase();
+  return d === 'users.noreply.github.com' || /^example\.[a-z]{2,}$/.test(d) || /\.example\.[a-z]{2,}$/.test(d);
+}
+
+/**
+ * E-mails não permitidos num texto: [{linha, dominio}] (sem o endereço).
+ * Comentários também contam.
+ */
+export function acharEmails(texto) {
+  // Parte de cada "@" (busca linear): à esquerda, ao menos um caractere de
+  // endereço; à direita, um domínio. Uma regex global com a parte local na
+  // frente seria quadrática em textos longos sem "@".
+  const t = String(texto);
+  const achados = [];
+  let i = t.indexOf('@');
+  while (i !== -1) {
+    if (i > 0 && CARACTERE_LOCAL.test(t[i - 1])) {
+      DOMINIO.lastIndex = i + 1;
+      const m = DOMINIO.exec(t);
+      if (m && !dominioPermitido(m[1])) {
+        achados.push({ linha: t.slice(0, i).split('\n').length, dominio: m[1].toLowerCase() });
+      }
+    }
+    i = t.indexOf('@', i + 1);
+  }
+  return achados;
+}
+
+function listarArquivos(dir, extensoes = EXTENSOES) {
   if (!existsSync(dir)) return [];
   const saida = [];
   for (const nome of readdirSync(dir)) {
     if (nome === 'node_modules' || nome.startsWith('.')) continue;
     const caminho = join(dir, nome);
     const st = statSync(caminho);
-    if (st.isDirectory()) saida.push(...listarArquivos(caminho));
+    if (st.isDirectory()) saida.push(...listarArquivos(caminho, extensoes));
     else {
       const ponto = nome.lastIndexOf('.');
-      if (ponto >= 0 && EXTENSOES.has(nome.slice(ponto))) saida.push(caminho);
+      if (ponto >= 0 && extensoes.has(nome.slice(ponto))) saida.push(caminho);
     }
   }
   return saida;
@@ -144,7 +188,18 @@ function principal() {
     }
   }
 
-  console.log(`Checagem de segurança: ${total} arquivo(s) em src/ e dist/.`);
+  // E-mails (v3.9, Fase 4).
+  const comEmail = [
+    ...PASTAS_DE_EMAIL.flatMap((p) => listarArquivos(join(RAIZ, p), EXTENSOES_DE_EMAIL)),
+    ...ARQUIVOS_DE_EMAIL.map((a) => join(RAIZ, a)).filter((a) => existsSync(a)),
+  ];
+  for (const arquivo of comEmail) {
+    for (const a of acharEmails(readFileSync(arquivo, 'utf8'))) {
+      problemas.push({ arquivo: relative(RAIZ, arquivo), linha: a.linha, padrao: 'e-mail', trecho: `domínio ${a.dominio}` });
+    }
+  }
+
+  console.log(`Checagem de segurança: ${total} arquivo(s) em src/ e dist/; e-mails em ${comEmail.length} arquivo(s).`);
   if (!problemas.length) {
     console.log('RESULTADO: nenhuma violação encontrada.');
     console.log('(Menções em comentários são ignoradas de propósito; os');
@@ -159,4 +214,5 @@ function principal() {
   process.exit(1);
 }
 
-principal();
+// Rodado direto (npm run seguranca); importado (testes), só exporta.
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) principal();

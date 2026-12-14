@@ -161,6 +161,16 @@ objeto, limpando só o que é descartável (listeners, timers, quadros).
 | `src/charts/diagrama_venn/moderno.js` | Layout Moderno do Venn |
 | `config/repo.json` | Único lugar com dono/repositório/hospedagem (URLs) |
 
+## v3.9 — módulos novos
+
+| Módulo | Para quê |
+|---|---|
+| `src/core/acumular-series.js` | Acúmulo por série em ordem cronológica (bar_race), reinício por ano/trimestre, período em curso |
+| `src/core/imagem-do-item.js` | Imagem ao lado do nome/valor: modos, validação de URL, tabela de países, cache por item (bar_race, ranking, kpi_vivo, cartão) |
+| `src/core/tooltip-rico.js` | Tooltip rico por cima do `tooltip.js` (modelo HTML sanitizado com variáveis da linha, ou o `html:` de um campo). Módulo à parte para não mudar os bundles que só usam `tooltip.js` |
+| `src/core/html-seguro.js` (desde a v3.4) | Sanitizador único do HTML; na v3.9 passou a servir também o tooltip rico e as imagens |
+| `src/charts/diagrama_venn/estilos.js` | Estilos visuais do Venn (presets, precedência, contraste WCAG) |
+
 O `define-viz` passou a: injetar as opções do cabeçalho/nota, "Pacote
 temático" e "Estilo do ícone" quando cabem; esconder o tooltip antes de
 qualquer drill; registrar o painel de novo só quando o pacote temático muda.

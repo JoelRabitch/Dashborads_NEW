@@ -16,7 +16,15 @@ import { criarBusca, realcarTrechos, colunasDaBusca } from './busca.js';
 import { layoutEscolhido, letraDaColuna } from './layouts.js';
 import { comOpacidade } from '../../core/theme.js';
 import { criarFormatadorNumerico } from '../../core/format.js';
+import { larguraDoTexto } from '../../core/medida-texto.js';
 import { cssDasCelulas } from './celulas.js';
+import {
+  planejarLarguras,
+  escreverDebugDasLarguras,
+  larguraDoConteudo,
+  faixaDoArraste,
+  LARGURA_DO_NUMERO_DA_LINHA,
+} from './larguras.js';
 
 const CSS = `
 .tc-raiz{display:flex;flex-direction:column;width:100%;height:100%;overflow:hidden;}
@@ -32,9 +40,15 @@ const CSS = `
 .tc-csv-botoes{display:flex;gap:8px;align-items:center;}
 .tc-csv-botoes button{padding:3px 10px;border-radius:4px;border:1px solid;background:transparent;cursor:pointer;font:inherit;}
 .tc-tabela{border-collapse:separate;border-spacing:0;table-layout:fixed;width:max-content;min-width:100%;}
+.tc-tabela.tc-exata{min-width:0;}
+.tc-denso .tc-tabela th,.tc-denso .tc-tabela td{padding:0 4px;}
 .tc-tabela th,.tc-tabela td{padding:0 8px;overflow:hidden;text-align:left;vertical-align:middle;
   white-space:nowrap;text-overflow:ellipsis;}
 .tc-quebrar th,.tc-quebrar td{white-space:normal;word-break:break-word;}
+.tc-tabela td.tc-ex-truncar{white-space:nowrap;text-overflow:ellipsis;}
+.tc-tabela td.tc-ex-inicio{white-space:nowrap;text-overflow:clip;}
+.tc-tabela td.tc-ex-quebrar{white-space:normal;}
+.tc-clamp{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;white-space:normal;word-break:break-word;}
 .tc-tabela thead th{position:sticky;z-index:3;font-weight:600;user-select:none;}
 .tc-tabela thead th.tc-fixa{z-index:5;}
 .tc-tabela td.tc-fixa{position:sticky;z-index:2;}
@@ -47,7 +61,10 @@ const CSS = `
 .tc-centro{text-align:center;}
 .tc-selecionavel{cursor:pointer;}
 .tc-vazio{padding:20px;text-align:center;opacity:.7;}
-.tc-alca{position:absolute;top:0;right:0;width:6px;height:100%;cursor:col-resize;user-select:none;}
+.tc-alca{position:absolute;top:0;right:0;width:12px;height:100%;cursor:col-resize;user-select:none;touch-action:none;z-index:2;}
+.tc-alca::after{content:'';position:absolute;top:15%;bottom:15%;right:1px;width:10px;border-radius:3px;}
+.tc-alca:hover::after{background:rgba(66,118,190,.28);}
+.tc-alca.tc-alca-ativa::after{background:rgba(66,118,190,.5);}
 .tc-th-conteudo{position:relative;display:block;overflow:hidden;text-overflow:ellipsis;}
 .tc-vertical .tc-th-conteudo{writing-mode:vertical-rl;transform:rotate(180deg);text-align:left;}
 .tc-numero-linha{opacity:.5;font-variant-numeric:tabular-nums;}
@@ -138,6 +155,26 @@ export function resolverVisual(config, tema) {
 
   const escuro = estilo.forcarTema === 'escuro' || tema.nome === 'escuro';
 
+  // "Super compacto" (v3.8): visual denso SÓ com altura da linha, do
+  // cabeçalho, densidade e fonte no padrão (se o usuário mudou, vale o dele).
+  const denso =
+    layoutEscolhido(config) === 'supercompacto' &&
+    !(Number(config.alturaDaLinha) > 0) &&
+    !(Number(config.alturaDoCabecalho) > 0) &&
+    !estilo.densidade &&
+    (!config.densidade || config.densidade === 'normal') &&
+    (config.tamanhoDaFonte === undefined || config.tamanhoDaFonte === null || config.tamanhoDaFonte === '' || Number(config.tamanhoDaFonte) === 12);
+  if (denso) {
+    return Object.assign(resolverVisual(Object.assign({}, config, { layoutDaTabela: 'tabela' }), tema), {
+      alturaLinha: 20,
+      alturaCabecalho: 24,
+      tamanhoFonte: d.fonte - 1,
+      bordasVerticais: false,
+      denso: true,
+      folgaDaCelula: 9,
+    });
+  }
+
   return {
     alturaLinha,
     alturaCabecalho,
@@ -157,6 +194,8 @@ export function resolverVisual(config, tema) {
     grade: !!estilo.grade,
     cartao: !!estilo.cartao,
     escuro,
+    // Padding horizontal (8+8) + borda, para medir texto (v3.8).
+    folgaDaCelula: 18,
   };
 }
 
@@ -271,6 +310,7 @@ export function desenharTabela(params) {
     aoBuscar,
     aoSelecionarLinha,
     aoRedimensionar,
+    aoRedefinirLargura,
     aoExportar,
     aoAlternarGrupo,
     aoFiltrarColuna,
@@ -293,7 +333,7 @@ export function desenharTabela(params) {
   injetarEstilo(raiz, CSS + cssDasCelulas(), 'tc');
 
   const layout = layoutEscolhido(config);
-  const container = criarEl('div', { classe: `tc-raiz tc-layout-${layout}`, pai: raiz });
+  const container = criarEl('div', { classe: `tc-raiz tc-layout-${layout}${visual.denso ? ' tc-denso' : ''}`, pai: raiz });
   container.style.background = visual.fundo;
   container.style.color = visual.texto;
   container.style.fontSize = `${visual.tamanhoFonte}px`;
@@ -303,8 +343,13 @@ export function desenharTabela(params) {
   }
 
   // ---------------- Barra superior ----------------
+  // "Mostrar contagem de linhas" (v3.7) desligada: sem o resumo; se a barra
+  // ficaria vazia, ela nem é criada (a área da tabela cresce).
+  const mostrarResumo = config.mostrarResumoDeLinhas !== false;
   const mostrarBarra =
-    config.mostrarBusca !== false || config.permitirExportarCsv !== false || config.permitirSelecionarLinhas !== false;
+    config.mostrarBusca !== false ||
+    config.permitirExportarCsv !== false ||
+    (config.permitirSelecionarLinhas !== false && mostrarResumo);
   let resumoEl = null;
   if (mostrarBarra) {
     const barra = criarEl('div', { classe: 'tc-barra', pai: container });
@@ -328,7 +373,7 @@ export function desenharTabela(params) {
       ctx.eventos.on(botao, 'click', () => aoExportar());
     }
 
-    resumoEl = criarEl('div', { classe: 'tc-resumo', pai: barra });
+    if (mostrarResumo) resumoEl = criarEl('div', { classe: 'tc-resumo', pai: barra });
   }
 
   // ---------------- Área de rolagem + tabela ----------------
@@ -340,23 +385,60 @@ export function desenharTabela(params) {
 
   const colunasVisiveis = colunas.filter((c) => c.visivel);
   const fixas = Math.max(0, Math.min(Number(config.colunasFixasAEsquerda) || 0, colunasVisiveis.length));
-  const deslocamentos = calcularDeslocamentos(colunasVisiveis, fixas, !!config.mostrarNumeroDaLinha);
+
+  // "Super compacto sem cabeçalho" (v3.8).
+  const semCabecalho = layout === 'supercompacto' && config.ocultarCabecalhoNoSuperCompacto === true;
+  // Altura total do cabeçalho (para a conta da virtualização).
+  const linhasDeCabecalho = semCabecalho
+    ? 0
+    : (temPivo ? 2 : 1) + (config.mostrarFiltrosPorColuna ? 1 : 0) + (layout === 'planilha' ? 1 : 0);
+  const alturaCabecalhoTotal = linhasDeCabecalho * visual.alturaCabecalho;
+
+  // Larguras (v3.8): UM plano por desenho (larguras.js) — <col>, largura da
+  // tabela e deslocamentos das congeladas saem dele. Sem nada configurado,
+  // é o da v3.7. Se algo falhar, as larguras de sempre.
+  const plano = planoDeLarguras({
+    colunasVisiveis, config, estado, ctx, rolagem, itens, visual, alturaCabecalhoTotal,
+    layout,
+    medirNumero: (coluna) =>
+      larguraDoConteudo(coluna, {
+        modelo, indices: indicesDeDados, textoNulo: params.textoNulo, tamanhoFonte: visual.tamanhoFonte, folga: visual.folgaDaCelula,
+      }),
+    // Super compacto: maior texto entre cabeçalho (negrito) e amostra das linhas.
+    medirPreferida: (coluna) =>
+      Math.max(
+        semCabecalho ? 0 : Math.ceil(larguraDoTexto(coluna.rotulo, visual.tamanhoFonte, { negrito: true }) + visual.folgaDaCelula),
+        larguraDoConteudo(coluna, {
+          modelo, indices: indicesDeDados, textoNulo: params.textoNulo, tamanhoFonte: visual.tamanhoFonte, folga: visual.folgaDaCelula, limite: 300,
+        })
+      ),
+  });
+  const larguras = plano.larguras;
+  if (plano.larguraDaTabela !== null) tabela.style.width = `${plano.larguraDaTabela}px`;
+  // Exata e super compacto: sem o min-width:100% (não estica; à esquerda).
+  if (plano.modo === 'exato' || plano.modo === 'super') tabela.classList.add('tc-exata');
+  escreverDebugDasLarguras(config, estado, plano, params.avisosDeLargura || []);
+  const deslocamentos = calcularDeslocamentos(colunasVisiveis, fixas, !!config.mostrarNumeroDaLinha, larguras);
 
   // <colgroup> garante largura estável mesmo com virtualização.
   const colgroup = criarEl('colgroup', { pai: tabela });
   if (config.mostrarNumeroDaLinha) {
     const col = criarEl('col', { pai: colgroup });
-    col.style.width = '46px';
+    col.style.width = `${LARGURA_DO_NUMERO_DA_LINHA}px`;
   }
-  for (const coluna of colunasVisiveis) {
+  const colPorId = new Map();
+  colunasVisiveis.forEach((coluna, i) => {
     const col = criarEl('col', { pai: colgroup });
-    const largura = estado.larguras[coluna.id] || coluna.largura;
-    col.style.width = `${largura}px`;
-  }
+    col.style.width = `${larguras[i]}px`;
+    colPorId.set(coluna.id, col);
+  });
+
+  // Arraste da alça (3.3, v3.8): mexe só no <col> durante o movimento.
+  const arraste = criarControleDoArraste({ tabela, colunasVisiveis, larguras, colPorId, deslocamentos, fixas, config });
 
   // ---------------- Cabeçalho ----------------
-  const thead = criarEl('thead', { pai: tabela });
-  construirCabecalho({
+  const thead = semCabecalho ? null : criarEl('thead', { pai: tabela });
+  if (thead) construirCabecalho({
     thead,
     colunasVisiveis,
     gruposDePivo,
@@ -369,7 +451,9 @@ export function desenharTabela(params) {
     ctx,
     aoOrdenar,
     aoRedimensionar,
+    aoRedefinirLargura,
     aoFiltrarColuna,
+    arraste,
   });
 
   // ---------------- Corpo (virtualizado) ----------------
@@ -386,11 +470,6 @@ export function desenharTabela(params) {
   }
   desenharRodape();
 
-  // Altura total do cabeçalho (para a conta da virtualização).
-  const linhasDeCabecalho =
-    (temPivo ? 2 : 1) + (config.mostrarFiltrosPorColuna ? 1 : 0) + (layout === 'planilha' ? 1 : 0);
-  const alturaCabecalhoTotal = linhasDeCabecalho * visual.alturaCabecalho;
-
   const estadoDeDesenho = {
     rolagem,
     tbody,
@@ -403,6 +482,10 @@ export function desenharTabela(params) {
     // scrollTop se ele fosse aplicado antes de existir conteúdo.
     topoDesejado: estado.rolagemTopo || 0,
     janelaAtual: null,
+    // "Se não couber" por coluna (3.4): modo por id (só os não herdados).
+    excesso: modosDeExcesso(colunasVisiveis),
+    // Números que não cabem no máximo (3.2): largura da coluna, por id.
+    limitesDoNumero: new Map(colunasVisiveis.map((c, i) => [c.id, (plano.limitesDoNumero && plano.limitesDoNumero[i]) || 0])),
     // Layout "Ranking" (5.5, v3): maior |valor| por coluna, para as barras.
     barras: layout === 'ranking' ? new Map() : null,
     itensDasBarras: null,
@@ -467,14 +550,65 @@ export function desenharTabela(params) {
   return { rolagem, tabela, tbody, redesenharJanela: desenharJanela, atualizarDados };
 }
 
-/** Deslocamento horizontal acumulado das colunas fixas. */
-function calcularDeslocamentos(colunasVisiveis, fixas, temNumeroDeLinha) {
+/**
+ * Plano de larguras do desenho (larguras.js), medindo o contêiner só se o
+ * plano precisar. Nunca lança: se falhar, as larguras de sempre (v3.7).
+ */
+function planoDeLarguras({ colunasVisiveis, config, estado, ctx, rolagem, itens, visual, alturaCabecalhoTotal, medirNumero, medirPreferida, layout }) {
+  try {
+    return planejarLarguras({
+      colunasVisiveis,
+      config,
+      estado,
+      medirNumero,
+      medirPreferida,
+      layout,
+      tamanhoFonte: visual.tamanhoFonte,
+      folga: visual.folgaDaCelula,
+      temNumeroDeLinha: !!config.mostrarNumeroDaLinha,
+      medirLarguraUtil: () =>
+        larguraUtil(rolagem, ctx, alturaCabecalhoTotal + (itens ? itens.length : 0) * visual.alturaLinha + visual.alturaLinha),
+    });
+  } catch (_) {
+    return { modo: 'auto', larguras: colunasVisiveis.map((c) => c.largura), larguraDaTabela: null, linhas: [], limitesDoNumero: [] };
+  }
+}
+
+/**
+ * Largura útil da área de rolagem: a do contêiner, menos a barra vertical
+ * quando o conteúdo vai passar da altura visível. Sem medida (tile oculto),
+ * a largura do tile; sem nada, 0.
+ */
+export function larguraUtil(rolagem, ctx, alturaDoConteudo) {
+  let largura = Number(rolagem && rolagem.clientWidth) || 0;
+  if (!largura) largura = Number(ctx && ctx.largura) || 0;
+  const alturaVisivel = Number(rolagem && rolagem.clientHeight) || 0;
+  if (alturaVisivel && alturaDoConteudo > alturaVisivel) largura -= larguraDaBarra(rolagem);
+  return Math.max(0, largura);
+}
+
+/** Largura da barra de rolagem vertical do navegador (px; 0 sem layout). */
+function larguraDaBarra(rolagem) {
+  try {
+    const prova = rolagem.ownerDocument.createElement('div');
+    prova.style.cssText = 'position:absolute;top:0;left:0;width:100px;height:40px;overflow:scroll;visibility:hidden;';
+    rolagem.appendChild(prova);
+    const barra = (Number(prova.offsetWidth) || 0) - (Number(prova.clientWidth) || 0);
+    rolagem.removeChild(prova);
+    return barra > 0 && barra < 40 ? barra : 0;
+  } catch (_) {
+    return 0;
+  }
+}
+
+/** Deslocamento horizontal acumulado das colunas fixas (larguras do plano). */
+function calcularDeslocamentos(colunasVisiveis, fixas, temNumeroDeLinha, larguras = null) {
   const saida = new Map();
-  let acumulado = temNumeroDeLinha ? 46 : 0;
+  let acumulado = temNumeroDeLinha ? LARGURA_DO_NUMERO_DA_LINHA : 0;
   for (let i = 0; i < colunasVisiveis.length; i++) {
     if (i < fixas) {
       saida.set(colunasVisiveis[i].id, acumulado);
-      acumulado += colunasVisiveis[i].largura;
+      acumulado += larguras ? larguras[i] : colunasVisiveis[i].largura;
     }
   }
   saida.set('__numeroDeLinha__', 0);
@@ -504,7 +638,9 @@ function construirCabecalho({
   ctx,
   aoOrdenar,
   aoRedimensionar,
+  aoRedefinirLargura,
   aoFiltrarColuna,
+  arraste,
 }) {
   // --- Layout "Planilha" (5.5, v3): linha de letras de coluna no topo ---
   const planilha = layoutEscolhido(config) === 'planilha';
@@ -541,7 +677,7 @@ function construirCabecalho({
     // senão o nome da coluna sumiria quando há pivô.
     colunasVisiveis.forEach((coluna, i) => {
       if (coluna.tipo !== 'dimensao' && !coluna.soltaNoCabecalho) return;
-      const th = criarThDeColuna({ coluna, indice: i, topo: dt, visual, config, estado, deslocamentos, fixas, ctx, aoOrdenar, aoRedimensionar });
+      const th = criarThDeColuna({ coluna, indice: i, topo: dt, visual, config, estado, deslocamentos, fixas, ctx, aoOrdenar, aoRedimensionar, aoRedefinirLargura, arraste });
       th.rowSpan = 2;
       trGrupo.appendChild(th);
     });
@@ -571,7 +707,7 @@ function construirCabecalho({
     // Com pivô, as dimensões já saíram no nível de cima com rowSpan=2.
     if (temPivo && (coluna.tipo === 'dimensao' || coluna.soltaNoCabecalho)) continue;
     tr.appendChild(
-      criarThDeColuna({ coluna, indice: i, topo, visual, config, estado, deslocamentos, fixas, ctx, aoOrdenar, aoRedimensionar })
+      criarThDeColuna({ coluna, indice: i, topo, visual, config, estado, deslocamentos, fixas, ctx, aoOrdenar, aoRedimensionar, aoRedefinirLargura, arraste })
     );
   }
 
@@ -610,7 +746,7 @@ function construirCabecalho({
 }
 
 /** Monta o `<th>` de uma coluna (rótulo, seta de ordenação e alça de largura). */
-function criarThDeColuna({ coluna, indice, topo, visual, config, estado, deslocamentos, fixas, ctx, aoOrdenar, aoRedimensionar }) {
+function criarThDeColuna({ coluna, indice, topo, visual, config, estado, deslocamentos, fixas, ctx, aoOrdenar, aoRedimensionar, aoRedefinirLargura, arraste }) {
   const th = criarEl('th');
   aplicarEstiloDeCabecalho(th, visual, config, topo);
   th.style.textAlign = coluna.alinhamento;
@@ -634,39 +770,159 @@ function criarThDeColuna({ coluna, indice, topo, visual, config, estado, desloca
 
   if (config.permitirOrdenar !== false) {
     th.classList.add('tc-ordenavel');
-    ctx.eventos.on(th, 'click', (ev) => aoOrdenar(coluna.id, ev.shiftKey));
+    ctx.eventos.on(th, 'click', (ev) => {
+      // O clique que encerra um arraste da alça não ordena (3.3, v3.8).
+      if (estado.fimDoArraste && Date.now() - estado.fimDoArraste < 400) return;
+      aoOrdenar(coluna.id, ev.shiftKey);
+    });
   }
+  if (arraste) arraste.registrarTh(coluna.id, th);
 
   if (config.permitirRedimensionarColunas !== false) {
     const alca = criarEl('div', { classe: 'tc-alca', pai: th });
-    let larguraInicial = 0;
-    let xInicial = 0;
-    ctx.eventos.on(alca, 'pointerdown', (ev) => {
-      ev.stopPropagation();
-      ev.preventDefault();
-      larguraInicial = estado.larguras[coluna.id] || coluna.largura;
-      xInicial = ev.clientX;
-      try {
-        alca.setPointerCapture(ev.pointerId);
-      } catch (_) {
-        /* ignora */
-      }
-    });
-    ctx.eventos.on(alca, 'pointermove', (ev) => {
-      if (!larguraInicial) return;
-      aoRedimensionar(coluna.id, Math.max(50, larguraInicial + (ev.clientX - xInicial)));
-    });
-    ctx.eventos.on(alca, 'pointerup', (ev) => {
-      larguraInicial = 0;
-      try {
-        alca.releasePointerCapture(ev.pointerId);
-      } catch (_) {
-        /* ignora */
-      }
-    });
+    ligarAlca({ alca, coluna, ctx, estado, arraste, aoRedimensionar, aoRedefinirLargura });
   }
 
   return th;
+}
+
+/**
+ * Alça de largura (3.3, v3.8). Até a v3.7 cada `pointermove` chamava
+ * `aoRedimensionar` → `desenhar()`, que recriava a tabela e destruía a alça
+ * no 1º movimento (a captura do ponteiro se perdia). Agora: durante o
+ * arraste só o <col> (e a largura da tabela) mudam; ao soltar, o arraste é
+ * guardado e há UM redesenho. Duplo clique: volta à opção ou ao padrão.
+ */
+function ligarAlca({ alca, coluna, ctx, estado, arraste, aoRedimensionar, aoRedefinirLargura }) {
+  let sessao = null;
+  const parar = (ev) => {
+    if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+  };
+  const terminar = (ev, gravar) => {
+    if (!sessao) return;
+    const atual = sessao;
+    sessao = null;
+    alca.classList.remove('tc-alca-ativa');
+    estado.fimDoArraste = Date.now();
+    try {
+      if (ev && ev.pointerId !== undefined) alca.releasePointerCapture(ev.pointerId);
+    } catch (_) {
+      /* ignora */
+    }
+    if (gravar && atual.mudou()) aoRedimensionar(coluna.id, atual.largura());
+    else atual.desfazer();
+  };
+  ctx.eventos.on(alca, 'pointerdown', (ev) => {
+    if (ev.button !== undefined && ev.button !== 0) return;
+    parar(ev);
+    ev.preventDefault();
+    try {
+      sessao = arraste ? arraste.iniciar(coluna, Number(ev.clientX) || 0) : null;
+    } catch (_) {
+      sessao = null;
+    }
+    if (!sessao) return;
+    alca.classList.add('tc-alca-ativa');
+    try {
+      if (ev.pointerId !== undefined) alca.setPointerCapture(ev.pointerId);
+    } catch (_) {
+      /* sem captura: os eventos seguem na alça enquanto o ponteiro estiver nela */
+    }
+  });
+  ctx.eventos.on(alca, 'pointermove', (ev) => {
+    if (!sessao) return;
+    parar(ev);
+    try {
+      sessao.mover(Number(ev.clientX) || 0);
+    } catch (_) {
+      /* ignora */
+    }
+  });
+  ctx.eventos.on(alca, 'pointerup', (ev) => {
+    parar(ev);
+    terminar(ev, true);
+  });
+  ctx.eventos.on(alca, 'lostpointercapture', (ev) => terminar(ev, true));
+  ctx.eventos.on(alca, 'pointercancel', (ev) => terminar(ev, false));
+  ctx.eventos.on(alca, 'click', parar);
+  ctx.eventos.on(alca, 'dblclick', (ev) => {
+    parar(ev);
+    ev.preventDefault();
+    estado.fimDoArraste = Date.now();
+    if (typeof aoRedefinirLargura === 'function') aoRedefinirLargura(coluna.id);
+  });
+}
+
+const pxDe = (v) => Number(String(v || '').replace('px', '')) || 0;
+
+/**
+ * Controle do arraste de UM desenho: conhece os <col>, a tabela, os <th>
+ * e as células congeladas. `iniciar` devolve a sessão do arraste.
+ */
+function criarControleDoArraste({ tabela, colunasVisiveis, larguras, colPorId, deslocamentos, fixas, config }) {
+  const thPorId = new Map();
+  return {
+    registrarTh(id, th) {
+      thPorId.set(id, th);
+    },
+    iniciar(coluna, x0) {
+      const col = colPorId.get(coluna.id);
+      if (!col) return null;
+      // Tabela ainda em layout automático (nada configurado): congela a
+      // geometria atual em larguras fixas, senão a mudança não apareceria.
+      if (!tabela.style.width) {
+        // Mede TUDO antes de escrever: cada escrita refaz o layout.
+        const medidas = colunasVisiveis.map((c, i) => {
+          const th = thPorId.get(c.id);
+          const medida = th && typeof th.getBoundingClientRect === 'function' ? th.getBoundingClientRect().width : 0;
+          return Math.round(medida > 0 ? medida : larguras[i]);
+        });
+        let soma = config.mostrarNumeroDaLinha ? LARGURA_DO_NUMERO_DA_LINHA : 0;
+        colunasVisiveis.forEach((c, i) => {
+          const alvo = colPorId.get(c.id);
+          if (alvo) alvo.style.width = `${medidas[i]}px`;
+          soma += medidas[i];
+        });
+        tabela.style.width = `${soma}px`;
+      }
+      // Sem o min-width:100% durante o arraste: a coluna encolhe de verdade
+      // (a folga volta a ser repartida no redesenho ao soltar).
+      const minimoAntes = tabela.style.minWidth;
+      tabela.style.minWidth = '0px';
+      const indice = colunasVisiveis.indexOf(coluna);
+      const inicio = pxDe(col.style.width) || larguras[indice] || coluna.largura;
+      const tabelaInicio = pxDe(tabela.style.width);
+      const { baixo, alto } = faixaDoArraste(coluna, config);
+      // Congeladas à direita da coluna arrastada acompanham.
+      const fixasDepois = [];
+      if (indice >= 0 && indice < fixas) {
+        const meu = deslocamentos.get(coluna.id) || 0;
+        for (const el of Array.from(tabela.querySelectorAll('.tc-fixa'))) {
+          const left = pxDe(el.style.left);
+          if (left > meu) fixasDepois.push([el, left]);
+        }
+      }
+      let atual = inicio;
+      const aplicar = (largura) => {
+        atual = Math.round(largura);
+        const delta = atual - inicio;
+        col.style.width = `${atual}px`;
+        if (tabelaInicio) tabela.style.width = `${tabelaInicio + delta}px`;
+        for (const [el, left] of fixasDepois) el.style.left = `${left + delta}px`;
+      };
+      return {
+        mover(x) {
+          aplicar(Math.min(alto, Math.max(baixo, inicio + (x - x0))));
+        },
+        largura: () => atual,
+        mudou: () => atual !== inicio,
+        desfazer() {
+          aplicar(inicio);
+          tabela.style.minWidth = minimoAntes;
+        },
+      };
+    },
+  };
 }
 
 function construirRodape({ tfoot, colunasVisiveis, indicesVisiveis, visual, config, estado, deslocamentos, fixas, modelo }) {
@@ -717,7 +973,8 @@ function construirRodape({ tfoot, colunasVisiveis, indicesVisiveis, visual, conf
 function estiloDeRodape(td, visual, config) {
   td.style.background = visual.cabecalhoFundo;
   td.style.color = visual.cabecalhoTexto;
-  td.style.height = `${visual.alturaLinha}px`;
+  // Com HTML do LookML (v3.6) as linhas crescem; o rodapé fica como era.
+  td.style.height = `${visual.alturaDoRodape || visual.alturaLinha}px`;
   td.style.borderTop = `2px solid ${visual.borda}`;
   if (visual.bordasVerticais) td.style.borderRight = `1px solid ${visual.borda}`;
   if (config.rodapeFixo === false) td.style.position = 'static';
@@ -757,7 +1014,8 @@ function desenharLinhasVisiveis({
   const alturaUtil = rolagem.clientHeight || 400;
   const topoAtual = Math.max(rolagem.scrollTop || 0, estadoDeDesenho.topoDesejado || 0);
 
-  const margem = 10;
+  // Margem da janela: 10 linhas, ou o equivalente em px com HTML (v3.6).
+  const margem = visual.margemDeLinhas || 10;
   const deslocamento = Math.max(0, topoAtual - alturaCabecalhoTotal);
   let inicio = Math.max(0, Math.floor(deslocamento / alturaLinha) - margem);
   let fim = Math.min(total, inicio + Math.ceil(alturaUtil / alturaLinha) + margem * 2);
@@ -871,11 +1129,17 @@ function desenharLinhasVisiveis({
 
       // O conteúdo em si é desenhado por quem chamou (tipos de célula ricos
       // e regras de formatação condicional vivem no index.js).
-      pintarCelula({ td, coluna, linha, indiceDaLinha, visual, posicaoNaJanela: i });
-      if (estadoDeDesenho.realce && estadoDeDesenho.realce.colunas.has(coluna.id)) {
+      pintarCelula({
+        td, coluna, linha, indiceDaLinha, visual, posicaoNaJanela: i,
+        larguraDoNumero: estadoDeDesenho.limitesDoNumero.get(coluna.id) || 0,
+      });
+      // Célula com HTML do LookML (v3.6) não ganha realce: a busca olha o texto puro.
+      if (estadoDeDesenho.realce && estadoDeDesenho.realce.colunas.has(coluna.id) && !td.classList.contains('tc-com-html')) {
         realcarTrechos(td, estadoDeDesenho.realce.trechos);
       }
       if (estadoDeDesenho.barras && coluna.ehMedida) barraNoFundo(td, coluna, linha, itens, modelo, estadoDeDesenho);
+      const modoDeExcesso = estadoDeDesenho.excesso.get(coluna.id);
+      if (modoDeExcesso) aplicarExcesso(td, modoDeExcesso, visual);
 
       if (aoMenuDeContexto) {
         ctx.eventos.on(td, 'contextmenu', (ev) => aoMenuDeContexto(ev, { coluna, linha, indiceDaLinha, td }));
@@ -915,6 +1179,63 @@ function barraNoFundo(td, coluna, linha, itens, modelo, estadoDeDesenho) {
   const cor = comOpacidade(coluna.corDaBarra || '#4276BE', 0.22);
   td.classList.add('tc-com-barra');
   td.style.backgroundImage = `linear-gradient(90deg, ${cor} ${pct}%, transparent ${pct}%)`;
+}
+
+const MODOS_DE_EXCESSO = new Set(['truncar', 'quebrar', 'inicio']);
+
+/** Modo "Se não couber" de cada coluna que não herda da tabela (3.4, v3.8). */
+function modosDeExcesso(colunasVisiveis) {
+  const saida = new Map();
+  for (const c of colunasVisiveis) if (MODOS_DE_EXCESSO.has(c.aoExceder)) saida.set(c.id, c.aoExceder);
+  return saida;
+}
+
+/** Linhas máximas ao quebrar (1 a 6; padrão 2). */
+export function linhasAoQuebrar(config) {
+  const n = Math.round(Number(config && config.linhasMaximasAoQuebrar));
+  return Number.isFinite(n) && n >= 1 ? Math.min(6, n) : 2;
+}
+
+/**
+ * Coluna com "Se não couber" = Quebrar linha (3.4, v3.8): a linha vira
+ * `alturaDaLinha × N`, FIXA e igual para todas (a virtualização depende
+ * disso). O rodapé fica com a altura de sempre. Sem nenhuma coluna
+ * quebrando, nada muda. Nunca lança.
+ */
+export function aplicarQuebraNaAltura(visual, colunasVisiveis, config) {
+  try {
+    if (!(colunasVisiveis || []).some((c) => c.aoExceder === 'quebrar')) return;
+    const n = linhasAoQuebrar(config);
+    visual.linhasAoQuebrar = n;
+    visual.alturaDoRodape = visual.alturaLinha;
+    visual.alturaLinha = visual.alturaLinha * n;
+  } catch (_) {
+    /* fica a altura de sempre */
+  }
+}
+
+/**
+ * Aplica o "Se não couber" na célula. Quebrar: o conteúdo vai para um
+ * `.tc-clamp` com `-webkit-line-clamp` (texto além de N linhas termina em
+ * reticências; o texto inteiro já está no `title`). Célula com HTML ou com
+ * desenho rico (barra, imagem, gráfico) só ganha a classe.
+ */
+function aplicarExcesso(td, modo, visual) {
+  try {
+    td.classList.add(`tc-ex-${modo}`);
+    if (modo !== 'quebrar' || td.classList.contains('tc-com-html')) return;
+    if (td.querySelector('div, img, svg, canvas, table')) return;
+    const n = visual.linhasAoQuebrar || 2;
+    const clamp = td.ownerDocument.createElement('div');
+    clamp.className = 'tc-clamp';
+    clamp.style.setProperty('-webkit-line-clamp', String(n));
+    const alturaDaLinha = Math.floor((visual.alturaLinha - 2) / n);
+    clamp.style.lineHeight = `${Math.max(10, Math.min(Math.round((visual.tamanhoFonte || 12) * 1.4), alturaDaLinha))}px`;
+    while (td.firstChild) clamp.appendChild(td.firstChild);
+    td.appendChild(clamp);
+  } catch (_) {
+    /* fica a célula como estava */
+  }
 }
 
 /** Linha de cabeçalho de grupo, com o subtotal já embutido. */

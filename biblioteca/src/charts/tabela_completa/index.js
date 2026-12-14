@@ -26,9 +26,15 @@ import {
   filtrarIndices,
   montarCsv,
   idDoCampo,
+  aplicarQuebraNaAltura,
 } from './render.js';
 import { regrasDeFormula } from './calculadas.js';
 import { layoutEscolhido, LAYOUTS_DE_TABELA, desenharLayoutAlternativo } from './layouts.js';
+import { prepararHtmlDaTabela, dadosDoDiagnostico, colocarDiagnostico } from './html.js';
+import { modeloDaTabela, escreverDebugDosOcultos } from './ocultos.js';
+import { prepararArrastes, guardarArraste, larguraEfetiva, FOLGA_DA_CELULA } from './larguras.js';
+import { larguraDoTexto } from '../../core/medida-texto.js';
+import { formatarCurto } from '../../core/format.js';
 
 /** Espera depois da última tecla antes de filtrar (ms). */
 // Espera curta depois da última tecla (5.3, v3: "debounce curto").
@@ -51,7 +57,13 @@ function ordenacaoInicial(config, colunas) {
 function prepararEstado(estado, config, colunas) {
   if (!estado.larguras) estado.larguras = {};
   if (!estado.selecionadas) estado.selecionadas = new Set();
-  if (!estado.gruposFechados) estado.gruposFechados = new Set();
+  // Grupos alternados em relação ao padrão ("Grupos começam abertos"). Se
+  // o padrão mudar, as alternâncias antigas inverteriam grupos sem querer.
+  const padraoDosGrupos = config.gruposComecamAbertos !== false;
+  if (!(estado.gruposAlternados instanceof Set) || estado.padraoDosGrupos !== padraoDosGrupos) {
+    estado.gruposAlternados = new Set();
+    estado.padraoDosGrupos = padraoDosGrupos;
+  }
   if (!estado.filtros) estado.filtros = {};
   if (estado.busca === undefined) estado.busca = '';
   if (estado.pagina === undefined) estado.pagina = 0;
@@ -76,15 +88,18 @@ function textoParaNulo(config) {
  * Pinta o conteúdo de uma célula: tipo de célula escolhido, escala de cor,
  * regras de formatação condicional e drill.
  */
-function criarPintorDeCelula(ctx, nulo, contextos, porId, comparacao) {
+function criarPintorDeCelula(ctx, nulo, contextos, porId, comparacao, htmlDaTabela = null) {
   const { config, ponte, modelo } = ctx;
   // Formatação condicional por fórmula (5.4, v3): "Colorir a linha/células".
   const porFormula = regrasDeFormula(modelo, config);
 
-  return function pintarCelula({ td, coluna, linha, indiceDaLinha }) {
+  return function pintarCelula({ td, coluna, linha, indiceDaLinha, larguraDoNumero = 0 }) {
     const estatistica = contextos.get(coluna.id) || null;
 
-    if (comparacao && coluna.ehMedida) {
+    // HTML do LookML (v3.6): essas células não piscam com a mudança de valor.
+    const ehHtml = !!(htmlDaTabela && htmlDaTabela.ativo && htmlDaTabela.colunas.has(coluna.id));
+
+    if (comparacao && coluna.ehMedida && !ehHtml) {
       compararComAtualizacaoAnterior({ ctx, td, coluna, linha, indiceDaLinha, comparacao });
     }
 
@@ -114,7 +129,12 @@ function criarPintorDeCelula(ctx, nulo, contextos, porId, comparacao) {
     const desenhista =
       desenhistaDoTipo(coluna.tipoDeCelula) || (efeito && efeito.badge ? desenhistaDoTipo('badge') : null);
     let textoEquivalente = texto;
-    if (desenhista) {
+    // HTML do LookML (v3.6): se desenhou, o resto do caminho não troca o
+    // conteúdo; se devolveu false, segue o texto/tipo de célula de sempre.
+    const textoDoHtml = ehHtml ? htmlDaTabela.pintar({ td, coluna, linha, indiceDaLinha }) : false;
+    if (textoDoHtml !== false) {
+      textoEquivalente = textoDoHtml;
+    } else if (desenhista) {
       textoEquivalente = desenhista({
         td,
         coluna,
@@ -135,6 +155,9 @@ function criarPintorDeCelula(ctx, nulo, contextos, porId, comparacao) {
       });
     } else {
       definirTexto(td, texto);
+      // Número que não cabe nem no máximo da coluna (v3.8): K/M/B só nesta
+      // célula; o title, a busca, a cópia e o CSV ficam com o texto inteiro.
+      if (larguraDoNumero > 0) compactarSeNaoCouber(td, coluna, linha, texto, larguraDoNumero, ctx.visualDaTabela);
     }
     td.title = textoEquivalente;
 
@@ -170,6 +193,20 @@ function criarPintorDeCelula(ctx, nulo, contextos, porId, comparacao) {
       });
     }
   };
+}
+
+/** Escreve o número em K/M/B se o texto não couber em `largura` px. */
+function compactarSeNaoCouber(td, coluna, linha, texto, largura, visual) {
+  try {
+    if (!coluna.ehMedida || !texto) return;
+    const fonte = (visual && visual.tamanhoFonte) || 12;
+    if (larguraDoTexto(texto, fonte) <= largura - ((visual && visual.folgaDaCelula) || FOLGA_DA_CELULA)) return;
+    const valor = coluna.valorNumerico(linha);
+    if (valor === null || valor === undefined || !Number.isFinite(valor)) return;
+    definirTexto(td, `${coluna.prefixo || ''}${formatarCurto(valor)}${coluna.sufixo || ''}`);
+  } catch (_) {
+    /* fica o texto inteiro */
+  }
 }
 
 /**
@@ -322,11 +359,15 @@ export default defineViz({
   animacaoPropria: true,
 
   opcoesDinamicas({ modelo, config }) {
-    const { colunas } = construirColunas(modelo, config);
+    // Mesmas colunas do render: sem as ocultas pelo Looker (v3.7).
+    const { colunas } = construirColunas(modeloDaTabela(modelo, config), config);
     return opcoesPorColuna(resumoDeColunas(colunas), colunasNumericasParaOpcoes(colunas));
   },
 
   render(ctx) {
+    // Campos/pivôs ocultos pelo Looker (v3.7): sem ocultos, o mesmo modelo.
+    escreverDebugDosOcultos(ctx.config, ctx.modelo);
+    ctx.modelo = modeloDaTabela(ctx.modelo, ctx.config, ctx.ponte);
     const { modelo, config, tema, estado } = ctx;
 
     if (!modelo.quantidadeDeLinhas) {
@@ -334,7 +375,7 @@ export default defineViz({
       return;
     }
 
-    const { colunas, colunasVisiveis, temPivo, gruposDePivo, errosDeFormula } = construirColunas(modelo, config);
+    const { colunas, colunasVisiveis, temPivo, gruposDePivo, errosDeFormula, colisoesDeChaves } = construirColunas(modelo, config);
     // Fórmula com erro: a célula mostra "#ERRO" e o aviso diz qual espaço.
     for (const erro of errosDeFormula || []) ctx.avisar(erro);
 
@@ -348,13 +389,33 @@ export default defineViz({
         `A tabela tem ${colunas.length} colunas; só as ${MAXIMO_DE_COLUNAS_CONFIGURAVEIS} primeiras têm opções próprias no painel.`
       );
     }
-    if (config.mostrarTotais !== false && !modelo.totais.encontrados) {
+    // "Mostrar aviso de totais" (v3.7) desligada: a linha de totais fica, o aviso não.
+    if (config.mostrarTotais !== false && !modelo.totais.encontrados && config.mostrarAvisoDeTotais !== false) {
       ctx.avisar('O Looker não enviou os totais; a linha de totais é calculada pela visualização.');
     }
 
     prepararEstado(estado, config, colunas);
+    // Larguras (v3.8): arraste guardado cai se a opção da coluna mudou.
+    prepararArrastes(estado, colunas, config);
+    // Avisos das larguras para o Modo debug (chaves que colidiam, colunas
+    // sem opção por causa do limite).
+    const avisosDeLargura = [];
+    for (const c of colisoesDeChaves || []) {
+      avisosDeLargura.push(`chave "${c.chaveAntiga}" já usada por ${c.com}: ${c.id} usa "col_${c.chave}_…"`);
+    }
+    if (colunas.length > MAXIMO_DE_COLUNAS_CONFIGURAVEIS) {
+      avisosDeLargura.push(
+        `colunas sem opção própria (limite de ${MAXIMO_DE_COLUNAS_CONFIGURAVEIS}): ${colunas.slice(MAXIMO_DE_COLUNAS_CONFIGURAVEIS).map((c) => c.id).join(', ')}`
+      );
+    }
+
+    // HTML do LookML (v3.6; em todos os layouts desde a v3.7). Sem coluna
+    // com HTML ativo, `ativo` é false e nada muda.
+    const htmlDaTabela = prepararHtmlDaTabela({ ctx, config, modelo, colunasVisiveis, layout: layoutEscolhido(config) });
 
     const visual = resolverVisual(config, tema);
+    // "Se não couber" = Quebrar linha em alguma coluna (v3.8): altura × N.
+    if (LAYOUTS_DE_TABELA.has(layoutEscolhido(config))) aplicarQuebraNaAltura(visual, colunasVisiveis, config);
     ctx.visualDaTabela = visual;
     const nulo = textoParaNulo(config);
     const porId = new Map(colunas.map((c) => [c.id, c]));
@@ -370,6 +431,19 @@ export default defineViz({
 
     let indicesVisiveis = calcularIndices();
     let itens = montarItens({ indices: indicesVisiveis, colunas, config, modelo, estado });
+    // Altura FIXA da linha com HTML (v3.6): uma vez por atualização.
+    // Largura de cada coluna pela função única (v3.8): arraste/opção/padrão.
+    const larguraParaOHtml = {};
+    for (const c of colunasVisiveis) {
+      try {
+        larguraParaOHtml[c.id] = larguraEfetiva(c, config, estado).px;
+      } catch (_) {
+        larguraParaOHtml[c.id] = c.largura;
+      }
+    }
+    htmlDaTabela.ajustarVisual(visual, itens, larguraParaOHtml);
+    // "Diagnóstico do HTML" (v3.6): calculado uma vez; posto a cada desenho.
+    const diagnosticoDoHtml = dadosDoDiagnostico({ ctx, config, modelo, colunasVisiveis });
 
     // Top N, percentil, média, escalas de cor e os tipos de célula que
     // comparam com a coluna inteira: calculado uma vez por renderização.
@@ -382,7 +456,7 @@ export default defineViz({
         ? { anteriores: estado.valoresAnteriores || null, novos: new Map() }
         : { anteriores: null, novos: new Map() };
 
-    let pintarCelula = criarPintorDeCelula(ctx, nulo, estatisticas(), porId, comparacao);
+    let pintarCelula = criarPintorDeCelula(ctx, nulo, estatisticas(), porId, comparacao, htmlDaTabela);
 
     function recalcular() {
       indicesVisiveis = calcularIndices();
@@ -391,7 +465,7 @@ export default defineViz({
 
     function redesenhar() {
       recalcular();
-      pintarCelula = criarPintorDeCelula(ctx, nulo, estatisticas(), porId, null);
+      pintarCelula = criarPintorDeCelula(ctx, nulo, estatisticas(), porId, null, htmlDaTabela);
       desenhar({ animarEntrada: true });
     }
 
@@ -405,7 +479,7 @@ export default defineViz({
       estado.timerDoFiltro = ctx.agendarTimer(() => {
         estado.timerDoFiltro = null;
         recalcular();
-        pintarCelula = criarPintorDeCelula(ctx, nulo, estatisticas(), porId, null);
+        pintarCelula = criarPintorDeCelula(ctx, nulo, estatisticas(), porId, null, htmlDaTabela);
         if (desenho && desenho.atualizarDados) desenho.atualizarDados(itens, indicesVisiveis, pintarCelula);
         else desenhar();
       }, ESPERA_DO_FILTRO);
@@ -427,7 +501,8 @@ export default defineViz({
         layout === 'planilha' ? Object.assign({}, ctx, { config: Object.assign({}, config, { mostrarNumeroDaLinha: true }) }) : ctx;
       const desenhista = LAYOUTS_DE_TABELA.has(layout) ? desenharTabela : desenharLayoutAlternativo;
       desenho = desenhista({
-        animarEntrada,
+        // Com HTML do LookML, as linhas entram sem animação (v3.6).
+        animarEntrada: animarEntrada && !htmlDaTabela.ativo,
         ctx: ctxDoDesenho,
         colunas,
         gruposDePivo,
@@ -437,6 +512,10 @@ export default defineViz({
         indicesDeDados: indicesVisiveis,
         estado,
         pintarCelula,
+        // Layouts alternativos (v3.7): quais colunas desenham HTML.
+        colunasComHtml: htmlDaTabela.ativo ? htmlDaTabela.colunas : null,
+        avisosDeLargura,
+        textoNulo: nulo,
 
         aoOrdenar(colunaId, acumular) {
           const atual = estado.ordenacao.find((o) => o.colunaId === colunaId);
@@ -475,10 +554,18 @@ export default defineViz({
         },
 
         aoRedimensionar(colunaId, largura) {
-          estado.larguras[colunaId] = largura;
+          // v3.8: guarda o arraste com a opção vigente (larguras.js).
           const coluna = colunas.find((c) => c.id === colunaId);
-          if (coluna) coluna.largura = largura;
+          if (coluna) guardarArraste(estado, coluna, largura);
           desenhar();
+        },
+
+        aoRedefinirLargura(colunaId) {
+          // Duplo clique na alça (v3.8): volta à opção ou ao padrão.
+          if (estado.larguras && estado.larguras[colunaId] !== undefined) {
+            delete estado.larguras[colunaId];
+            desenhar();
+          }
         },
 
         aoExportar() {
@@ -488,8 +575,9 @@ export default defineViz({
         },
 
         aoAlternarGrupo(chave) {
-          if (estado.gruposFechados.has(chave)) estado.gruposFechados.delete(chave);
-          else estado.gruposFechados.add(chave);
+          if (!(estado.gruposAlternados instanceof Set)) estado.gruposAlternados = new Set();
+          if (estado.gruposAlternados.has(chave)) estado.gruposAlternados.delete(chave);
+          else estado.gruposAlternados.add(chave);
           redesenhar();
         },
 
@@ -502,6 +590,7 @@ export default defineViz({
 
         aoMenuDeContexto: config.permitirCopiar === false ? null : abrirMenuDeContexto,
       });
+      colocarDiagnostico({ ctx, dados: diagnosticoDoHtml, tema, copiar: (texto) => copiar(texto) });
     }
 
     /** Menu do botão direito: copiar célula, copiar linha(s), exportar. */

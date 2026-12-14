@@ -55,6 +55,9 @@ export function montarItens({ indices, colunas, config, modelo, estado }) {
   if (niveis <= 0) return indices.map((indice) => ({ tipo: 'dado', indice }));
 
   const colunasDeGrupo = dimensoes.slice(0, niveis);
+  const padrao = config.gruposComecamAbertos !== false;
+  // Defensivo: sem o Set (estado antigo/incompleto), nada está alternado.
+  const alternados = estado && estado.gruposAlternados instanceof Set ? estado.gruposAlternados : new Set();
   const itens = [];
 
   // Agrupamento estável: a ordem dos grupos segue a ordem das linhas que
@@ -77,7 +80,9 @@ export function montarItens({ indices, colunas, config, modelo, estado }) {
 
     for (const [rotulo, indicesDoGrupo] of grupos) {
       const chave = `${nivel}:${rotulo}`;
-      const aberto = estado.gruposFechados.has(chave) ? false : config.gruposComecamAbertos !== false;
+      // O estado guarda só os grupos que o usuário ALTERNOU em relação ao
+      // padrão; assim "aberto" e "fechado" funcionam com qualquer padrão.
+      const aberto = padrao !== alternados.has(chave);
 
       itens.push({
         tipo: 'grupo',

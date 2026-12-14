@@ -30,6 +30,8 @@ Ids marcados com ★ são novos (não existiam antes).
 | `mostrarTotais` | Dados | Dados | Mostrar linha de totais |  |
 | `agregacaoDoTotal` | Dados | Dados | Como calcular os totais | Como calcular os totais (quando o Looker não envia) |
 | `rotuloDoTotal` | Dados | Dados | Rótulo da linha de totais |  |
+| `mostrarAvisoDeTotais` ★ | — | Dados | Mostrar aviso de totais |  |
+| `respeitarOcultosDoLooker` ★ | — | Dados | Respeitar ocultos do Looker |  |
 | `calc1Nome` ★ | — | Dados | Fórmula 1 · Nome da coluna |  |
 | `calc2Nome` ★ | — | Dados | Fórmula 2 · Nome da coluna |  |
 | `calc3Nome` ★ | — | Dados | Fórmula 3 · Nome da coluna |  |
@@ -131,12 +133,22 @@ Ids marcados com ★ são novos (não existiam antes).
 | `alturaDoCabecalho` | Visual | Estilo | Altura do cabeçalho | Altura do cabeçalho (px) — 0 usa a densidade |
 | `larguraPadraoDaColuna` | Visual | Estilo | Largura padrão das colunas (px) |  |
 | `larguraDasDimensoes` | Visual | Estilo | Largura das colunas de dimensão (px) |  |
+| `larguraMaximaDasColunasDeTexto` ★ | — | Estilo | Largura máx. das colunas de texto (px) |  |
 | `colunasFixasAEsquerda` | Visual | Estilo | Quantas colunas ficam fixas à esquerda |  |
+| `larguraExataDasColunas` ★ | — | Estilo | Usar largura exata das colunas |  |
 | `cabecalhoFixo` | Visual | Estilo | Cabeçalho fixo ao rolar |  |
 | `rodapeFixo` | Visual | Estilo | Totais fixos no rodapé |  |
 | `quebrarTexto` | Visual | Estilo | Texto que não cabe |  |
+| `larguraMinimaDaColuna` ★ | — | Estilo | Largura mínima da coluna |  |
+| `ocultarCabecalhoNoSuperCompacto` ★ | — | Estilo | Super compacto sem cabeçalho |  |
+| `linhasMaximasAoQuebrar` ★ | — | Estilo | Linhas máx. ao quebrar |  |
 | `cabecalhoVertical` | Visual | Estilo | Cabeçalho na vertical | Cabeçalho com texto na vertical |
 | `mostrarNumeroDaLinha` | Visual | Estilo | Mostrar número da linha |  |
+| `usarHtmlDoLookerTab` ★ | — | Estilo | HTML do LookML (todas) |  |
+| `alturaDaLinhaComHtml` ★ | — | Estilo | Altura da linha (HTML) |  |
+| `corteDoHtml` ★ | — | Estilo | HTML maior que a linha |  |
+| `alinhamentoDoHtmlTab` ★ | — | Estilo | Alinhar HTML |  |
+| `mostrarResumoDeLinhas` ★ | — | Estilo | Mostrar contagem de linhas |  |
 | `tema` | Visual | Estilo | Tema · Tema |  |
 | `corDeFundo` | Visual | Estilo | Cor · Cor de fundo (vazio = do tema) |  |
 | `corDoTexto` | Visual | Estilo | Cor · Cor do texto (tema personalizado) |  |
@@ -200,6 +212,7 @@ Ids marcados com ★ são novos (não existiam antes).
 | `permitirSelecionarLinhas` | Interação | Mais | Clique · Selecionar e somar | Clique · Selecionar linhas (clique) e somar |
 | `destacarLinhaEColuna` | Interação | Mais | Clique · Realçar linha/coluna | Clique · Destacar linha e coluna sob o mouse |
 | `permitirRedimensionarColunas` | Interação | Mais | Clique · Redimensionar colunas | Clique · Redimensionar colunas arrastando |
+| `redefinirLarguras` ★ | — | Mais | Limpar larguras arrastadas | Clique · Limpar larguras arrastadas |
 | `permitirDrill` | Interação | Mais | Clique · Drill na célula | Clique · Drill ao clicar na célula |
 | `permitirExportarCsv` | Interação | Mais | Clique · Botão de exportar CSV |  |
 | `permitirCopiar` | Interação | Mais | Clique · Permitir copiar | Clique · Permitir copiar (Ctrl+C / menu) |
@@ -211,6 +224,7 @@ Ids marcados com ★ são novos (não existiam antes).
 | `modoDebug` | Avançado | Mais | Modo debug | Modo debug (escreve no console a estrutura dos dados) |
 | `configuracaoJson` | Avançado | Mais | Configuração em JSON | Configuração em JSON (cole aqui para importar) |
 | `aplicarConfiguracaoJson` | Avançado | Mais | Aplicar o JSON acima | Aplicar o JSON acima por cima das opções |
+| `diagnosticoDoHtmlTab` ★ | — | Mais | Diagnóstico do HTML |  |
 | `modoDaBusca` ★ | — | Mais | Busca · Várias palavras |  |
 | `colunasDaBusca` ★ | — | Mais | Busca · Colunas (vazio = visíveis) |  |
 | `buscarEm` ★ | — | Mais | Busca · Procurar no |  |
@@ -225,6 +239,9 @@ Ids marcados com ★ são novos (não existiam antes).
 | `col_dim_loja_visivel` | Visual | Estilo | Coluna Loja · Mostrar | Coluna Loja · Mostrar esta coluna |
 | `col_dim_loja_rotulo` | Visual | Estilo | Coluna Loja · Renomear | Coluna Loja · Renomear para |
 | `col_dim_loja_largura` | Visual | Estilo | Coluna Loja · Largura (px) | Coluna Loja · Largura (px, 0 = padrão) |
+| `col_dim_loja_larguraMaxima` ★ | — | Estilo | Coluna Loja · Largura máxima | Coluna Loja · Largura máxima (px, 0 = sem limite) |
+| `col_dim_loja_larguraMinima` ★ | — | Estilo | Coluna Loja · Largura mínima | Coluna Loja · Largura mínima (px, 0 = padrão) |
+| `col_dim_loja_aoExceder` ★ | — | Estilo | Coluna Loja · Se não couber |  |
 | `col_dim_loja_alinhamento` | Visual | Estilo | Coluna Loja · Alinhamento |  |
 | `col_dim_loja_tipoDeCelula` | Visual | Estilo | Coluna Loja · Tipo de célula |  |
 | `col_dim_loja_corDoTexto` | Visual | Estilo | Coluna Loja · Cor do texto |  |
@@ -255,9 +272,13 @@ Ids marcados com ★ são novos (não existiam antes).
 | `col_dim_loja_regra3Icone` | Visual | Estilo | Coluna Loja · R3: ícone | Coluna Loja · Regra 3: ícone |
 | `col_dim_loja_regra3LinhaInteira` | Visual | Estilo | Coluna Loja · R3: linha toda | Coluna Loja · Regra 3: aplicar na linha inteira |
 | `col_dim_loja_regra3Coluna` | Visual | Estilo | Coluna Loja · R3: comparar com | Coluna Loja · Regra 3: comparar com a coluna |
+| `col_dim_loja_usarHtml` ★ | — | Estilo | Coluna Loja · HTML do LookML |  |
 | `col_med_vendas_visivel` | Visual | Estilo | Coluna Vendas · Mostrar | Coluna Vendas · Mostrar esta coluna |
 | `col_med_vendas_rotulo` | Visual | Estilo | Coluna Vendas · Renomear | Coluna Vendas · Renomear para |
 | `col_med_vendas_largura` | Visual | Estilo | Coluna Vendas · Largura (px) | Coluna Vendas · Largura (px, 0 = padrão) |
+| `col_med_vendas_larguraMaxima` ★ | — | Estilo | Coluna Vendas · Largura máxima | Coluna Vendas · Largura máxima (px, 0 = sem limite) |
+| `col_med_vendas_larguraMinima` ★ | — | Estilo | Coluna Vendas · Largura mínima | Coluna Vendas · Largura mínima (px, 0 = padrão) |
+| `col_med_vendas_aoExceder` ★ | — | Estilo | Coluna Vendas · Se não couber |  |
 | `col_med_vendas_alinhamento` | Visual | Estilo | Coluna Vendas · Alinhamento |  |
 | `col_med_vendas_tipoDeCelula` | Visual | Estilo | Coluna Vendas · Tipo de célula |  |
 | `col_med_vendas_corDoTexto` | Visual | Estilo | Coluna Vendas · Cor do texto |  |
@@ -294,9 +315,13 @@ Ids marcados com ★ são novos (não existiam antes).
 | `col_med_vendas_escalaDeCor` | Visual | Estilo | Coluna Vendas · Escala de cor | Coluna Vendas · Escala de cor (mapa de calor) nesta coluna |
 | `col_med_vendas_escalaCorMin` | Visual | Estilo | Coluna Vendas · Cor do menor | Coluna Vendas · Escala: cor do menor valor |
 | `col_med_vendas_escalaCorMax` | Visual | Estilo | Coluna Vendas · Cor do maior | Coluna Vendas · Escala: cor do maior valor |
+| `col_med_vendas_usarHtml` ★ | — | Estilo | Coluna Vendas · HTML do LookML |  |
 | `col_med_pedidos_visivel` | Visual | Estilo | Coluna Pedidos · Mostrar | Coluna Pedidos · Mostrar esta coluna |
 | `col_med_pedidos_rotulo` | Visual | Estilo | Coluna Pedidos · Renomear | Coluna Pedidos · Renomear para |
 | `col_med_pedidos_largura` | Visual | Estilo | Coluna Pedidos · Largura (px) | Coluna Pedidos · Largura (px, 0 = padrão) |
+| `col_med_pedidos_larguraMaxima` ★ | — | Estilo | Coluna Pedidos · Largura máxima | Coluna Pedidos · Largura máxima (px, 0 = sem limite) |
+| `col_med_pedidos_larguraMinima` ★ | — | Estilo | Coluna Pedidos · Largura mínima | Coluna Pedidos · Largura mínima (px, 0 = padrão) |
+| `col_med_pedidos_aoExceder` ★ | — | Estilo | Coluna Pedidos · Se não couber |  |
 | `col_med_pedidos_alinhamento` | Visual | Estilo | Coluna Pedidos · Alinhamento |  |
 | `col_med_pedidos_tipoDeCelula` | Visual | Estilo | Coluna Pedidos · Tipo de célula |  |
 | `col_med_pedidos_corDoTexto` | Visual | Estilo | Coluna Pedidos · Cor do texto |  |
@@ -333,6 +358,7 @@ Ids marcados com ★ são novos (não existiam antes).
 | `col_med_pedidos_escalaDeCor` | Visual | Estilo | Coluna Pedidos · Escala de cor | Coluna Pedidos · Escala de cor (mapa de calor) nesta coluna |
 | `col_med_pedidos_escalaCorMin` | Visual | Estilo | Coluna Pedidos · Cor do menor | Coluna Pedidos · Escala: cor do menor valor |
 | `col_med_pedidos_escalaCorMax` | Visual | Estilo | Coluna Pedidos · Cor do maior | Coluna Pedidos · Escala: cor do maior valor |
+| `col_med_pedidos_usarHtml` ★ | — | Estilo | Col. Pedidos · HTML do LookML | Coluna Pedidos · HTML do LookML |
 
 </details>
 
@@ -351,6 +377,17 @@ Ids marcados com ★ são novos (não existiam antes).
 | `maximoDeConjuntos` | Dados | Dados | Máximo de conjuntos (2 a 5) |  |
 | `layoutDoVenn` ★ | — | Estilo | Layout |  |
 | `margemDoVenn` ★ | — | Estilo | Margem (px) |  |
+| `estiloVisualDoVenn` ★ | — | Estilo | Estilo visual do Venn |  |
+| `paletaDoVenn` ★ | — | Estilo | Paleta do Venn |  |
+| `preenchimentoDoVenn` ★ | — | Estilo | Preenchimento do Venn |  |
+| `sombraDoVenn` ★ | — | Estilo | Sombra do Venn |  |
+| `brilhoDoVenn` ★ | — | Estilo | Brilho nas bordas |  |
+| `misturaDasInterseccoes` ★ | — | Estilo | Mistura das interseções |  |
+| `fundoDoVenn` ★ | — | Estilo | Fundo do Venn |  |
+| `estiloDosNumeros` ★ | — | Estilo | Estilo dos números |  |
+| `estiloDosNomes` ★ | — | Estilo | Estilo dos nomes |  |
+| `efeitoDeEntradaDoVenn` ★ | — | Estilo | Efeito de entrada |  |
+| `areasPeloTotalDoVenn` ★ | — | Estilo | Áreas pelo total (aprox.) |  |
 | `paleta` | Visual | Estilo | Cor · Paleta de cores |  |
 | `inverterPaleta` | Visual | Estilo | Cor · Inverter ordem das cores |  |
 | `modoDeCor` | Visual | Estilo | Cor · Como colorir |  |
@@ -2159,6 +2196,15 @@ Ids marcados com ★ são novos (não existiam antes).
 | `larguraDoNome` | Visual | Estilo | Largura da coluna de nomes (px) |  |
 | `mostrarPosicao` | Visual | Estilo | Mostrar a posição no ranking |  |
 | `mostrarGrade` | Visual | Estilo | Linhas de grade verticais |  |
+| `imagemDaSerie` ★ | — | Estilo | Imagem ao lado do nome |  |
+| `campoDaImagem` ★ | — | Estilo | Campo com a URL da imagem |  |
+| `modeloDaImagem` ★ | — | Estilo | Modelo da URL ({iso}, {valor}) |  |
+| `usarTabelaDePaises` ★ | — | Estilo | Tabela de países ({iso}) |  |
+| `mapaDeCodigos` ★ | — | Estilo | Códigos: Nome=cod; Nome=cod |  |
+| `alturaDaImagem` ★ | — | Estilo | Altura da imagem (px, 0 = linha) |  |
+| `formaDaImagem` ★ | — | Estilo | Forma da imagem |  |
+| `posicaoDaImagem` ★ | — | Estilo | Posição da imagem |  |
+| `folgaDaImagem` ★ | — | Estilo | Folga da imagem (px) |  |
 | `paleta` | Visual | Estilo | Cor · Paleta de cores |  |
 | `inverterPaleta` | Visual | Estilo | Cor · Inverter ordem das cores |  |
 | `opacidade` | Visual | Estilo | Cor · Opacidade do preenchimento |  |
@@ -2236,9 +2282,12 @@ Ids marcados com ★ são novos (não existiam antes).
 | `corDaBordaDoTooltip` | Interação | Mais | Tooltip · Cor da borda do tooltip |  |
 | `corDoTextoDoTooltip` | Interação | Mais | Tooltip · Cor do texto do tooltip | Tooltip · Cor do texto do tooltip (vazio = do tema) |
 | `tamanhoDoTooltip` | Interação | Mais | Tooltip · Tamanho da fonte do tooltip | Tooltip · Tamanho da fonte do tooltip (px) |
+| `tooltipHtmlRico` ★ | — | Mais | Tooltip com HTML completo | Tooltip · Tooltip com HTML completo |
+| `campoDoTooltipHtml` ★ | — | Mais | Tooltip · Campo do tooltip (HTML) |  |
 | `modoDebug` | Avançado | Mais | Modo debug | Modo debug (escreve no console a estrutura dos dados) |
 | `configuracaoJson` | Avançado | Mais | Configuração em JSON | Configuração em JSON (cole aqui para importar) |
 | `aplicarConfiguracaoJson` | Avançado | Mais | Aplicar o JSON acima | Aplicar o JSON acima por cima das opções |
+| `imagensExternas` ★ | — | Mais | Imagens externas |  |
 | `mostrarBusca` | Interação | Mais | Ranking · Campo de busca | Ranking · Campo de busca por nome |
 | `animacaoAtiva` | Interação | Mais | Animação · Ativar animações |  |
 | `duracaoDaAnimacao` | Interação | Mais | Animação · Duração (ms) |  |
@@ -2612,10 +2661,23 @@ Ids marcados com ★ são novos (não existiam antes).
 | `origemDasSeries` | Dados | Dados | De onde vêm as séries |  |
 | `limiteDeSeries` | Dados | Dados | Máximo de séries | Máximo de séries (as demais viram "Outros") |
 | `agruparRestoEmOutros` | Dados | Dados | Agrupar o resto em Outros | Somar as séries que passaram do limite em "Outros" |
+| `acumularAoLongoDoTempo` ★ | — | Dados | Acumular ao longo do tempo |  |
+| `reiniciarAcumulado` ★ | — | Dados | Reiniciar o acumulado |  |
+| `marcarPeriodoEmCurso` ★ | — | Dados | Marcar período em curso |  |
+| `valorDoPeriodoNoTooltip` ★ | — | Dados | Valor do período no tooltip |  |
 | `barrasVisiveis` | Dados | Dados | Corrida · Quantas barras mostrar |  |
 | `alturaDaBarra` | Visual | Estilo | Altura de cada barra | Altura de cada barra (px, 0 = divide o espaço) |
 | `larguraDoNome` | Visual | Estilo | Largura da coluna de nomes (px) |  |
 | `mostrarGrade` | Visual | Estilo | Linhas de grade verticais |  |
+| `imagemDaSerie` ★ | — | Estilo | Imagem ao lado do nome |  |
+| `campoDaImagem` ★ | — | Estilo | Campo com a URL da imagem |  |
+| `modeloDaImagem` ★ | — | Estilo | Modelo da URL ({iso}, {valor}) |  |
+| `usarTabelaDePaises` ★ | — | Estilo | Tabela de países ({iso}) |  |
+| `mapaDeCodigos` ★ | — | Estilo | Códigos: Nome=cod; Nome=cod |  |
+| `alturaDaImagem` ★ | — | Estilo | Altura da imagem (px, 0 = linha) |  |
+| `formaDaImagem` ★ | — | Estilo | Forma da imagem |  |
+| `posicaoDaImagem` ★ | — | Estilo | Posição da imagem |  |
+| `folgaDaImagem` ★ | — | Estilo | Folga da imagem (px) |  |
 | `paleta` | Visual | Estilo | Cor · Paleta de cores |  |
 | `inverterPaleta` | Visual | Estilo | Cor · Inverter ordem das cores |  |
 | `opacidade` | Visual | Estilo | Cor · Opacidade do preenchimento |  |
@@ -2684,9 +2746,21 @@ Ids marcados com ★ são novos (não existiam antes).
 | `linhasDaNota` ★ | — | Texto | Nota · Máximo de linhas (0 = sem) |  |
 | `textoDaNota` ★ | — | Texto | Nota · Texto |  |
 | `meuTextoDaNota` ★ | — | Texto | Nota · Meu texto |  |
+| `mostrarTooltip` ★ | — | Mais | Tooltip · Mostrar tooltip |  |
+| `tooltipPersonalizado` ★ | — | Mais | Tooltip · Personalizado | Tooltip · Usar tooltip personalizado |
+| `modeloDeTooltip` ★ | — | Mais | Tooltip · Modelo | Tooltip · Tooltip (HTML): {{categoria}} {{valor}} {{serie}} {{percentual}} ou {{campo}}; tags b, i, br, span; vazio = padrão |
+| `tooltipComNomeCompleto` ★ | — | Mais | Tooltip · Nome completo | Tooltip · Mostrar nome completo do campo no tooltip |
+| `tooltipComValorBruto` ★ | — | Mais | Tooltip · Valor sem formato | Tooltip · Mostrar também o valor sem formatação |
+| `corDeFundoDoTooltip` ★ | — | Mais | Tooltip · Cor de fundo do tooltip | Tooltip · Cor de fundo do tooltip (vazio = do tema) |
+| `corDaBordaDoTooltip` ★ | — | Mais | Tooltip · Cor da borda do tooltip |  |
+| `corDoTextoDoTooltip` ★ | — | Mais | Tooltip · Cor do texto do tooltip | Tooltip · Cor do texto do tooltip (vazio = do tema) |
+| `tamanhoDoTooltip` ★ | — | Mais | Tooltip · Tamanho da fonte do tooltip | Tooltip · Tamanho da fonte do tooltip (px) |
+| `tooltipHtmlRico` ★ | — | Mais | Tooltip com HTML completo | Tooltip · Tooltip com HTML completo |
+| `campoDoTooltipHtml` ★ | — | Mais | Tooltip · Campo do tooltip (HTML) |  |
 | `modoDebug` | Avançado | Mais | Modo debug | Modo debug (escreve no console a estrutura dos dados) |
 | `configuracaoJson` | Avançado | Mais | Configuração em JSON | Configuração em JSON (cole aqui para importar) |
 | `aplicarConfiguracaoJson` | Avançado | Mais | Aplicar o JSON acima | Aplicar o JSON acima por cima das opções |
+| `imagensExternas` ★ | — | Mais | Imagens externas |  |
 | `duracaoPorPeriodo` | Interação | Mais | Corrida · Duração de cada período (ms) |  |
 | `comecarTocando` | Interação | Mais | Corrida · Começar tocando |  |
 | `repetir` | Interação | Mais | Corrida · Repetir ao terminar | Corrida · Repetir do início ao terminar |
@@ -2725,6 +2799,15 @@ Ids marcados com ★ são novos (não existiam antes).
 | `progressoEmXicara` ★ | — | Dados | KPI · Meta em xícara | KPI · Meta em xícara (pacote Café) |
 | `colunasDoKpi` | Dados | Dados | KPI · Colunas da grade (0 = automático) |  |
 | `linhasDoKpi` | Dados | Dados | KPI · Linhas da grade (0 = automático) |  |
+| `usarHtmlDoLookerKpi` ★ | — | Estilo | HTML do LookML (KPI) |  |
+| `imagemDaSerie` ★ | — | Estilo | Imagem ao lado do nome |  |
+| `campoDaImagem` ★ | — | Estilo | Campo com a URL da imagem |  |
+| `modeloDaImagem` ★ | — | Estilo | Modelo da URL ({iso}, {valor}) |  |
+| `usarTabelaDePaises` ★ | — | Estilo | Tabela de países ({iso}) |  |
+| `mapaDeCodigos` ★ | — | Estilo | Códigos: Nome=cod; Nome=cod |  |
+| `alturaDaImagem` ★ | — | Estilo | Altura da imagem (px, 0 = linha) |  |
+| `formaDaImagem` ★ | — | Estilo | Forma da imagem |  |
+| `folgaDaImagem` ★ | — | Estilo | Folga da imagem (px) |  |
 | `tema` | Visual | Estilo | Tema · Tema |  |
 | `corDeFundo` | Visual | Estilo | Cor · Cor de fundo (vazio = do tema) |  |
 | `corDoTexto` | Visual | Estilo | Cor · Cor do texto (tema personalizado) |  |
@@ -2796,6 +2879,7 @@ Ids marcados com ★ são novos (não existiam antes).
 | `modoDebug` | Avançado | Mais | Modo debug | Modo debug (escreve no console a estrutura dos dados) |
 | `configuracaoJson` | Avançado | Mais | Configuração em JSON | Configuração em JSON (cole aqui para importar) |
 | `aplicarConfiguracaoJson` | Avançado | Mais | Aplicar o JSON acima | Aplicar o JSON acima por cima das opções |
+| `imagensExternas` ★ | — | Mais | Imagens externas |  |
 | `animacaoAtiva` | Interação | Mais | Animação · Ativar animações |  |
 | `duracaoDaAnimacao` | Interação | Mais | Animação · Duração (ms) |  |
 | `atrasoDaAnimacao` | Interação | Mais | Animação · Atraso inicial (ms) |  |
@@ -3073,6 +3157,8 @@ Ids marcados com ★ são novos (não existiam antes).
 | `fonteMV` | Estilo | Estilo | Cartão · Fonte |  |
 | `secoesRecolhiveisMV` | Estilo | Estilo | Cartão · Seções recolhíveis |  |
 | `ajustarAoTileMV` | Estilo | Estilo | Ajustar ao tamanho do tile | Cartão · Ajustar ao tamanho do tile |
+| `usarHtmlDoLookerMV` ★ | — | Estilo | Cartão · HTML do LookML | Cartão · HTML do LookML (todos) |
+| `alinhamentoDoHtmlMV` ★ | — | Estilo | Cartão · Alinhar HTML |  |
 | `mapaDeIconesPorValor` ★ | — | Estilo | Cartão · Mapa (valor=ícone; …) |  |
 | `iconePadraoPorValor` ★ | — | Estilo | Cartão · Ícone padrão |  |
 | `coresPorValor` ★ | — | Estilo | Cartão · Cores (valor=#cor; …) |  |
@@ -3130,6 +3216,8 @@ Ids marcados com ★ são novos (não existiam antes).
 | `tamanhoDoTooltip` | Mais | Mais | Tooltip · Tamanho da fonte do tooltip | Tooltip · Tamanho da fonte do tooltip (px) |
 | `copiarValorMV` | Mais | Mais | Duplo clique copia o valor | Clique · Duplo clique copia o valor |
 | `destacarItemMV` | Mais | Mais | Destacar item sob o mouse | Clique · Destacar item sob o mouse |
+| `tooltipHtmlRico` ★ | — | Mais | Tooltip com HTML completo | Tooltip · Tooltip com HTML completo |
+| `campoDoTooltipHtml` ★ | — | Mais | Tooltip · Campo do tooltip (HTML) |  |
 | `animacaoAtiva` | Mais | Mais | Animação · Ativar animações |  |
 | `duracaoDaAnimacao` | Mais | Mais | Animação · Duração (ms) |  |
 | `atrasoDaAnimacao` | Mais | Mais | Animação · Atraso inicial (ms) |  |
@@ -3144,6 +3232,9 @@ Ids marcados com ★ são novos (não existiam antes).
 | `modoDebug` | Mais | Mais | Modo debug | Modo debug (escreve no console a estrutura dos dados) |
 | `configuracaoJson` | Mais | Mais | Configuração em JSON | Configuração em JSON (cole aqui para importar) |
 | `aplicarConfiguracaoJson` | Mais | Mais | Aplicar o JSON acima | Aplicar o JSON acima por cima das opções |
+| `imagensExternas` ★ | — | Mais | Imagens externas |  |
+| `diagnosticoDoHtmlMV` ★ | — | Mais | Diagnóstico do HTML |  |
+| `tooltipComHtmlMV` ★ | — | Mais | Tooltip com HTML |  |
 | `destacarAoPassarMouse` | Mais | Mais | Clique · Destacar sob o mouse | Clique · Destacar ao passar o mouse |
 | `mv_cliente_visivel` | Estilo | Estilo | Campo Cliente · Mostrar |  |
 | `mv_cliente_ordem` | Estilo | Estilo | Campo Cliente · Ordem |  |
@@ -3162,6 +3253,9 @@ Ids marcados com ★ são novos (não existiam antes).
 | `mv_cliente_corValor` | Estilo | Estilo | Campo Cliente · Cor do valor |  |
 | `mv_cliente_icone` | Estilo | Estilo | Campo Cliente · Ícone |  |
 | `mv_cliente_meta` | Estilo | Estilo | Campo Cliente · Meta | Campo Cliente · Meta (barra/anel; 0 = 100%) |
+| `mv_cliente_usarHtml` ★ | — | Estilo | Campo C… · Usar HTML do LookML | Campo Cliente · Usar HTML do LookML |
+| `mv_cliente_imagemModo` ★ | — | Estilo | Campo Cliente · Imagem ao lado do valor |  |
+| `mv_cliente_imagemModelo` ★ | — | Estilo | Campo Cliente · Modelo da URL | Campo Cliente · Modelo da URL ({iso}, {valor}) |
 | `mv_nivel_visivel` | Estilo | Estilo | Campo Nível · Mostrar |  |
 | `mv_nivel_ordem` | Estilo | Estilo | Campo Nível · Ordem |  |
 | `mv_nivel_rotulo` | Estilo | Estilo | Campo Nível · Rótulo |  |
@@ -3179,6 +3273,9 @@ Ids marcados com ★ são novos (não existiam antes).
 | `mv_nivel_corValor` | Estilo | Estilo | Campo Nível · Cor do valor |  |
 | `mv_nivel_icone` | Estilo | Estilo | Campo Nível · Ícone |  |
 | `mv_nivel_meta` | Estilo | Estilo | Campo Nível · Meta | Campo Nível · Meta (barra/anel; 0 = 100%) |
+| `mv_nivel_usarHtml` ★ | — | Estilo | Campo N… · Usar HTML do LookML | Campo Nível · Usar HTML do LookML |
+| `mv_nivel_imagemModo` ★ | — | Estilo | Campo Nível · Imagem ao lado do valor |  |
+| `mv_nivel_imagemModelo` ★ | — | Estilo | Campo Nível · Modelo da URL | Campo Nível · Modelo da URL ({iso}, {valor}) |
 | `mv_visitas_visivel` | Estilo | Estilo | Campo Visitas · Mostrar |  |
 | `mv_visitas_ordem` | Estilo | Estilo | Campo Visitas · Ordem |  |
 | `mv_visitas_rotulo` | Estilo | Estilo | Campo Visitas · Rótulo |  |
@@ -3196,6 +3293,9 @@ Ids marcados com ★ são novos (não existiam antes).
 | `mv_visitas_corValor` | Estilo | Estilo | Campo Visitas · Cor do valor |  |
 | `mv_visitas_icone` | Estilo | Estilo | Campo Visitas · Ícone |  |
 | `mv_visitas_meta` | Estilo | Estilo | Campo Visitas · Meta | Campo Visitas · Meta (barra/anel; 0 = 100%) |
+| `mv_visitas_usarHtml` ★ | — | Estilo | Campo V… · Usar HTML do LookML | Campo Visitas · Usar HTML do LookML |
+| `mv_visitas_imagemModo` ★ | — | Estilo | Campo Visitas · Imagem ao lado do valor |  |
+| `mv_visitas_imagemModelo` ★ | — | Estilo | Campo Visitas · Modelo da URL | Campo Visitas · Modelo da URL ({iso}, {valor}) |
 | `mv_compras_visivel` | Estilo | Estilo | Campo Compras · Mostrar |  |
 | `mv_compras_ordem` | Estilo | Estilo | Campo Compras · Ordem |  |
 | `mv_compras_rotulo` | Estilo | Estilo | Campo Compras · Rótulo |  |
@@ -3213,6 +3313,9 @@ Ids marcados com ★ são novos (não existiam antes).
 | `mv_compras_corValor` | Estilo | Estilo | Campo Compras · Cor do valor |  |
 | `mv_compras_icone` | Estilo | Estilo | Campo Compras · Ícone |  |
 | `mv_compras_meta` | Estilo | Estilo | Campo Compras · Meta | Campo Compras · Meta (barra/anel; 0 = 100%) |
+| `mv_compras_usarHtml` ★ | — | Estilo | Campo C… · Usar HTML do LookML | Campo Compras · Usar HTML do LookML |
+| `mv_compras_imagemModo` ★ | — | Estilo | Campo Compras · Imagem ao lado do valor |  |
+| `mv_compras_imagemModelo` ★ | — | Estilo | Campo Compras · Modelo da URL | Campo Compras · Modelo da URL ({iso}, {valor}) |
 | `mv_trocas_visivel` | Estilo | Estilo | Campo Trocas · Mostrar |  |
 | `mv_trocas_ordem` | Estilo | Estilo | Campo Trocas · Ordem |  |
 | `mv_trocas_rotulo` | Estilo | Estilo | Campo Trocas · Rótulo |  |
@@ -3230,6 +3333,9 @@ Ids marcados com ★ são novos (não existiam antes).
 | `mv_trocas_corValor` | Estilo | Estilo | Campo Trocas · Cor do valor |  |
 | `mv_trocas_icone` | Estilo | Estilo | Campo Trocas · Ícone |  |
 | `mv_trocas_meta` | Estilo | Estilo | Campo Trocas · Meta | Campo Trocas · Meta (barra/anel; 0 = 100%) |
+| `mv_trocas_usarHtml` ★ | — | Estilo | Campo T… · Usar HTML do LookML | Campo Trocas · Usar HTML do LookML |
+| `mv_trocas_imagemModo` ★ | — | Estilo | Campo Trocas · Imagem ao lado do valor |  |
+| `mv_trocas_imagemModelo` ★ | — | Estilo | Campo Trocas · Modelo da URL | Campo Trocas · Modelo da URL ({iso}, {valor}) |
 | `mv_nota_visivel` | Estilo | Estilo | Campo Nota · Mostrar |  |
 | `mv_nota_ordem` | Estilo | Estilo | Campo Nota · Ordem |  |
 | `mv_nota_rotulo` | Estilo | Estilo | Campo Nota · Rótulo |  |
@@ -3247,6 +3353,9 @@ Ids marcados com ★ são novos (não existiam antes).
 | `mv_nota_corValor` | Estilo | Estilo | Campo Nota · Cor do valor |  |
 | `mv_nota_icone` | Estilo | Estilo | Campo Nota · Ícone |  |
 | `mv_nota_meta` | Estilo | Estilo | Campo Nota · Meta (barra/anel; 0 = 100%) |  |
+| `mv_nota_usarHtml` ★ | — | Estilo | Campo N… · Usar HTML do LookML | Campo Nota · Usar HTML do LookML |
+| `mv_nota_imagemModo` ★ | — | Estilo | Campo Nota · Imagem ao lado do valor |  |
+| `mv_nota_imagemModelo` ★ | — | Estilo | Campo Nota · Modelo da URL | Campo Nota · Modelo da URL ({iso}, {valor}) |
 | `mv_estornos_visivel` | Estilo | Estilo | Campo Estornos · Mostrar |  |
 | `mv_estornos_ordem` | Estilo | Estilo | Campo Estornos · Ordem |  |
 | `mv_estornos_rotulo` | Estilo | Estilo | Campo Estornos · Rótulo |  |
@@ -3264,6 +3373,9 @@ Ids marcados com ★ são novos (não existiam antes).
 | `mv_estornos_corValor` | Estilo | Estilo | Campo Estornos · Cor do valor |  |
 | `mv_estornos_icone` | Estilo | Estilo | Campo Estornos · Ícone |  |
 | `mv_estornos_meta` | Estilo | Estilo | Campo Estornos · Meta | Campo Estornos · Meta (barra/anel; 0 = 100%) |
+| `mv_estornos_usarHtml` ★ | — | Estilo | Campo E… · Usar HTML do LookML | Campo Estornos · Usar HTML do LookML |
+| `mv_estornos_imagemModo` ★ | — | Estilo | Campo Estornos · Imagem ao lado do valor |  |
+| `mv_estornos_imagemModelo` ★ | — | Estilo | Campo Estornos · Modelo da URL | Campo Estornos · Modelo da URL ({iso}, {valor}) |
 | `mv_pendentes_visivel` | Estilo | Estilo | Campo Pendentes · Mostrar |  |
 | `mv_pendentes_ordem` | Estilo | Estilo | Campo Pendentes · Ordem |  |
 | `mv_pendentes_rotulo` | Estilo | Estilo | Campo Pendentes · Rótulo |  |
@@ -3281,5 +3393,8 @@ Ids marcados com ★ são novos (não existiam antes).
 | `mv_pendentes_corValor` | Estilo | Estilo | Campo Pendentes · Cor do valor |  |
 | `mv_pendentes_icone` | Estilo | Estilo | Campo Pendentes · Ícone |  |
 | `mv_pendentes_meta` | Estilo | Estilo | Campo Pendentes · Meta | Campo Pendentes · Meta (barra/anel; 0 = 100%) |
+| `mv_pendentes_usarHtml` ★ | — | Estilo | Campo P… · Usar HTML do LookML | Campo Pendentes · Usar HTML do LookML |
+| `mv_pendentes_imagemModo` ★ | — | Estilo | Campo Pendent… · Imagem ao lado do valor | Campo Pendentes · Imagem ao lado do valor |
+| `mv_pendentes_imagemModelo` ★ | — | Estilo | Campo Pendentes · Modelo da URL | Campo Pendentes · Modelo da URL ({iso}, {valor}) |
 
 </details>

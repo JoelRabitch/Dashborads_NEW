@@ -27,6 +27,42 @@
     "dinamica": false
   },
   {
+    "id": "acumularAoLongoDoTempo",
+    "label": "Acumular ao longo do tempo",
+    "rotuloCompleto": "Acumular ao longo do tempo",
+    "section": "Dados",
+    "type": "boolean",
+    "default": false,
+    "dinamica": false
+  },
+  {
+    "id": "reiniciarAcumulado",
+    "label": "Reiniciar o acumulado",
+    "rotuloCompleto": "Reiniciar o acumulado",
+    "section": "Dados",
+    "type": "string",
+    "default": "nunca",
+    "dinamica": false
+  },
+  {
+    "id": "marcarPeriodoEmCurso",
+    "label": "Marcar período em curso",
+    "rotuloCompleto": "Marcar período em curso",
+    "section": "Dados",
+    "type": "boolean",
+    "default": true,
+    "dinamica": false
+  },
+  {
+    "id": "valorDoPeriodoNoTooltip",
+    "label": "Valor do período no tooltip",
+    "rotuloCompleto": "Valor do período no tooltip",
+    "section": "Dados",
+    "type": "boolean",
+    "default": true,
+    "dinamica": false
+  },
+  {
     "id": "barrasVisiveis",
     "label": "Corrida · Quantas barras mostrar",
     "rotuloCompleto": "Corrida · Quantas barras mostrar",
@@ -60,6 +96,87 @@
     "section": "Estilo",
     "type": "boolean",
     "default": true,
+    "dinamica": false
+  },
+  {
+    "id": "imagemDaSerie",
+    "label": "Imagem ao lado do nome",
+    "rotuloCompleto": "Imagem ao lado do nome",
+    "section": "Estilo",
+    "type": "string",
+    "default": "nenhuma",
+    "dinamica": false
+  },
+  {
+    "id": "campoDaImagem",
+    "label": "Campo com a URL da imagem",
+    "rotuloCompleto": "Campo com a URL da imagem",
+    "section": "Estilo",
+    "type": "string",
+    "default": "",
+    "dinamica": false
+  },
+  {
+    "id": "modeloDaImagem",
+    "label": "Modelo da URL ({iso}, {valor})",
+    "rotuloCompleto": "Modelo da URL ({iso}, {valor})",
+    "section": "Estilo",
+    "type": "string",
+    "default": "",
+    "dinamica": false
+  },
+  {
+    "id": "usarTabelaDePaises",
+    "label": "Tabela de países ({iso})",
+    "rotuloCompleto": "Tabela de países ({iso})",
+    "section": "Estilo",
+    "type": "boolean",
+    "default": true,
+    "dinamica": false
+  },
+  {
+    "id": "mapaDeCodigos",
+    "label": "Códigos: Nome=cod; Nome=cod",
+    "rotuloCompleto": "Códigos: Nome=cod; Nome=cod",
+    "section": "Estilo",
+    "type": "string",
+    "default": "",
+    "dinamica": false
+  },
+  {
+    "id": "alturaDaImagem",
+    "label": "Altura da imagem (px, 0 = linha)",
+    "rotuloCompleto": "Altura da imagem (px, 0 = linha)",
+    "section": "Estilo",
+    "type": "number",
+    "default": 0,
+    "dinamica": false
+  },
+  {
+    "id": "formaDaImagem",
+    "label": "Forma da imagem",
+    "rotuloCompleto": "Forma da imagem",
+    "section": "Estilo",
+    "type": "string",
+    "default": "retangulo",
+    "dinamica": false
+  },
+  {
+    "id": "posicaoDaImagem",
+    "label": "Posição da imagem",
+    "rotuloCompleto": "Posição da imagem",
+    "section": "Estilo",
+    "type": "string",
+    "default": "antes",
+    "dinamica": false
+  },
+  {
+    "id": "folgaDaImagem",
+    "label": "Folga da imagem (px)",
+    "rotuloCompleto": "Folga da imagem (px)",
+    "section": "Estilo",
+    "type": "number",
+    "default": 4,
     "dinamica": false
   },
   {
@@ -675,6 +792,105 @@
     "dinamica": false
   },
   {
+    "id": "mostrarTooltip",
+    "label": "Tooltip · Mostrar tooltip",
+    "rotuloCompleto": "Tooltip · Mostrar tooltip",
+    "section": "Mais",
+    "type": "boolean",
+    "default": false,
+    "dinamica": false
+  },
+  {
+    "id": "tooltipPersonalizado",
+    "label": "Tooltip · Personalizado",
+    "rotuloCompleto": "Tooltip · Usar tooltip personalizado",
+    "section": "Mais",
+    "type": "boolean",
+    "default": false,
+    "dinamica": false
+  },
+  {
+    "id": "modeloDeTooltip",
+    "label": "Tooltip · Modelo",
+    "rotuloCompleto": "Tooltip · Tooltip (HTML): {{categoria}} {{valor}} {{serie}} {{percentual}} ou {{campo}}; tags b, i, br, span; vazio = padrão",
+    "section": "Mais",
+    "type": "string",
+    "default": "",
+    "dinamica": false
+  },
+  {
+    "id": "tooltipComNomeCompleto",
+    "label": "Tooltip · Nome completo",
+    "rotuloCompleto": "Tooltip · Mostrar nome completo do campo no tooltip",
+    "section": "Mais",
+    "type": "boolean",
+    "default": false,
+    "dinamica": false
+  },
+  {
+    "id": "tooltipComValorBruto",
+    "label": "Tooltip · Valor sem formato",
+    "rotuloCompleto": "Tooltip · Mostrar também o valor sem formatação",
+    "section": "Mais",
+    "type": "boolean",
+    "default": false,
+    "dinamica": false
+  },
+  {
+    "id": "corDeFundoDoTooltip",
+    "label": "Tooltip · Cor de fundo do tooltip",
+    "rotuloCompleto": "Tooltip · Cor de fundo do tooltip (vazio = do tema)",
+    "section": "Mais",
+    "type": "string",
+    "default": "",
+    "dinamica": false
+  },
+  {
+    "id": "corDaBordaDoTooltip",
+    "label": "Tooltip · Cor da borda do tooltip",
+    "rotuloCompleto": "Tooltip · Cor da borda do tooltip",
+    "section": "Mais",
+    "type": "string",
+    "default": "",
+    "dinamica": false
+  },
+  {
+    "id": "corDoTextoDoTooltip",
+    "label": "Tooltip · Cor do texto do tooltip",
+    "rotuloCompleto": "Tooltip · Cor do texto do tooltip (vazio = do tema)",
+    "section": "Mais",
+    "type": "string",
+    "default": "",
+    "dinamica": false
+  },
+  {
+    "id": "tamanhoDoTooltip",
+    "label": "Tooltip · Tamanho da fonte do tooltip",
+    "rotuloCompleto": "Tooltip · Tamanho da fonte do tooltip (px)",
+    "section": "Mais",
+    "type": "number",
+    "default": 11,
+    "dinamica": false
+  },
+  {
+    "id": "tooltipHtmlRico",
+    "label": "Tooltip com HTML completo",
+    "rotuloCompleto": "Tooltip · Tooltip com HTML completo",
+    "section": "Mais",
+    "type": "boolean",
+    "default": false,
+    "dinamica": false
+  },
+  {
+    "id": "campoDoTooltipHtml",
+    "label": "Tooltip · Campo do tooltip (HTML)",
+    "rotuloCompleto": "Tooltip · Campo do tooltip (HTML)",
+    "section": "Mais",
+    "type": "string",
+    "default": "",
+    "dinamica": false
+  },
+  {
     "id": "modoDebug",
     "label": "Modo debug",
     "rotuloCompleto": "Modo debug (escreve no console a estrutura dos dados)",
@@ -696,6 +912,15 @@
     "id": "aplicarConfiguracaoJson",
     "label": "Aplicar o JSON acima",
     "rotuloCompleto": "Aplicar o JSON acima por cima das opções",
+    "section": "Mais",
+    "type": "boolean",
+    "default": false,
+    "dinamica": false
+  },
+  {
+    "id": "imagensExternas",
+    "label": "Imagens externas",
+    "rotuloCompleto": "Imagens externas",
     "section": "Mais",
     "type": "boolean",
     "default": false,

@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Diagrama de Venn — galeria dos estilos (v3.9, Fase 3)</title>
+<!--
+  Galeria VISUAL dos estilos do diagrama_venn (layout Moderno).
+  COMO USAR
+    1. Rode `npm run build` na pasta /biblioteca (gera dist/).
+    2. Abra este arquivo direto no navegador (duplo clique). Não precisa de
+       servidor nem de internet: carrega ../dist/diagrama_venn.js com dados
+       SINTÉTICOS ("Série A", "Série B", …).
+    3. Os 7 estilos aparecem lado a lado. Mude conjuntos (2, 3 ou 5), tema,
+       nomes, números, áreas pelo total e o tamanho dos tiles; passe o mouse
+       e clique numa região (Esc solta).
+  Confira: nenhum texto sobre outro, contraste dos números e dos nomes,
+  hover e seleção em todos os estilos, e o efeito de entrada (marque
+  "Redesenhar do zero"). Com "reduzir movimento" no sistema, não há efeito
+  de entrada. Sempre confira também no Looker real
+  (docs/TESTE_NO_LOOKER.md, seção v3.9 Fase 3).
+-->
+<style>
+  body { margin:0; font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+         background:#F1F5F9; color:#0F172A; }
+  body.escuro { background:#020617; color:#E2E8F0; }
+  header { background:#0F172A; color:#fff; padding:10px 16px; }
+  header h1 { font-size:14px; margin:0; font-weight:600; }
+  header p { margin:4px 0 0; font-size:11px; opacity:.75; }
+  .barra { display:flex; gap:14px; padding:10px 16px; background:#fff; border-bottom:1px solid #E2E8F0;
+           align-items:flex-end; flex-wrap:wrap; color:#0F172A; }
+  label { display:block; font-size:11px; font-weight:600; color:#475569; margin-bottom:3px; }
+  select, input { font:inherit; padding:4px 6px; border:1px solid #CBD5E1; border-radius:5px; background:#fff; }
+  input[type=range] { padding:0; width:140px; }
+  main { padding:12px 16px; display:grid; gap:14px; grid-template-columns:repeat(auto-fill, minmax(var(--largura, 420px), 1fr)); }
+  figure { margin:0; }
+  figcaption { font-size:12px; font-weight:600; margin-bottom:4px; }
+  .tile { background:#fff; border:1px solid #CBD5E1; border-radius:6px; overflow:hidden; height:var(--altura, 320px); }
+  body.escuro .tile { background:#0F172A; border-color:#334155; }
+  #info { font-size:11px; padding:0 16px 16px; color:#64748B; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Diagrama de Venn — os 7 estilos visuais (v3.9)</h1>
+  <p>Dados sintéticos. "Atual" é o desenho de antes, idêntico.</p>
+</header>
+<div class="barra">
+  <div><label for="conjuntos">Conjuntos</label>
+    <select id="conjuntos"><option>2</option><option selected>3</option><option>5</option></select></div>
+  <div><label for="tema">Tema</label>
+    <select id="tema"><option value="claro">Claro</option><option value="escuro">Escuro</option></select></div>
+  <div><label for="nomes">Nomes dos conjuntos</label>
+    <select id="nomes"><option value="dentro">Dentro</option><option value="fora">Fora, com linha-guia</option><option value="legenda">Só na legenda</option></select></div>
+  <div><label for="numeros">Estilo dos números</label>
+    <select id="numeros"><option value="auto">Do estilo</option><option value="halo">Halo</option><option value="pilula">Pílula</option><option value="simples">Simples</option></select></div>
+  <div><label for="estiloNomes">Estilo dos nomes</label>
+    <select id="estiloNomes"><option value="auto">Do estilo</option><option value="cor">Na cor</option><option value="etiqueta">Etiqueta</option><option value="maiusculas">Maiúsculas</option></select></div>
+  <div><label for="pct">Percentual</label>
+    <select id="pct"><option value="nao">Não</option><option value="sim">Sim</option></select></div>
+  <div><label for="areas">Áreas pelo total</label>
+    <select id="areas"><option value="nao">Não</option><option value="sim">Sim</option></select></div>
+  <div><label for="largura">Largura mínima do tile</label>
+    <input id="largura" type="range" min="260" max="900" step="10" value="420" /></div>
+  <div><label for="altura">Altura do tile</label>
+    <input id="altura" type="range" min="180" max="700" step="10" value="320" /></div>
+  <div><label><input id="zero" type="checkbox" /> Redesenhar do zero (efeito de entrada)</label></div>
+</div>
+<main id="galeria"></main>
+<div id="info"></div>
+<script>
+/* Ambiente mínimo do Looker (o mesmo contrato do test/harness.html). */
+var REGISTRO = {};
+window.looker = { plugins: { visualizations: { add: function (d) { REGISTRO[d.id] = d; } } } };
+window.LookerCharts = {
+  Utils: {
+    textForCell: function (c) {
+      if (!c) return '';
+      if (c.value === null || c.value === undefined) return '∅';
+      return c.rendered !== undefined && c.rendered !== null ? String(c.rendered) : String(c.value);
+    },
+    htmlForCell: function (c) { return window.LookerCharts.Utils.textForCell(c); },
+    filterableValueForCell: function (c) { return c && c.value != null ? String(c.value) : ''; },
+    openDrillMenu: function () {}
+  }
+};
+var ESTILOS = [['atual', 'Atual'], ['suave', 'Suave'], ['vivido', 'Vívido'], ['contorno', 'Contorno'], ['vidro', 'Vidro'], ['escuro', 'Escuro'], ['editorial', 'Editorial']];
+var REGIOES = {
+  2: [['A', 120], ['B', 80], ['A,B', 35]],
+  3: [['A', 120], ['B', 80], ['C', 60], ['A,B', 35], ['A,C', 25], ['B,C', 18], ['A,B,C', 10]],
+  5: [['A', 90], ['B', 80], ['C', 70], ['D', 60], ['E', 50], ['A,B', 25], ['A,C', 20], ['B,C', 18], ['D,E', 15], ['A,E', 12],
+      ['A,B,C', 8], ['C,D,E', 6], ['A,B,C,D,E', 2]]
+};
+/* Dados SINTÉTICOS: uma linha por região ("Série A,Série B"). */
+function dados(n) {
+  var dim = { name: 'regiao_venn', label: 'Conjuntos', label_short: 'Conjuntos', type: 'string', is_numeric: false, value_format: null };
+  var med = { name: 'itens', label: 'Itens', label_short: 'Itens', type: 'number', is_numeric: true, value_format: null };
+  return {
+    data: REGIOES[n].map(function (r) {
+      var nome = r[0].split(',').map(function (x) { return 'Série ' + x; }).join(',');
+      return { regiao_venn: { value: nome, rendered: nome }, itens: { value: r[1], rendered: String(r[1]) } };
+    }),
+    queryResponse: {
+      fields: { dimensions: [dim], measures: [med], table_calculations: [], dimension_like: [dim], measure_like: [med], pivots: [] },
+      pivots: []
+    }
+  };
+}
+var el = function (id) { return document.getElementById(id); };
+var info = el('info');
+var instancias = {};
+
+function carregar(depois) {
+  if (REGISTRO.diagrama_venn) return depois();
+  var s = document.createElement('script');
+  s.src = '../dist/diagrama_venn.js';
+  s.onload = depois;
+  s.onerror = function () { info.textContent = 'Não carregou ../dist/diagrama_venn.js — rode `npm run build`.'; };
+  document.head.appendChild(s);
+}
+function configPadrao(def) {
+  var cfg = {};
+  Object.keys(def.options || {}).forEach(function (k) {
+    if (def.options[k].default !== undefined) cfg[k] = def.options[k].default;
+  });
+  return cfg;
+}
+function montarGaleria() {
+  var g = el('galeria');
+  ESTILOS.forEach(function (e) {
+    var fig = document.createElement('figure');
+    var cap = document.createElement('figcaption');
+    cap.textContent = e[1];
+    var tile = document.createElement('div');
+    tile.className = 'tile';
+    tile.id = 'tile-' + e[0];
+    fig.appendChild(cap);
+    fig.appendChild(tile);
+    g.appendChild(fig);
+  });
+}
+function desenhar() {
+  document.body.classList.toggle('escuro', el('tema').value === 'escuro');
+  document.documentElement.style.setProperty('--largura', el('largura').value + 'px');
+  document.documentElement.style.setProperty('--altura', el('altura').value + 'px');
+  carregar(function () {
+    var def = REGISTRO.diagrama_venn;
+    var d = dados(Number(el('conjuntos').value));
+    var t0 = performance.now();
+    ESTILOS.forEach(function (e) {
+      var tile = el('tile-' + e[0]);
+      var cfg = configPadrao(def);
+      cfg.estiloVisualDoVenn = e[0];
+      cfg.tema = el('tema').value;
+      cfg.nomesDosConjuntos = el('nomes').value;
+      cfg.estiloDosNumeros = e[0] === 'atual' ? 'auto' : el('numeros').value;
+      cfg.estiloDosNomes = e[0] === 'atual' ? 'auto' : el('estiloNomes').value;
+      cfg.mostrarPercentual = el('pct').value === 'sim';
+      cfg.areasPeloTotalDoVenn = el('areas').value === 'sim';
+      cfg.mostrarTooltip = true;
+      if (!instancias[e[0]] || el('zero').checked) {
+        if (instancias[e[0]] && instancias[e[0]].destroy) instancias[e[0]].destroy();
+        tile.textContent = '';
+        var inst = Object.create(def);
+        inst.addError = function (x) { info.textContent = e[1] + ': ' + (x.title || '') + ' ' + (x.message || ''); };
+        inst.clearErrors = function () {};
+        inst.trigger = function () {};
+        inst.create(tile, cfg);
+        instancias[e[0]] = inst;
+      }
+      instancias[e[0]].updateAsync(d.data, tile, cfg, d.queryResponse, {}, function () {});
+    });
+    info.textContent = '7 estilos desenhados em ' + (performance.now() - t0).toFixed(1) + ' ms.';
+  });
+}
+montarGaleria();
+['conjuntos', 'tema', 'nomes', 'numeros', 'estiloNomes', 'pct', 'areas', 'largura', 'altura', 'zero'].forEach(function (id) {
+  el(id).addEventListener('change', desenhar);
+});
+['largura', 'altura'].forEach(function (id) { el(id).addEventListener('input', desenhar); });
+desenhar();
+</script>
+</body>
+</html>

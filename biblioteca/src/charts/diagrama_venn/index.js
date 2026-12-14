@@ -36,6 +36,14 @@
  * `mostrarLegenda` salvo, que só vale no Clássico), `duracaoDaTransicaoDoVenn`.
  * Valem nos dois: rótulos (mostrar, conteúdo, formato, casas), cores,
  * contorno, `mostrarPercentual`, `mostrarTotalDoConjunto`.
+ *
+ * v3.9 (Fase 3) — estilos visuais, só no Moderno (`estilos.js`; guia em
+ * docs/GUIA_VENN_ESTILOS.md): "Estilo visual do Venn" (Atual = o desenho
+ * de antes, idêntico | Suave | Vívido | Contorno | Vidro | Escuro |
+ * Editorial), paleta do Venn (3 curadas), preenchimento, sombra, brilho,
+ * mistura das interseções, fundo, estilo dos números e dos nomes, efeito
+ * de entrada e "Áreas pelo total (aprox.)". Um estilo só muda opção
+ * EXISTENTE que esteja no padrão; `cor_<conjunto>` continua valendo.
  */
 
 import { defineViz } from '../../core/define-viz.js';
@@ -68,6 +76,7 @@ import {
 } from './geometria.js';
 import { lerConjuntos, rotuloDaRegiao } from './dados.js';
 import { desenharModerno } from './moderno.js';
+import { resolverEstilo } from './estilos.js';
 
 const CSS = `
 .venn-area{position:relative;width:100%;height:100%;}
@@ -264,14 +273,159 @@ function opcoes() {
         step: 0.5,
         default: 1.5,
       },
+      // ---- v3.9 (Fase 3): estilos visuais (só no Moderno; estilos.js) ----
+      estiloVisualDoVenn: {
+        type: 'string',
+        label: 'Estilo visual do Venn',
+        section: 'Formato',
+        display: 'select',
+        default: 'atual',
+        values: listaDeValores([
+          { rotulo: 'Atual (o de hoje)', valor: 'atual' },
+          { rotulo: 'Suave', valor: 'suave' },
+          { rotulo: 'Vívido', valor: 'vivido' },
+          { rotulo: 'Contorno', valor: 'contorno' },
+          { rotulo: 'Vidro', valor: 'vidro' },
+          { rotulo: 'Escuro', valor: 'escuro' },
+          { rotulo: 'Editorial', valor: 'editorial' },
+        ]),
+      },
+      paletaDoVenn: {
+        type: 'string',
+        label: 'Paleta do Venn',
+        section: 'Formato',
+        display: 'select',
+        default: 'auto',
+        values: listaDeValores([
+          { rotulo: 'Automático (do estilo)', valor: 'auto' },
+          { rotulo: 'Do painel (Cor · Paleta)', valor: 'painel' },
+          { rotulo: 'Brisa', valor: 'brisa' },
+          { rotulo: 'Joias', valor: 'joias' },
+          { rotulo: 'Editorial', valor: 'editorial' },
+        ]),
+      },
+      preenchimentoDoVenn: {
+        type: 'string',
+        label: 'Preenchimento do Venn',
+        section: 'Formato',
+        display: 'select',
+        default: 'auto',
+        values: listaDeValores([
+          { rotulo: 'Automático (do estilo)', valor: 'auto' },
+          { rotulo: 'Sólido', valor: 'solido' },
+          { rotulo: 'Gradiente', valor: 'gradiente' },
+          { rotulo: 'Nenhum (só contorno)', valor: 'nenhum' },
+        ]),
+      },
+      sombraDoVenn: {
+        type: 'string',
+        label: 'Sombra do Venn',
+        section: 'Formato',
+        display: 'select',
+        default: 'auto',
+        values: listaDeValores([
+          { rotulo: 'Automático (do estilo)', valor: 'auto' },
+          { rotulo: 'Nenhuma', valor: 'nenhuma' },
+          { rotulo: 'Suave', valor: 'suave' },
+          { rotulo: 'Forte', valor: 'forte' },
+        ]),
+      },
+      brilhoDoVenn: {
+        type: 'string',
+        label: 'Brilho nas bordas',
+        section: 'Formato',
+        display: 'select',
+        default: 'auto',
+        values: listaDeValores([
+          { rotulo: 'Automático (do estilo)', valor: 'auto' },
+          { rotulo: 'Não', valor: 'nao' },
+          { rotulo: 'Sim', valor: 'sim' },
+        ]),
+      },
+      misturaDasInterseccoes: {
+        type: 'string',
+        label: 'Mistura das interseções',
+        section: 'Formato',
+        display: 'select',
+        default: 'auto',
+        values: listaDeValores([
+          { rotulo: 'Automático (do estilo)', valor: 'auto' },
+          { rotulo: 'Nenhuma', valor: 'nenhuma' },
+          { rotulo: 'Multiplicar (escurece)', valor: 'multiplicar' },
+          { rotulo: 'Tela (clareia)', valor: 'tela' },
+        ]),
+      },
+      fundoDoVenn: {
+        type: 'string',
+        label: 'Fundo do Venn',
+        section: 'Formato',
+        display: 'select',
+        default: 'auto',
+        values: listaDeValores([
+          { rotulo: 'Automático (do estilo)', valor: 'auto' },
+          { rotulo: 'Do tema', valor: 'tema' },
+          { rotulo: 'Papel claro', valor: 'claro' },
+          { rotulo: 'Escuro', valor: 'escuro' },
+          { rotulo: 'Cartão', valor: 'cartao' },
+        ]),
+      },
+      estiloDosNumeros: {
+        type: 'string',
+        label: 'Estilo dos números',
+        section: 'Formato',
+        display: 'select',
+        default: 'auto',
+        values: listaDeValores([
+          { rotulo: 'Automático (do estilo)', valor: 'auto' },
+          { rotulo: 'Halo', valor: 'halo' },
+          { rotulo: 'Pílula', valor: 'pilula' },
+          { rotulo: 'Simples', valor: 'simples' },
+        ]),
+      },
+      estiloDosNomes: {
+        type: 'string',
+        label: 'Estilo dos nomes',
+        section: 'Formato',
+        display: 'select',
+        default: 'auto',
+        values: listaDeValores([
+          { rotulo: 'Automático (do estilo)', valor: 'auto' },
+          { rotulo: 'Na cor do conjunto', valor: 'cor' },
+          { rotulo: 'Etiqueta', valor: 'etiqueta' },
+          { rotulo: 'Maiúsculas', valor: 'maiusculas' },
+        ]),
+      },
+      efeitoDeEntradaDoVenn: {
+        type: 'string',
+        label: 'Efeito de entrada',
+        section: 'Formato',
+        display: 'select',
+        default: 'auto',
+        values: listaDeValores([
+          { rotulo: 'Automático (do estilo)', valor: 'auto' },
+          { rotulo: 'Nenhum', valor: 'nenhum' },
+          { rotulo: 'Crescer', valor: 'crescer' },
+          { rotulo: 'Surgir', valor: 'desvanecer' },
+        ]),
+      },
+      areasPeloTotalDoVenn: { type: 'boolean', label: 'Áreas pelo total (aprox.)', section: 'Formato', default: false },
     }
   );
 }
 
+const OPCOES = opcoes();
+/** Padrões declarados das opções que os estilos podem mudar (v3.9). */
+const PADROES = {
+  opacidadeDoPreenchimento: OPCOES.opacidadeDoPreenchimento && OPCOES.opacidadeDoPreenchimento.default,
+  espessuraDoContorno: OPCOES.espessuraDoContorno && OPCOES.espessuraDoContorno.default,
+  opacidade: OPCOES.opacidade && OPCOES.opacidade.default,
+  paleta: OPCOES.paleta && OPCOES.paleta.default,
+};
+
 export default defineViz({
   id: 'diagrama_venn',
   label: 'Diagrama de Venn',
-  opcoes: opcoes(),
+  opcoes: OPCOES,
   exigencia: { dimensoesMin: 1, aceitaPivo: false, exigeLinhas: true },
 
   opcoesDinamicas({ modelo, config }) {
@@ -307,7 +461,7 @@ export default defineViz({
         unidade,
         medida,
         linhasPorRegiao,
-        aux: { resolverCores, opacidadeDoVenn, contornoDoConjunto, corDaRegiao, corDoTextoDaRegiao, transformacao },
+        aux: { resolverCores, opacidadeDoVenn, contornoDoConjunto, corDaRegiao, corDoTextoDaRegiao, transformacao, estilo: resolverEstilo(config, PADROES) },
       });
       if (config.modoDebug) ctx.avisar(`formato detectado: ${formato}; ${regioes.size} região(ões).`);
       return;
@@ -691,13 +845,13 @@ function ordenarRegioes(regioes) {
  *   - única: todos com a "Cor única";
  *   - valor: escala contínua pelo total de cada conjunto.
  */
-function resolverCores(conjuntos, totais, config, tema) {
+function resolverCores(conjuntos, totais, config, tema, paletaDoEstilo = null) {
   const modo = config.modoDeCor || 'categoria';
   if (modo === 'unica' || modo === 'valor') {
     const escala = escalaDeCores({ chaves: conjuntos.map((c) => c.nome), valores: totais, config, tema });
     return conjuntos.map((_, i) => escala.cor(totais[i]));
   }
-  const paleta = paletaDoConfig(config);
+  const paleta = paletaDoEstilo && paletaDoEstilo.length ? paletaDoEstilo : paletaDoConfig(config);
   return conjuntos.map((conjunto, i) => corPropria(config, i, conjunto.nome) || paleta[i % paleta.length] || tema.texto);
 }
 

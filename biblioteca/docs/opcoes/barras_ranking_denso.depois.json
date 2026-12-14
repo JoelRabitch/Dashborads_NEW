@@ -63,6 +63,87 @@
     "dinamica": false
   },
   {
+    "id": "imagemDaSerie",
+    "label": "Imagem ao lado do nome",
+    "rotuloCompleto": "Imagem ao lado do nome",
+    "section": "Estilo",
+    "type": "string",
+    "default": "nenhuma",
+    "dinamica": false
+  },
+  {
+    "id": "campoDaImagem",
+    "label": "Campo com a URL da imagem",
+    "rotuloCompleto": "Campo com a URL da imagem",
+    "section": "Estilo",
+    "type": "string",
+    "default": "",
+    "dinamica": false
+  },
+  {
+    "id": "modeloDaImagem",
+    "label": "Modelo da URL ({iso}, {valor})",
+    "rotuloCompleto": "Modelo da URL ({iso}, {valor})",
+    "section": "Estilo",
+    "type": "string",
+    "default": "",
+    "dinamica": false
+  },
+  {
+    "id": "usarTabelaDePaises",
+    "label": "Tabela de países ({iso})",
+    "rotuloCompleto": "Tabela de países ({iso})",
+    "section": "Estilo",
+    "type": "boolean",
+    "default": true,
+    "dinamica": false
+  },
+  {
+    "id": "mapaDeCodigos",
+    "label": "Códigos: Nome=cod; Nome=cod",
+    "rotuloCompleto": "Códigos: Nome=cod; Nome=cod",
+    "section": "Estilo",
+    "type": "string",
+    "default": "",
+    "dinamica": false
+  },
+  {
+    "id": "alturaDaImagem",
+    "label": "Altura da imagem (px, 0 = linha)",
+    "rotuloCompleto": "Altura da imagem (px, 0 = linha)",
+    "section": "Estilo",
+    "type": "number",
+    "default": 0,
+    "dinamica": false
+  },
+  {
+    "id": "formaDaImagem",
+    "label": "Forma da imagem",
+    "rotuloCompleto": "Forma da imagem",
+    "section": "Estilo",
+    "type": "string",
+    "default": "retangulo",
+    "dinamica": false
+  },
+  {
+    "id": "posicaoDaImagem",
+    "label": "Posição da imagem",
+    "rotuloCompleto": "Posição da imagem",
+    "section": "Estilo",
+    "type": "string",
+    "default": "antes",
+    "dinamica": false
+  },
+  {
+    "id": "folgaDaImagem",
+    "label": "Folga da imagem (px)",
+    "rotuloCompleto": "Folga da imagem (px)",
+    "section": "Estilo",
+    "type": "number",
+    "default": 4,
+    "dinamica": false
+  },
+  {
     "id": "paleta",
     "label": "Cor · Paleta de cores",
     "rotuloCompleto": "Cor · Paleta de cores",
@@ -756,6 +837,24 @@
     "dinamica": false
   },
   {
+    "id": "tooltipHtmlRico",
+    "label": "Tooltip com HTML completo",
+    "rotuloCompleto": "Tooltip · Tooltip com HTML completo",
+    "section": "Mais",
+    "type": "boolean",
+    "default": false,
+    "dinamica": false
+  },
+  {
+    "id": "campoDoTooltipHtml",
+    "label": "Tooltip · Campo do tooltip (HTML)",
+    "rotuloCompleto": "Tooltip · Campo do tooltip (HTML)",
+    "section": "Mais",
+    "type": "string",
+    "default": "",
+    "dinamica": false
+  },
+  {
     "id": "modoDebug",
     "label": "Modo debug",
     "rotuloCompleto": "Modo debug (escreve no console a estrutura dos dados)",
@@ -777,6 +876,15 @@
     "id": "aplicarConfiguracaoJson",
     "label": "Aplicar o JSON acima",
     "rotuloCompleto": "Aplicar o JSON acima por cima das opções",
+    "section": "Mais",
+    "type": "boolean",
+    "default": false,
+    "dinamica": false
+  },
+  {
+    "id": "imagensExternas",
+    "label": "Imagens externas",
+    "rotuloCompleto": "Imagens externas",
     "section": "Mais",
     "type": "boolean",
     "default": false,

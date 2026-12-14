@@ -108,6 +108,24 @@
     "dinamica": false
   },
   {
+    "id": "mostrarAvisoDeTotais",
+    "label": "Mostrar aviso de totais",
+    "rotuloCompleto": "Mostrar aviso de totais",
+    "section": "Dados",
+    "type": "boolean",
+    "default": true,
+    "dinamica": false
+  },
+  {
+    "id": "respeitarOcultosDoLooker",
+    "label": "Respeitar ocultos do Looker",
+    "rotuloCompleto": "Respeitar ocultos do Looker",
+    "section": "Dados",
+    "type": "boolean",
+    "default": true,
+    "dinamica": false
+  },
+  {
     "id": "calc1Nome",
     "label": "Fórmula 1 · Nome da coluna",
     "rotuloCompleto": "Fórmula 1 · Nome da coluna",
@@ -1017,12 +1035,30 @@
     "dinamica": false
   },
   {
+    "id": "larguraMaximaDasColunasDeTexto",
+    "label": "Largura máx. das colunas de texto (px)",
+    "rotuloCompleto": "Largura máx. das colunas de texto (px)",
+    "section": "Estilo",
+    "type": "number",
+    "default": 0,
+    "dinamica": false
+  },
+  {
     "id": "colunasFixasAEsquerda",
     "label": "Quantas colunas ficam fixas à esquerda",
     "rotuloCompleto": "Quantas colunas ficam fixas à esquerda",
     "section": "Estilo",
     "type": "number",
     "default": 1,
+    "dinamica": false
+  },
+  {
+    "id": "larguraExataDasColunas",
+    "label": "Usar largura exata das colunas",
+    "rotuloCompleto": "Usar largura exata das colunas",
+    "section": "Estilo",
+    "type": "boolean",
+    "default": false,
     "dinamica": false
   },
   {
@@ -1053,6 +1089,33 @@
     "dinamica": false
   },
   {
+    "id": "larguraMinimaDaColuna",
+    "label": "Largura mínima da coluna",
+    "rotuloCompleto": "Largura mínima da coluna",
+    "section": "Estilo",
+    "type": "number",
+    "default": 48,
+    "dinamica": false
+  },
+  {
+    "id": "ocultarCabecalhoNoSuperCompacto",
+    "label": "Super compacto sem cabeçalho",
+    "rotuloCompleto": "Super compacto sem cabeçalho",
+    "section": "Estilo",
+    "type": "boolean",
+    "default": false,
+    "dinamica": false
+  },
+  {
+    "id": "linhasMaximasAoQuebrar",
+    "label": "Linhas máx. ao quebrar",
+    "rotuloCompleto": "Linhas máx. ao quebrar",
+    "section": "Estilo",
+    "type": "number",
+    "default": 2,
+    "dinamica": false
+  },
+  {
     "id": "cabecalhoVertical",
     "label": "Cabeçalho na vertical",
     "rotuloCompleto": "Cabeçalho com texto na vertical",
@@ -1068,6 +1131,51 @@
     "section": "Estilo",
     "type": "boolean",
     "default": false,
+    "dinamica": false
+  },
+  {
+    "id": "usarHtmlDoLookerTab",
+    "label": "HTML do LookML (todas)",
+    "rotuloCompleto": "HTML do LookML (todas)",
+    "section": "Estilo",
+    "type": "boolean",
+    "default": false,
+    "dinamica": false
+  },
+  {
+    "id": "alturaDaLinhaComHtml",
+    "label": "Altura da linha (HTML)",
+    "rotuloCompleto": "Altura da linha (HTML)",
+    "section": "Estilo",
+    "type": "number",
+    "default": 0,
+    "dinamica": false
+  },
+  {
+    "id": "corteDoHtml",
+    "label": "HTML maior que a linha",
+    "rotuloCompleto": "HTML maior que a linha",
+    "section": "Estilo",
+    "type": "string",
+    "default": "cortar",
+    "dinamica": false
+  },
+  {
+    "id": "alinhamentoDoHtmlTab",
+    "label": "Alinhar HTML",
+    "rotuloCompleto": "Alinhar HTML",
+    "section": "Estilo",
+    "type": "string",
+    "default": "esquerda",
+    "dinamica": false
+  },
+  {
+    "id": "mostrarResumoDeLinhas",
+    "label": "Mostrar contagem de linhas",
+    "rotuloCompleto": "Mostrar contagem de linhas",
+    "section": "Estilo",
+    "type": "boolean",
+    "default": true,
     "dinamica": false
   },
   {
@@ -1638,6 +1746,15 @@
     "dinamica": false
   },
   {
+    "id": "redefinirLarguras",
+    "label": "Limpar larguras arrastadas",
+    "rotuloCompleto": "Clique · Limpar larguras arrastadas",
+    "section": "Mais",
+    "type": "boolean",
+    "default": false,
+    "dinamica": false
+  },
+  {
     "id": "permitirDrill",
     "label": "Clique · Drill na célula",
     "rotuloCompleto": "Clique · Drill ao clicar na célula",
@@ -1731,6 +1848,15 @@
     "id": "aplicarConfiguracaoJson",
     "label": "Aplicar o JSON acima",
     "rotuloCompleto": "Aplicar o JSON acima por cima das opções",
+    "section": "Mais",
+    "type": "boolean",
+    "default": false,
+    "dinamica": false
+  },
+  {
+    "id": "diagnosticoDoHtmlTab",
+    "label": "Diagnóstico do HTML",
+    "rotuloCompleto": "Diagnóstico do HTML",
     "section": "Mais",
     "type": "boolean",
     "default": false,
@@ -1860,6 +1986,33 @@
     "section": "Estilo",
     "type": "number",
     "default": 0,
+    "dinamica": true
+  },
+  {
+    "id": "col_dim_loja_larguraMaxima",
+    "label": "Coluna Loja · Largura máxima",
+    "rotuloCompleto": "Coluna Loja · Largura máxima (px, 0 = sem limite)",
+    "section": "Estilo",
+    "type": "number",
+    "default": 0,
+    "dinamica": true
+  },
+  {
+    "id": "col_dim_loja_larguraMinima",
+    "label": "Coluna Loja · Largura mínima",
+    "rotuloCompleto": "Coluna Loja · Largura mínima (px, 0 = padrão)",
+    "section": "Estilo",
+    "type": "number",
+    "default": 0,
+    "dinamica": true
+  },
+  {
+    "id": "col_dim_loja_aoExceder",
+    "label": "Coluna Loja · Se não couber",
+    "rotuloCompleto": "Coluna Loja · Se não couber",
+    "section": "Estilo",
+    "type": "string",
+    "default": "herdar",
     "dinamica": true
   },
   {
@@ -2133,6 +2286,15 @@
     "dinamica": true
   },
   {
+    "id": "col_dim_loja_usarHtml",
+    "label": "Coluna Loja · HTML do LookML",
+    "rotuloCompleto": "Coluna Loja · HTML do LookML",
+    "section": "Estilo",
+    "type": "boolean",
+    "default": false,
+    "dinamica": true
+  },
+  {
     "id": "col_med_vendas_visivel",
     "label": "Coluna Vendas · Mostrar",
     "rotuloCompleto": "Coluna Vendas · Mostrar esta coluna",
@@ -2157,6 +2319,33 @@
     "section": "Estilo",
     "type": "number",
     "default": 0,
+    "dinamica": true
+  },
+  {
+    "id": "col_med_vendas_larguraMaxima",
+    "label": "Coluna Vendas · Largura máxima",
+    "rotuloCompleto": "Coluna Vendas · Largura máxima (px, 0 = sem limite)",
+    "section": "Estilo",
+    "type": "number",
+    "default": 0,
+    "dinamica": true
+  },
+  {
+    "id": "col_med_vendas_larguraMinima",
+    "label": "Coluna Vendas · Largura mínima",
+    "rotuloCompleto": "Coluna Vendas · Largura mínima (px, 0 = padrão)",
+    "section": "Estilo",
+    "type": "number",
+    "default": 0,
+    "dinamica": true
+  },
+  {
+    "id": "col_med_vendas_aoExceder",
+    "label": "Coluna Vendas · Se não couber",
+    "rotuloCompleto": "Coluna Vendas · Se não couber",
+    "section": "Estilo",
+    "type": "string",
+    "default": "herdar",
     "dinamica": true
   },
   {
@@ -2484,6 +2673,15 @@
     "dinamica": true
   },
   {
+    "id": "col_med_vendas_usarHtml",
+    "label": "Coluna Vendas · HTML do LookML",
+    "rotuloCompleto": "Coluna Vendas · HTML do LookML",
+    "section": "Estilo",
+    "type": "boolean",
+    "default": false,
+    "dinamica": true
+  },
+  {
     "id": "col_med_pedidos_visivel",
     "label": "Coluna Pedidos · Mostrar",
     "rotuloCompleto": "Coluna Pedidos · Mostrar esta coluna",
@@ -2508,6 +2706,33 @@
     "section": "Estilo",
     "type": "number",
     "default": 0,
+    "dinamica": true
+  },
+  {
+    "id": "col_med_pedidos_larguraMaxima",
+    "label": "Coluna Pedidos · Largura máxima",
+    "rotuloCompleto": "Coluna Pedidos · Largura máxima (px, 0 = sem limite)",
+    "section": "Estilo",
+    "type": "number",
+    "default": 0,
+    "dinamica": true
+  },
+  {
+    "id": "col_med_pedidos_larguraMinima",
+    "label": "Coluna Pedidos · Largura mínima",
+    "rotuloCompleto": "Coluna Pedidos · Largura mínima (px, 0 = padrão)",
+    "section": "Estilo",
+    "type": "number",
+    "default": 0,
+    "dinamica": true
+  },
+  {
+    "id": "col_med_pedidos_aoExceder",
+    "label": "Coluna Pedidos · Se não couber",
+    "rotuloCompleto": "Coluna Pedidos · Se não couber",
+    "section": "Estilo",
+    "type": "string",
+    "default": "herdar",
     "dinamica": true
   },
   {
@@ -2832,6 +3057,15 @@
     "section": "Estilo",
     "type": "string",
     "default": "#60A5FA",
+    "dinamica": true
+  },
+  {
+    "id": "col_med_pedidos_usarHtml",
+    "label": "Col. Pedidos · HTML do LookML",
+    "rotuloCompleto": "Coluna Pedidos · HTML do LookML",
+    "section": "Estilo",
+    "type": "boolean",
+    "default": false,
     "dinamica": true
   }
 ]
