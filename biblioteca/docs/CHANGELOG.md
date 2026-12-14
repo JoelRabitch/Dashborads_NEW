@@ -6,6 +6,23 @@ Cada versão abaixo é uma **tag Git** (`v3.N`), fixada num commit. As URLs
 do campo Main de cada tag estão em `dist/URLS.md` daquele commit. Datas =
 data do commit da tag (`git log -1 --format=%ad --date=short <tag>`).
 
+## [v3.12] — 2026-12-14
+
+Correção no `bar_race` (só ele mudou; os outros 22 bundles são iguais aos
+da v3.11).
+- O valor e a bandeira "na ponta" passavam da margem direita do tile na
+  barra líder: a largura útil reservava **64 px fixos** para o rótulo do
+  valor. Agora, com o valor "fora", a reserva é a largura do maior rótulo
+  (medida com `canvas.measureText`, em cache, uma vez por desenho) + 8 px,
+  em múltiplos de 8 e nunca menor que 64 — mapas com valores curtos ficam
+  iguais. Escala fixa: o maior rótulo de todos os períodos; sem ela, o do
+  quadro, suavizado (a barra não treme).
+- Opção nova "Reserva p/ valor (px, 0 = auto)" (`reservaParaOValor`,
+  Estilo). Mapas salvos sem ela ficam no automático.
+- Tile estreito demais: o valor é cortado com reticências (e o corte vai
+  para o modo debug); a bandeira na ponta some se nem ela couber; a barra
+  mínima continua 20 px.
+
 ## [v3.11] — 2026-12-09
 
 v3.9, Fase 3 — estilos visuais do `diagrama_venn` (só ele mudou).

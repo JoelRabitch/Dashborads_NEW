@@ -232,8 +232,8 @@ Base: v3.8. Quatro fases; as três primeiras com tag própria (próximas livres)
 
 ### Tarefa avulsa — bar_race: valor e bandeira "na ponta" estouram a margem (reserva fixa de 64 px)
 Base: v3.11. Só o bar_race.
-- [ ] 3.1 Reserva automática pela largura real do maior rótulo (medidor com cache; escala fixa = o maior de todos; senão o do quadro, suavizado)
-- [ ] 3.2 Opção `reservaParaOValor` (0 = automático)
-- [ ] 3.3 Garantias de layout (nunca passa do tile; barra mínima 20 px; reticências + debug)
-- [ ] 3.4 Testes, fumaça, 22 bundles iguais à base
-- [ ] 4 Verificação, tag, URLs, docs
+- [x] 3.1 Reserva automática pela largura real do maior rótulo (medidor com cache; escala fixa = o maior de todos; senão o do quadro, suavizado)
+- [x] 3.2 Opção `reservaParaOValor` (0 = automático)
+- [x] 3.3 Garantias de layout (nunca passa do tile; barra mínima 20 px; reticências + debug)
+- [x] 3.4 Testes, fumaça, 22 bundles iguais à base
+- [x] 4 Verificação, tag v3.12, URLs, docs

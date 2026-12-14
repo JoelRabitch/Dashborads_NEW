@@ -252,3 +252,13 @@ pela URL da tag da Fase 3 (ver `dist/URLS.md`). Antes, se quiser, abra
 - [ ] Recarregue o dashboard: as formas crescem/surgem uma vez. Com "Animação · Ativar animações" desligado, ou com "reduzir movimento" no sistema, não há efeito.
 - [ ] "Áreas pelo total (aprox.)": o conjunto com o maior total fica maior.
 - [ ] Baixe o dashboard em PDF: o Venn aparece (com ou sem a sombra, conforme o exportador).
+
+## v3.12 — bar_race: valor e bandeira "na ponta" dentro do tile
+
+Troque só o Main do `bar_race` pela URL da v3.12 (ver `dist/URLS.md`).
+
+- [ ] O mapa em que o valor (ex.: "R$ 76,645,…") e a bandeira "na ponta" passavam da margem direita: na barra líder, o valor inteiro e a bandeira ficam dentro do tile, no play, parado e arrastando a barra de tempo.
+- [ ] Um mapa com valores curtos (até uns 8 caracteres): visualmente igual ao de antes.
+- [ ] "Escala fixa" ligada e desligada; "Posição do rótulo" fora, dentro e centro; "O que mostrar" com percentual: nada passa da margem; com a escala livre, as barras não tremem durante a corrida.
+- [ ] Estreite o tile (uns 280 px): o valor ganha reticências em vez de sair do tile; com "Modo debug", o console mostra `[bar_race] valor cortado com reticências` e `[bar_race] reserva do valor`.
+- [ ] "Reserva p/ valor (px, 0 = auto)" (Estilo) em 150: o espaço à direita da barra fica fixo em 150 px; volte para 0.

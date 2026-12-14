@@ -5,7 +5,8 @@ retomada de sessão (ver seção 11 do `PROMPT_AGENTE.md`).
 
 ## Resumo atual (2026-12-09)
 
-- Versão publicada: **v3.11** (23 gráficos; URLs em `dist/URLS.md`;
+- Versão publicada: **v3.12** (bar_race: reserva do valor pela largura
+  real; 23 gráficos; URLs em `dist/URLS.md`;
   índice em `docs/INDEX.md`; histórico por tag em `docs/CHANGELOG.md`).
 - v3.9 em três tags: v3.9 (bar_race: acumulado, imagem, tooltip), v3.10
   (imagens e tooltip rico em bar_race, ranking, kpi_vivo, cartão), v3.11
@@ -4440,3 +4441,41 @@ Base: **v3.11**. Só `src/charts/bar_race/index.js` muda (e o bundle
   64 px FIXOS para o rótulo do valor; um valor formatado mais largo
   (ex.: "R$ 76,645,…") mais a bandeira "na ponta" passava da margem
   direita do tile na barra líder.
+
+### 3.1–3.4 Correção (commit 3c3baaa, tag v3.12)
+- O defeito era a reserva FIXA de 64 px (`larguraDaPista - inicio - 64 -
+  ponta`): bastava o valor formatado passar de ~58 px (≈ 9 caracteres em
+  11 px) para a barra líder empurrar o valor e a bandeira "na ponta" para
+  fora do tile.
+- Reserva automática (posição do valor "fora"): `max(64, ⌈(maior rótulo
+  + 8) / 8⌉ × 8)`. O maior rótulo é medido UMA vez por desenho, para cada
+  item de cada período (mesmo texto do rótulo: formato, percentual,
+  truncar), com `criarMedidor` + `medicaoDoNavegador` de
+  `core/medida-texto.js` (canvas.measureText no navegador, estimativa no
+  jsdom; cache por texto/tamanho/negrito guardado no estado da instância).
+  Cada quadro só consulta o vetor por período: escala fixa = o maior de
+  todos; escala livre = o maior dos dois períodos vizinhos, suavizado
+  (cresce na hora; reduz só se cair mais de 16 px).
+- Dentro/centro e sem rótulos: 64, como antes (o valor não fica à direita).
+- `reservaParaOValor` (Estilo, number 0–400, padrão 0 = automático).
+  Mapas salvos não têm a opção e ficam no automático, porque a reserva
+  fixa era o defeito. Comparação das larguras: a reserva automática nunca
+  é menor que 64; com valores curtos (o fixture padrão e o de 6
+  caracteres) o DOM é IDÊNTICO ao da v3.11 (teste); com 12 caracteres em
+  11 px a reserva vira 80, com 20 caracteres, 120.
+- Tile estreito (280 px, 20 caracteres): a barra mínima continua 20 px; o
+  valor ganha `max-width` + `text-overflow: ellipsis` (só quando aperta;
+  senão o estilo nem é tocado) e o debug registra `[bar_race] valor
+  cortado com reticências` uma vez por desenho. A bandeira "na ponta"
+  some se nem ela couber.
+- Testes: test/bar_race_reserva_v312.test.mjs (13): funções puras, sem
+  medição por quadro, cache entre desenhos, geometria 3 × 4 × 3 × 2 × 2
+  (caracteres × bandeira × posição × escala × tile 900/280), opção fixa,
+  config antiga, zero linhas, negativos/nulos/1e21, fumaça e os 22 outros
+  bundles iguais aos da v3.11 (comparando com LF: o checkout no Windows
+  traz CRLF).
+- Verificação: `npm run opcoes` (só o id novo, ★); `npm test` 1467 testes,
+  1466 passam, 1 pulado, 0 falhas; build duas vezes sem mudança;
+  `npm run seguranca` sem violação; `git diff v3.11 -- dist` = bar_race.js
+  + URLS.md/csv.
+- Tag v3.12 em 3c3baaa (último commit que mudou dist/); URLs em 73f8589.
