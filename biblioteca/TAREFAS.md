@@ -229,3 +229,11 @@ Base: v3.8. Quatro fases; as três primeiras com tag própria (próximas livres)
 - [x] Fase 2 — imagem-do-item.js, barras_ranking_denso, tooltip rico, kpi_vivo, cartao_multivalor, GUIA_HTML_E_IMAGENS.md (tag v3.10)
 - [x] Fase 3 — estética do diagrama_venn (estilos, controles, pré-visualização) (tag v3.11)
 - [x] Fase 4 — higiene do repositório (e-mail) e documentação (sem tag, sem dist)
+
+### Tarefa avulsa — bar_race: valor e bandeira "na ponta" estouram a margem (reserva fixa de 64 px)
+Base: v3.11. Só o bar_race.
+- [ ] 3.1 Reserva automática pela largura real do maior rótulo (medidor com cache; escala fixa = o maior de todos; senão o do quadro, suavizado)
+- [ ] 3.2 Opção `reservaParaOValor` (0 = automático)
+- [ ] 3.3 Garantias de layout (nunca passa do tile; barra mínima 20 px; reticências + debug)
+- [ ] 3.4 Testes, fumaça, 22 bundles iguais à base
+- [ ] 4 Verificação, tag, URLs, docs

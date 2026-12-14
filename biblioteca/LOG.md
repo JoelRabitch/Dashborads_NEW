@@ -4420,3 +4420,23 @@ docs/TESTE_NO_LOOKER.md, seção v3.8).
 - `npm test`: 1454 testes, 1452 passam, 1 pulado, 1 falha de tempo — o
   mesmo "org_chart — volume grande" (21,6 s com a suíte inteira; sozinho,
   5,7 s). Bundle do org_chart inalterado desde a v3.8.
+
+---
+
+## Tarefa avulsa — bar_race: reserva do valor pela largura real (2026-12-14)
+
+Base: **v3.11**. Só `src/charts/bar_race/index.js` muda (e o bundle
+`dist/bar_race.js`); os outros 22 bundles ficam byte a byte iguais.
+
+### Início
+- `git status`: só diferenças de fim de linha (CRLF) em
+  `docs/opcoes/*.depois.json` e `src/charts/diagrama_venn/*` (conteúdo
+  idêntico com `--ignore-cr-at-eol`), `.vscode/` e um arquivo solto não
+  versionado — nada descartado, nada incluído nos commits.
+- `agente/novas-viz` estava 3 commits atrás da `main` (merges dos PRs #3
+  e #4, árvore idêntica): fast-forward, sem conflito.
+- `npm run build`: 23/23, dist/ sem mudança.
+- Defeito (visto no Looker, v3.11): a largura útil da barra reservava
+  64 px FIXOS para o rótulo do valor; um valor formatado mais largo
+  (ex.: "R$ 76,645,…") mais a bandeira "na ponta" passava da margem
+  direita do tile na barra líder.
